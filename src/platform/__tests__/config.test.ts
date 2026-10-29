@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { loadConfig } from '../config.ts';
+
+const base = {
+  DATABASE_URL: 'postgres://localhost/db',
+  TENANT_ID: 'tnt_test',
+  INTERNAL_API_TOKEN: 'token',
+};
+
+test('config: missing DATABASE_URL names the variable', () => {
+  assert.throws(
+    () => loadConfig({ ...base, DATABASE_URL: '' }),
+    /DATABASE_URL/,
+  );
+});
+
+test('config: imap mode without IMAP_HOST refuses to start', () => {
+  assert.throws(
+    () => loadConfig({ ...base, MAIL_MODE: 'imap' }),
+    /IMAP_HOST/,
+  );
+});
+
+test('config: imap mode without SMTP_FROM refuses to start', () => {
+  assert.throws(
+    () =>
+      loadConfig({
+        ...base,
+        MAIL_MODE: 'imap',
+        IMAP_HOST: 'imap.example.com',
+        IMAP_USER: 'user',
+        IMAP_PASSWORD: 'secret',
+        SMTP_HOST: 'smtp.example.com',
+      }),
+    /SMTP_FROM/,
+  );
+});
+
+test('config: fixture mode needs no mailbox credentials', () => {
+  const config = loadConfig({ ...base, MAIL_MODE: 'fixture' });
+  assert.equal(config.mail.mode, 'fixture');
+  assert.equal(config.mail.imap, null);
+  assert.equal(config.mail.smtp, null);
+});
+
+test('config: defaults are the documented ones', () => {
+  const config = loadConfig(base);
+  assert.equal(config.pollIntervalMs, 30_000);
+  assert.equal(config.internalApiPort, 8787);
+  assert.equal(config.llm.mode, 'fake');
+  assert.deepEqual(config.mail.selfAddresses, []);
+});
+
+test('config: address lists are trimmed and lowercased', () => {
+  const config = loadConfig({
+    ...base,
+    SELF_ADDRESSES: ' Maintenance@Example.com ,, ops@example.com ',
+  });
+  assert.deepEqual(config.mail.selfAddresses, ['maintenance@example.com', 'ops@example.com']);
+});
+
+test('config: openai llm mode requires base url and key', () => {
+  assert.throws(() => loadConfig({ ...base, LLM_MODE: 'openai' }), /LLM_BASE_URL/);
+});
