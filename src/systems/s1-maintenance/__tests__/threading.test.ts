@@ -1,0 +1,156 @@
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, test } from 'node:test';
+import { resetDb, seedTenant, testDb } from '../../../platform/state/__tests__/test-db.ts';
+import { FakeLlmProvider } from '../../../platform/llm/types.ts';
+import type { Db } from '../../../platform/state/db.ts';
+import { ingestEmail } from '../steps/ingest-email.ts';
+import { extractionJson, harness, loadEmail, seedProperty, testConfig } from './harness.ts';
+
+const TENANT = 'tnt_thread';
+let db: Db;
+
+afterEach(async () => {
+  await db.close();
+});
+
+beforeEach(async () => {
+  db = await testDb();
+  await resetDb(db);
+  await seedTenant(db, { id: TENANT, inboundAddresses: ['maintenance@example.com'] });
+  await seedProperty(db, TENANT, {
+    id: 's1prp_1',
+    label: 'Harbour View Apartments',
+    unit: '4B',
+    address: '12 Harbour Street, Sydney',
+  });
+});
+
+test('a reply to our acknowledgement never creates a second request', async () => {
+  const config = testConfig();
+  const h = harness(db, config);
+  const first = await loadEmail('01-plain.eml');
+
+  const ingested = await ingestEmail({ db, config }, first);
+  assert.equal(ingested.kind, 'created');
+  await h.drain();
+
+  const notifications = await db.query<{ provider_message_id: string }>(
+    `SELECT provider_message_id FROM s1_notifications WHERE tenant_id = $1 AND template_key = 'request_ack'`,
+    [TENANT],
+  );
+  const ackId = notifications[0]!.provider_message_id;
+  assert.ok(ackId);
+
+  const sentBefore = h.mail.sent.length;
+
+  const reply = await loadEmail('04-reply-quoted.eml');
+  reply.inReplyTo = ackId.replace(/[<>]/g, '');
+  reply.references = [first.messageId, ackId.replace(/[<>]/g, '')];
+  reply.text = 'Yes it is in Harbour View Apartments. The unit is 4B.';
+
+  const followup = await ingestEmail({ db, config }, reply);
+  assert.equal(followup.kind, 'created');
+  const existing = await db.query<{ id: string }>('SELECT id FROM s1_requests WHERE tenant_id = $1', [TENANT]);
+  assert.equal(
+    'requestId' in followup ? followup.requestId : null,
+    existing[0]!.id,
+    'the follow-up event must carry the existing request id',
+  );
+
+  await h.drain();
+
+  const requests = await db.query<{ id: string }>('SELECT id FROM s1_requests WHERE tenant_id = $1', [TENANT]);
+  assert.equal(requests.length, 1, 'a threaded reply must attach to the existing request');
+
+  const eventTypes = await db.query<{ type: string }>(
+    'SELECT type FROM events WHERE tenant_id = $1 ORDER BY received_at',
+    [TENANT],
+  );
+  assert.deepEqual(
+    eventTypes.map((row) => row.type),
+    ['maintenance.request.received', 'maintenance.request.followup'],
+  );
+
+  const timeline = await db.query<{ event_type: string; reason: string }>(
+    `SELECT event_type, reason FROM s1_request_events
+      WHERE tenant_id = $1 AND event_type IN ('note_added','notified') ORDER BY created_at`,
+    [TENANT],
+  );
+  assert.ok(timeline.some((row) => row.reason === 'email_followup'));
+  assert.equal(h.mail.sent.length, sentBefore, 'no second acknowledgement is sent for a follow-up');
+});
+
+test('a reply that supplies missing information moves the request to triage_ready', async () => {
+  const config = testConfig();
+  const llm = new FakeLlmProvider([
+    extractionJson({
+      property_reference: null,
+      unit_reference: null,
+      issue_category: 'hvac',
+      description_normalized: 'Air conditioner not cooling since Monday',
+      confidence: { issue_category: 0.9, property_reference: 0 },
+    }),
+    extractionJson({
+      property_reference: 'Harbour View Apartments',
+      unit_reference: '4B',
+      issue_category: 'hvac',
+      description_normalized: 'Air conditioner not cooling since Monday, unit 4B Harbour View Apartments',
+      confidence: { issue_category: 0.92, property_reference: 0.95 },
+    }),
+  ]);
+  const h = harness(db, config, { llm });
+
+  await ingestEmail({ db, config }, await loadEmail('02-html-only.eml'));
+  await h.drain();
+
+  const needsInfo = await db.query<{ status: string; id: string }>(
+    'SELECT status, id FROM s1_requests WHERE tenant_id = $1',
+    [TENANT],
+  );
+  assert.equal(needsInfo[0]!.status, 'needs_info');
+
+  const notification = await db.query<{ provider_message_id: string }>(
+    `SELECT provider_message_id FROM s1_notifications WHERE tenant_id = $1 AND template_key = 'needs_info'`,
+    [TENANT],
+  );
+  const messageId = notification[0]!.provider_message_id;
+
+  const reply = await loadEmail('04-reply-quoted.eml');
+  reply.inReplyTo = messageId.replace(/[<>]/g, '');
+  reply.references = [messageId.replace(/[<>]/g, '')];
+  reply.text = 'The air conditioner is in unit 4B at Harbour View Apartments.';
+
+  await ingestEmail({ db, config }, reply);
+  await h.drain();
+
+  const after = await db.query<{ status: string; property_id: string }>(
+    'SELECT status, property_id FROM s1_requests WHERE tenant_id = $1',
+    [TENANT],
+  );
+  assert.equal(after.length, 1);
+  assert.equal(after[0]!.status, 'triage_ready');
+  assert.equal(after[0]!.property_id, 's1prp_1');
+
+  const orders = await db.query('SELECT id FROM s1_work_orders WHERE tenant_id = $1', [TENANT]);
+  assert.equal(orders.length, 1);
+});
+
+test('a forward without thread references is treated as a new request', async () => {
+  const config = testConfig();
+  const h = harness(db, config);
+
+  await ingestEmail({ db, config }, await loadEmail('01-plain.eml'));
+  await h.drain();
+
+  const forwarded = await loadEmail('01-plain.eml');
+  forwarded.messageId = 'caf123.forwarded.9999@mail.example.com';
+  forwarded.inReplyTo = null;
+  forwarded.references = [];
+  forwarded.subject = 'Fwd: Leaking tap in unit 4B';
+
+  await ingestEmail({ db, config }, forwarded);
+  await h.drain();
+
+  const requests = await db.query('SELECT id FROM s1_requests WHERE tenant_id = $1', [TENANT]);
+  assert.equal(requests.length, 2);
+});

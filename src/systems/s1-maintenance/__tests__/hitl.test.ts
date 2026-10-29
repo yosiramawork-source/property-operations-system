@@ -1,0 +1,144 @@
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, test } from 'node:test';
+import { resetDb, seedTenant, testDb } from '../../../platform/state/__tests__/test-db.ts';
+import { FakeLlmProvider } from '../../../platform/llm/types.ts';
+import { decideTask, expireOverdue, openTask } from '../../../platform/hitl/service.ts';
+import type { Db } from '../../../platform/state/db.ts';
+import { ingestEmail } from '../steps/ingest-email.ts';
+import { extractionJson, harness, loadEmail, seedProperty, testConfig } from './harness.ts';
+
+const TENANT = 'tnt_hitl';
+let db: Db;
+
+afterEach(async () => {
+  await db.close();
+});
+
+beforeEach(async () => {
+  db = await testDb();
+  await resetDb(db);
+  await seedTenant(db, { id: TENANT, inboundAddresses: ['maintenance@example.com'] });
+  await seedProperty(db, TENANT, { id: 's1prp_1', label: 'Harbour View Apartments', unit: '4B', address: '12 Harbour Street' });
+  await seedProperty(db, TENANT, { id: 's1prp_2', label: 'Parkside Court', unit: '4B', address: '1 Park Road' });
+});
+
+async function parkAmbiguous(): Promise<{ runId: string; taskId: string }> {
+  const config = testConfig();
+  const llm = new FakeLlmProvider([
+    extractionJson({ property_reference: null, unit_reference: '4B', confidence: { issue_category: 0.9, property_reference: 0.4 } }),
+  ]);
+  const h = harness(db, config, { llm });
+  const email = await loadEmail('01-plain.eml');
+  email.text = 'Something broke in unit 4B at Harbour View Apartments.';
+  await ingestEmail({ db, config }, email);
+  await h.drain();
+
+  const task = await db.query<{ id: string; run_id: string }>(
+    'SELECT id, run_id FROM hitl_tasks WHERE tenant_id = $1',
+    [TENANT],
+  );
+  return { runId: task[0]!.run_id, taskId: task[0]!.id };
+}
+
+test('HITL: an ambiguous request waits for a human and creates no work order', async () => {
+  const { runId } = await parkAmbiguous();
+  const run = await db.query<{ status: string }>('SELECT status FROM workflow_runs WHERE id = $1', [runId]);
+  assert.equal(run[0]!.status, 'NEEDS_HUMAN');
+  const orders = await db.query('SELECT id FROM s1_work_orders');
+  assert.equal(orders.length, 0);
+});
+
+test('HITL: approving resumes the same run and creates the work order', async () => {
+  const { runId, taskId } = await parkAmbiguous();
+  await decideTask(db, { tenantId: TENANT, taskId, decision: 'approve', decidedBy: 'coordinator@example.com' });
+
+  const resumed = await db.query<{ status: string }>('SELECT status FROM workflow_runs WHERE id = $1', [runId]);
+  assert.equal(resumed[0]!.status, 'READY');
+
+  const config = testConfig();
+  const h = harness(db, config, { llm: new FakeLlmProvider([extractionJson()]) });
+  await h.drain();
+
+  const request = await db.query<{ status: string; property_id: string }>(
+    'SELECT status, property_id FROM s1_requests WHERE tenant_id = $1',
+    [TENANT],
+  );
+  assert.equal(request[0]!.status, 'triage_ready');
+  const orders = await db.query('SELECT id FROM s1_work_orders WHERE tenant_id = $1', [TENANT]);
+  assert.equal(orders.length, 1);
+});
+
+test('HITL: an edit replaces the property before work is created', async () => {
+  const { taskId } = await parkAmbiguous();
+  await decideTask(db, {
+    tenantId: TENANT,
+    taskId,
+    decision: 'edit',
+    payload: { property_id: 's1prp_2', unit_reference: '4B' },
+    decidedBy: 'coordinator@example.com',
+  });
+
+  const config = testConfig();
+  const h = harness(db, config, { llm: new FakeLlmProvider([extractionJson()]) });
+  await h.drain();
+
+  const request = await db.query<{ status: string; property_id: string; urgency_source: string }>(
+    'SELECT status, property_id, urgency_source FROM s1_requests WHERE tenant_id = $1',
+    [TENANT],
+  );
+  assert.equal(request[0]!.status, 'triage_ready');
+  assert.equal(request[0]!.property_id, 's1prp_2');
+  assert.equal(request[0]!.urgency_source, 'human');
+});
+
+test('HITL: rejecting closes the request without a work order', async () => {
+  const { taskId, runId } = await parkAmbiguous();
+  await decideTask(db, { tenantId: TENANT, taskId, decision: 'reject', payload: { reason: 'not a maintenance issue' }, decidedBy: 'coordinator@example.com' });
+
+  const config = testConfig();
+  const h = harness(db, config, { llm: new FakeLlmProvider([extractionJson()]) });
+  await h.drain();
+
+  const request = await db.query<{ status: string }>('SELECT status FROM s1_requests WHERE tenant_id = $1', [TENANT]);
+  assert.equal(request[0]!.status, 'rejected');
+  const run = await db.query<{ status: string }>('SELECT status FROM workflow_runs WHERE id = $1', [runId]);
+  assert.equal(run[0]!.status, 'REJECTED');
+  const orders = await db.query('SELECT id FROM s1_work_orders');
+  assert.equal(orders.length, 0);
+});
+
+test('HITL: a decided task cannot be decided twice', async () => {
+  const { taskId } = await parkAmbiguous();
+  await decideTask(db, { tenantId: TENANT, taskId, decision: 'approve', decidedBy: 'coordinator@example.com' });
+  await assert.rejects(
+    () => decideTask(db, { tenantId: TENANT, taskId, decision: 'reject', decidedBy: 'coordinator@example.com' }),
+    /already decided/,
+  );
+});
+
+test('HITL: an expired task escalates the run instead of hanging', async () => {
+  const { runId } = await parkAmbiguous();
+  await db.query(`UPDATE hitl_tasks SET expires_at = now() - interval '1 minute' WHERE tenant_id = $1`, [TENANT]);
+  const expired = await expireOverdue(db);
+  assert.equal(expired, 1);
+
+  const run = await db.query<{ status: string }>('SELECT status FROM workflow_runs WHERE id = $1', [runId]);
+  assert.equal(run[0]!.status, 'EXPIRED');
+
+  const task = await db.query<{ id: string }>('SELECT id FROM hitl_tasks WHERE tenant_id = $1', [TENANT]);
+  await assert.rejects(
+    () => decideTask(db, { tenantId: TENANT, taskId: task[0]!.id, decision: 'approve', decidedBy: 'x' }),
+    /expired/,
+  );
+});
+
+test('HITL: opening the same task twice is idempotent', async () => {
+  const { runId } = await parkAmbiguous();
+  const config = testConfig();
+  const h = harness(db, config, { llm: new FakeLlmProvider([extractionJson()]) });
+  // A second pass over the same run must not create a second task.
+  await openTask(db, { tenantId: TENANT, runId, reason: 'rule_conflict', summary: 'again', proposed: {} });
+  await h.drain();
+  const tasks = await db.query('SELECT id FROM hitl_tasks WHERE tenant_id = $1', [TENANT]);
+  assert.equal(tasks.length, 1);
+});
