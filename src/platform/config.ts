@@ -40,6 +40,7 @@ export type Config = {
   internalApiPort: number;
   internalApiToken: string;
   pollIntervalMs: number;
+  retention: { rawPayloadDays: number; attachmentDays: number };
   mail: MailConfig;
   llm: LlmConfig;
 };
@@ -54,6 +55,8 @@ const EnvSchema = z.object({
   FIXTURE_EMAIL_DIR: z.string().default('./fixtures/email'),
   ATTACHMENT_DIR: z.string().default('./data/attachments'),
   POLL_INTERVAL_MS: z.coerce.number().int().positive().default(30_000),
+  RETENTION_RAW_PAYLOAD_DAYS: z.coerce.number().int().positive().default(90),
+  RETENTION_ATTACHMENT_DAYS: z.coerce.number().int().positive().default(90),
   MAX_ATTACHMENT_BYTES: z.coerce.number().int().positive().default(10 * 1024 * 1024),
   IMAP_HOST: z.string().optional(),
   IMAP_PORT: z.coerce.number().int().positive().default(993),
@@ -137,6 +140,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     internalApiPort: e.INTERNAL_API_PORT,
     internalApiToken: e.INTERNAL_API_TOKEN,
     pollIntervalMs: e.POLL_INTERVAL_MS,
+    retention: {
+      rawPayloadDays: e.RETENTION_RAW_PAYLOAD_DAYS,
+      attachmentDays: e.RETENTION_ATTACHMENT_DAYS,
+    },
     mail: {
       mode: e.MAIL_MODE,
       fixtureDir: e.FIXTURE_EMAIL_DIR,
