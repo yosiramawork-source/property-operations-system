@@ -1,4 +1,5 @@
 import type { Db } from '../state/db.ts';
+import { lastBeat } from '../orchestration/heartbeat.ts';
 
 export type Kpi = {
   received: number;
@@ -142,6 +143,29 @@ export async function checkAlerts(db: Db, now: Date = new Date()): Promise<Alert
       severity: 'critical',
       detail: `${emergencies[0]!.count} emergency request(s) without an outbound reply after 5 minutes`,
     });
+  }
+
+  // Layer 3: work is waiting and nobody is picking it up.
+  const pending = await db.query<{ count: string }>(
+    `SELECT count(*)::text AS count FROM workflow_runs
+      WHERE status IN ('RECEIVED','READY')
+        AND created_at < $1::timestamptz - interval '2 minutes'`,
+    [now],
+  );
+  const pendingCount = Number(pending[0]!.count);
+  if (pendingCount > 0) {
+    const heartbeat = await lastBeat(db);
+    const stale = heartbeat === null || heartbeat.age_seconds > 300;
+    if (stale) {
+      alerts.push({
+        code: 'worker_stale',
+        severity: 'critical',
+        detail:
+          heartbeat === null
+            ? `${pendingCount} run(s) waiting and no worker heartbeat has ever been recorded`
+            : `${pendingCount} run(s) waiting; last heartbeat ${Math.round(heartbeat.age_seconds)}s ago`,
+      });
+    }
   }
 
   return alerts;

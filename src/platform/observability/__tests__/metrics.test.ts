@@ -101,3 +101,28 @@ test('alerts: a HITL backlog older than four hours is reported', async () => {
   const alerts = await checkAlerts(db);
   assert.ok(alerts.some((alert) => alert.code === 'hitl_backlog'));
 });
+
+test('alerts: work waiting with a stale worker is critical', async () => {
+  await runOne();
+  await db.query(`UPDATE worker_heartbeats SET last_seen_at = now() - interval '10 minutes'`);
+  await db.query(
+    `INSERT INTO workflow_runs (id, tenant_id, system_key, status, created_at)
+     VALUES ('run_stale', $1, 's1-maintenance', 'RECEIVED', now() - interval '3 minutes')`,
+    [TENANT],
+  );
+  const alerts = await checkAlerts(db);
+  const stale = alerts.find((alert) => alert.code === 'worker_stale');
+  assert.ok(stale);
+  assert.equal(stale.severity, 'critical');
+});
+
+test('alerts: a fresh heartbeat suppresses the stale-worker alert', async () => {
+  await runOne();
+  await db.query(
+    `INSERT INTO workflow_runs (id, tenant_id, system_key, status, created_at)
+     VALUES ('run_waiting', $1, 's1-maintenance', 'RECEIVED', now() - interval '3 minutes')`,
+    [TENANT],
+  );
+  const alerts = await checkAlerts(db);
+  assert.equal(alerts.some((alert) => alert.code === 'worker_stale'), false);
+});

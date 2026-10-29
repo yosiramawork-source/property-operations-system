@@ -1,6 +1,7 @@
 import { classifyError, errorMessage } from '../../shared/errors.ts';
 import { newId } from '../../shared/ids.ts';
 import { expireOverdue, openTask } from '../hitl/service.ts';
+import { beat, workerIdentity } from './heartbeat.ts';
 import type { Db } from '../state/db.ts';
 import { getTenantContext } from '../tenancy/tenant-context.ts';
 import type { Config } from '../config.ts';
@@ -206,10 +207,11 @@ async function processRun(deps: WorkerDeps, run: RunRow, pipelines: Pipeline[]):
 export async function runOnce(
   deps: WorkerDeps,
   pipelines: Pipeline[],
-  options: { limit?: number } = {},
+  options: { limit?: number; workerId?: string } = {},
 ): Promise<RunOutcome[]> {
   const limit = options.limit ?? 10;
   const outcomes: RunOutcome[] = [];
+  await beat(deps.db, options.workerId ?? workerIdentity());
   for (let index = 0; index < limit; index += 1) {
     const run = await claimRun(deps.db);
     if (!run) break;
