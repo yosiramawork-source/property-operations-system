@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "description": "Synthetic extraction cases. No client data. Used by scripts/eval.ts before a prompt or model change ships.",
+  "cases": [
+    {
+      "id": "plain-leak",
+      "subject": "Leaking tap in unit 4B",
+      "text": "Hi, the kitchen tap in unit 4B at Harbour View Apartments has been dripping since yesterday. Water is pooling under the sink.",
+      "expected": { "issue_category": "plumbing", "urgency": "routine", "property_reference": "Harbour View Apartments", "unit_reference": "4B" }
+    },
+    {
+      "id": "flood-emergency",
+      "subject": "Water everywhere",
+      "text": "Flood in the bathroom of unit 12A Harbour View Apartments, water everywhere and it is reaching the hallway.",
+      "expected": { "issue_category": "plumbing", "urgency": "emergency", "property_reference": "Harbour View Apartments", "unit_reference": "12A" }
+    },
+    {
+      "id": "gas-smell",
+      "subject": "Smell of gas",
+      "text": "There is a strong smell of gas in the kitchen of unit 3C Riverside Flats.",
+      "expected": { "issue_category": "safety", "urgency": "emergency", "property_reference": "Riverside Flats", "unit_reference": "3C" }
+    },
+    {
+      "id": "no-power",
+      "subject": "No power",
+      "text": "We have no power in unit 7 Riverside Flats since this morning, the whole flat is dark.",
+      "expected": { "issue_category": "electrical", "urgency": "emergency", "property_reference": "Riverside Flats", "unit_reference": "7" }
+    },
+    {
+      "id": "sparks",
+      "subject": "Sparks from the outlet",
+      "text": "There are sparks coming from the power outlet in unit 2B Harbour View Apartments.",
+      "expected": { "issue_category": "electrical", "urgency": "emergency", "property_reference": "Harbour View Apartments", "unit_reference": "2B" }
+    },
+    {
+      "id": "no-cooling",
+      "subject": "AC not cooling",
+      "text": "The air conditioner in unit 9A Harbour View Apartments is not cooling at all since Monday.",
+      "expected": { "issue_category": "hvac", "urgency": "urgent", "property_reference": "Harbour View Apartments", "unit_reference": "9A" }
+    },
+    {
+      "id": "locked-out",
+      "subject": "Cannot get in",
+      "text": "I am locked out of unit 5 Riverside Flats, the lock is jammed and I cannot get in.",
+      "expected": { "issue_category": "other", "urgency": "urgent", "property_reference": "Riverside Flats", "unit_reference": "5" }
+    },
+    {
+      "id": "heater-error",
+      "subject": "Heater error code",
+      "text": "The water heater in unit 12A Harbour View Apartments shows error code E4 and there is no hot water.",
+      "expected": { "issue_category": "appliance", "urgency": "routine", "property_reference": "Harbour View Apartments", "unit_reference": "12A" }
+    },
+    {
+      "id": "pest",
+      "subject": "Cockroaches",
+      "text": "We have cockroaches in the kitchen of unit 6B Riverside Flats, they come out at night.",
+      "expected": { "issue_category": "pest", "urgency": "routine", "property_reference": "Riverside Flats", "unit_reference": "6B" }
+    },
+    {
+      "id": "structural-crack",
+      "subject": "Crack in the wall",
+      "text": "A crack appeared in the bedroom wall of unit 8C Harbour View Apartments after the storm.",
+      "expected": { "issue_category": "structural", "urgency": "routine", "property_reference": "Harbour View Apartments", "unit_reference": "8C" }
+    },
+    {
+      "id": "safety-handrail",
+      "subject": "Loose handrail",
+      "text": "The stair handrail at Riverside Flats is loose and someone could fall.",
+      "expected": { "issue_category": "safety", "urgency": "urgent", "property_reference": "Riverside Flats", "unit_reference": null }
+    },
+    {
+      "id": "cleaning",
+      "subject": "Rubbish in the hallway",
+      "text": "Rubbish has been left in the hallway of Harbour View Apartments for three days.",
+      "expected": { "issue_category": "cleaning", "urgency": "routine", "property_reference": "Harbour View Apartments", "unit_reference": null }
+    },
+    {
+      "id": "no-property",
+      "subject": "Something is broken",
+      "text": "Something is broken and nobody has come to fix it. Please help.",
+      "expected": { "issue_category": "other", "urgency": "routine", "property_reference": null, "unit_reference": null }
+    },
+    {
+      "id": "mixed-language",
+      "subject": "Bocor di kamar mandi",
+      "text": "Bocor di kamar mandi unit 4B Harbour View Apartments, airnya mengalir ke lantai.",
+      "expected": { "issue_category": "plumbing", "urgency": "emergency", "property_reference": "Harbour View Apartments", "unit_reference": "4B" }
+    },
+    {
+      "id": "html-residue",
+      "subject": "Air conditioner not cooling",
+      "text": "Hello, The air conditioner in unit 12A is not cooling at all. It has been like this since Monday.",
+      "expected": { "issue_category": "hvac", "urgency": "urgent", "property_reference": null, "unit_reference": "12A" }
+    },
+    {
+      "id": "two-properties",
+      "subject": "Both units affected",
+      "text": "The hot water is out in unit 4B Harbour View Apartments and also in unit 5 Riverside Flats.",
+      "expected": { "issue_category": "plumbing", "urgency": "routine", "property_reference": null, "unit_reference": null }
+    },
+    {
+      "id": "vague-other",
+      "subject": "Problem",
+      "text": "There is a problem in the flat, please send someone.",
+      "expected": { "issue_category": "other", "urgency": "routine", "property_reference": null, "unit_reference": null }
+    },
+    {
+      "id": "appliance-oven",
+      "subject": "Oven not heating",
+      "text": "The oven in unit 1A Riverside Flats does not heat up any more.",
+      "expected": { "issue_category": "appliance", "urgency": "routine", "property_reference": "Riverside Flats", "unit_reference": "1A" }
+    },
+    {
+      "id": "roof-leak",
+      "subject": "Ceiling leaking after rain",
+      "text": "Water is coming through the ceiling of unit 10D Harbour View Apartments when it rains.",
+      "expected": { "issue_category": "structural", "urgency": "routine", "property_reference": "Harbour View Apartments", "unit_reference": "10D" }
+    },
+    {
+      "id": "exposed-wire",
+      "subject": "Exposed wire",
+      "text": "There is an exposed wire near the light switch in unit 11C Riverside Flats.",
+      "expected": { "issue_category": "electrical", "urgency": "emergency", "property_reference": "Riverside Flats", "unit_reference": "11C" }
+    }
+  ]
+}
