@@ -10,9 +10,13 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --test --test-concurrency=1 \"src/**/*.test.ts\"",
+    "verify": "npm run typecheck && npm test",
     "db:up": "docker compose up -d postgres",
     "db:down": "docker compose down",
     "db:migrate": "node scripts/migrate.ts",
+    "token": "node scripts/create-token.ts",
+    "retention": "node scripts/retention.ts",
+    "erase": "node scripts/erase-tenant.ts",
     "worker": "node scripts/worker.ts",
     "poller": "node scripts/poll-email.ts",
     "serve": "node scripts/serve.ts",
