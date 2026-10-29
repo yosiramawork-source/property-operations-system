@@ -1,0 +1,148 @@
+import type { Db } from '../state/db.ts';
+
+export type Kpi = {
+  received: number;
+  autoTriageRatio: number;
+  hitlOpen: number;
+  duplicateCandidates: number;
+  duplicatesPrevented: number;
+  needsInfoRatio: number;
+  touchesPerRequest: number;
+  firstResponseP95Seconds: number | null;
+  resolutionMedianHours: number | null;
+};
+
+type Row = {
+  received: string;
+  auto_triage: string;
+  needs_info: string;
+  hitl_open: string;
+  duplicate_candidates: string;
+  duplicates_prevented: string;
+  touches: string;
+  p95_seconds: string | null;
+  median_hours: string | null;
+};
+
+/**
+ * Business numbers, never raw payload (context/design.md §7). Every figure is
+ * computed from rows that already exist; nothing is estimated.
+ */
+export async function kpi(
+  db: Db,
+  input: { tenantId: string; from: Date; to: Date },
+): Promise<Kpi> {
+  const rows = await db.query<Row>(
+    `WITH scoped AS (
+       SELECT * FROM s1_requests
+        WHERE tenant_id = $1 AND opened_at >= $2 AND opened_at < $3
+     )
+     SELECT
+       (SELECT count(*) FROM scoped)::text AS received,
+       (SELECT count(*) FROM scoped r
+          WHERE r.status IN ('triage_ready','awaiting_assignment','assigned','in_progress','resolved','closed')
+            AND NOT EXISTS (SELECT 1 FROM hitl_tasks h WHERE h.run_id = r.run_id))::text AS auto_triage,
+       (SELECT count(*) FROM scoped WHERE status = 'needs_info')::text AS needs_info,
+       (SELECT count(*) FROM hitl_tasks
+          WHERE tenant_id = $1 AND decision IS NULL AND decided_at IS NULL AND expires_at > now())::text AS hitl_open,
+       (SELECT count(*) FROM s1_request_events e
+          JOIN scoped r ON r.id = e.request_id
+         WHERE e.event_type = 'duplicate_flagged')::text AS duplicate_candidates,
+       (SELECT count(*) FROM s1_duplicate_links l
+          JOIN scoped r ON r.id = l.request_id
+         WHERE l.decision = 'merged')::text AS duplicates_prevented,
+       (SELECT count(*) FROM s1_request_events e
+          JOIN scoped r ON r.id = e.request_id
+         WHERE e.actor_type = 'human')::text AS touches,
+       (SELECT percentile_cont(0.95) WITHIN GROUP (
+                 ORDER BY EXTRACT(EPOCH FROM (first_response_at - opened_at)))
+          FROM scoped WHERE first_response_at IS NOT NULL)::text AS p95_seconds,
+       (SELECT percentile_cont(0.5) WITHIN GROUP (
+                 ORDER BY EXTRACT(EPOCH FROM (closed_at - opened_at)) / 3600)
+          FROM scoped WHERE closed_at IS NOT NULL)::text AS median_hours`,
+    [input.tenantId, input.from, input.to],
+  );
+
+  const row = rows[0]!;
+  const received = Number(row.received);
+  const autoTriage = Number(row.auto_triage);
+  return {
+    received,
+    autoTriageRatio: received === 0 ? 0 : Number((autoTriage / received).toFixed(3)),
+    hitlOpen: Number(row.hitl_open),
+    duplicateCandidates: Number(row.duplicate_candidates),
+    duplicatesPrevented: Number(row.duplicates_prevented),
+    needsInfoRatio: received === 0 ? 0 : Number((Number(row.needs_info) / received).toFixed(3)),
+    touchesPerRequest: received === 0 ? 0 : Number((Number(row.touches) / received).toFixed(2)),
+    firstResponseP95Seconds: row.p95_seconds === null ? null : Number(row.p95_seconds),
+    resolutionMedianHours: row.median_hours === null ? null : Number(row.median_hours),
+  };
+}
+
+export type Alert = { code: string; severity: 'warn' | 'critical'; detail: string };
+
+/** The four alerts required by systems/s1-maintenance/context/design.md §10. */
+export async function checkAlerts(db: Db, now: Date = new Date()): Promise<Alert[]> {
+  const alerts: Alert[] = [];
+
+  const properties = await db.query<{ count: string }>(
+    'SELECT count(*)::text AS count FROM s1_properties WHERE is_active = true',
+  );
+  if (Number(properties[0]!.count) === 0) {
+    alerts.push({
+      code: 'master_property_empty',
+      severity: 'critical',
+      detail: 'no active property records: matching cannot run',
+    });
+  }
+
+  const backlog = await db.query<{ open: string; oldest_hours: string | null }>(
+    `SELECT count(*)::text AS open,
+            EXTRACT(EPOCH FROM (now() - min(created_at))) / 3600 AS oldest_hours
+       FROM hitl_tasks
+      WHERE decision IS NULL AND decided_at IS NULL AND expires_at > now()`,
+  );
+  const open = Number(backlog[0]!.open);
+  const oldestHours = backlog[0]!.oldest_hours === null ? 0 : Number(backlog[0]!.oldest_hours);
+  if (open > 10 && oldestHours > 4) {
+    alerts.push({
+      code: 'hitl_backlog',
+      severity: 'warn',
+      detail: `${open} open tasks, oldest ${oldestHours.toFixed(1)}h`,
+    });
+  }
+
+  const notifications = await db.query<{ attempts: string; failures: string }>(
+    `SELECT count(*)::text AS attempts,
+            count(*) FILTER (WHERE status IN ('failed','undeliverable'))::text AS failures
+       FROM s1_notifications
+      WHERE created_at >= now() - interval '1 hour'`,
+  );
+  const attempts = Number(notifications[0]!.attempts);
+  const failures = Number(notifications[0]!.failures);
+  if (attempts >= 10 && failures / attempts > 0.05) {
+    alerts.push({
+      code: 'notification_failure_rate',
+      severity: 'critical',
+      detail: `${failures}/${attempts} notifications failed in the last hour`,
+    });
+  }
+
+  const emergencies = await db.query<{ count: string }>(
+    `SELECT count(*)::text AS count
+       FROM s1_requests
+      WHERE urgency = 'emergency'
+        AND first_response_at IS NULL
+        AND opened_at < $1::timestamptz - interval '5 minutes'`,
+    [now],
+  );
+  if (Number(emergencies[0]!.count) > 0) {
+    alerts.push({
+      code: 'emergency_unanswered',
+      severity: 'critical',
+      detail: `${emergencies[0]!.count} emergency request(s) without an outbound reply after 5 minutes`,
+    });
+  }
+
+  return alerts;
+}

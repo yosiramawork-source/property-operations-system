@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, test } from 'node:test';
+import { resetDb, seedTenant, testDb } from '../../../platform/state/__tests__/test-db.ts';
+import type { Db } from '../../../platform/state/db.ts';
+import { checkAlerts, kpi } from '../metrics.ts';
+import { ingestEmail } from '../../../systems/s1-maintenance/steps/ingest-email.ts';
+import { extractionJson, harness, loadEmail, seedProperty, testConfig } from '../../../systems/s1-maintenance/__tests__/harness.ts';
+
+const TENANT = 'tnt_metrics';
+let db: Db;
+
+afterEach(async () => {
+  await db.close();
+});
+
+beforeEach(async () => {
+  db = await testDb();
+  await resetDb(db);
+  await seedTenant(db, { id: TENANT, inboundAddresses: ['maintenance@example.com'] });
+  await seedProperty(db, TENANT, {
+    id: 's1prp_1',
+    label: 'Harbour View Apartments',
+    unit: '4B',
+    address: '12 Harbour Street',
+  });
+});
+
+async function runOne(): Promise<void> {
+  const config = testConfig();
+  const h = harness(db, config);
+  await ingestEmail({ db, config }, await loadEmail('01-plain.eml'));
+  await h.drain();
+}
+
+test('kpi: counts a single clean request without inventing numbers', async () => {
+  await runOne();
+  const metrics = await kpi(db, {
+    tenantId: TENANT,
+    from: new Date(Date.now() - 3600_000),
+    to: new Date(Date.now() + 3600_000),
+  });
+  assert.equal(metrics.received, 1);
+  assert.equal(metrics.autoTriageRatio, 1);
+  assert.equal(metrics.needsInfoRatio, 0);
+  assert.equal(metrics.hitlOpen, 0);
+  assert.equal(metrics.duplicatesPrevented, 0);
+  assert.ok(metrics.firstResponseP95Seconds !== null && metrics.firstResponseP95Seconds >= 0);
+  assert.equal(metrics.resolutionMedianHours, null);
+});
+
+test('kpi: an empty window reports zeros, not NaN', async () => {
+  const metrics = await kpi(db, {
+    tenantId: TENANT,
+    from: new Date(Date.now() - 1000),
+    to: new Date(Date.now() - 500),
+  });
+  assert.equal(metrics.received, 0);
+  assert.equal(metrics.autoTriageRatio, 0);
+  assert.equal(metrics.needsInfoRatio, 0);
+  assert.equal(metrics.touchesPerRequest, 0);
+});
+
+test('alerts: a healthy tenant produces no critical alerts', async () => {
+  await runOne();
+  const alerts = await checkAlerts(db);
+  assert.deepEqual(alerts.filter((alert) => alert.severity === 'critical'), []);
+});
+
+test('alerts: an empty property master is critical', async () => {
+  await db.query('UPDATE s1_properties SET is_active = false WHERE tenant_id = $1', [TENANT]);
+  const alerts = await checkAlerts(db);
+  assert.ok(alerts.some((alert) => alert.code === 'master_property_empty'));
+});
+
+test('alerts: an emergency without a reply after five minutes is critical', async () => {
+  await runOne();
+  await db.query(
+    `UPDATE s1_requests
+        SET urgency = 'emergency', first_response_at = NULL, opened_at = now() - interval '10 minutes'
+      WHERE tenant_id = $1`,
+    [TENANT],
+  );
+  const alerts = await checkAlerts(db);
+  assert.ok(alerts.some((alert) => alert.code === 'emergency_unanswered'));
+});
+
+test('alerts: a HITL backlog older than four hours is reported', async () => {
+  await runOne();
+  for (let index = 0; index < 11; index += 1) {
+    await db.query(
+      `INSERT INTO workflow_runs (id, tenant_id, system_key, status)
+       VALUES ($1, $2, 's1-maintenance', 'NEEDS_HUMAN')`,
+      [`run_test_${index}`, TENANT],
+    );
+    await db.query(
+      `INSERT INTO hitl_tasks (id, tenant_id, run_id, reason, summary, proposed, expires_at, created_at)
+       VALUES ($1,$2,$3,'low_confidence','x','{}', now() + interval '1 day', now() - interval '5 hours')`,
+      [`hitl_test_${index}`, TENANT, `run_test_${index}`],
+    );
+  }
+  const alerts = await checkAlerts(db);
+  assert.ok(alerts.some((alert) => alert.code === 'hitl_backlog'));
+});
