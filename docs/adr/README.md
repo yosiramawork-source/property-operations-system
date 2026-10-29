@@ -1,0 +1,24 @@
+# Architecture Decision Records
+
+Catatan keputusan arsitektur untuk Operator Platform. Satu keputusan material, satu berkas. Format mengikuti `context/rules.md` §1: konteks, keputusan, alternatif yang ditolak, konsekuensi.
+
+| # | Judul | Status |
+|---|---|---|
+| [0001](0001-sistem-pertama-maintenance.md) | S1 = Maintenance Request-to-Resolution, dengan slice fase 1 | Diterima |
+| [0002](0002-tenant-isolation-sejak-awal.md) | Isolasi tenant sejak awal, deployment single-tenant | Diterima |
+| [0003](0003-email-only-fase-1a-imap.md) | Fase 1a hanya email, masuk lewat polling IMAP | Diterima |
+| [0004](0004-orkestrasi-outbox-worker.md) | Orkestrasi: outbox + worker di PostgreSQL | Diterima |
+| [0005](0005-kanal-hitl-fase-1a.md) | Kanal HITL fase 1a: HTTP internal + curl | Diterima |
+
+ADR tidak diubah setelah diterima. Jika keputusan berubah, buat ADR baru yang menggantikan yang lama, dan tandai yang lama sebagai `Digantikan oleh NNNN`.
+
+## Kapan ADR ditulis
+
+Tulis ADR ketika keputusan:
+
+- mengubah struktur data, kontrak antar komponen, atau bentuk tabel;
+- memilih (atau mengganti) teknologi, layanan pihak ketiga, atau provider;
+- sengaja **menunda** sesuatu — catat pemicunya agar tidak jadi lupa;
+- berlaku untuk lebih dari satu sistem, bukan satu sistem saja.
+
+Bukan ADR: perbaikan bug, penamaan variabel, penyesuaian gaya kode, atau hal yang bisa dibalik dalam hitungan menit tanpa biaya.

@@ -1,0 +1,147 @@
+# Operator Platform
+
+> An operator's platform for running reliable, auditable AI workflows inside real businesses.
+> **Status: phase 1a (email only) implemented and verified locally. No client deployment yet.**
+
+Operator Platform is the foundation I'm building to operate back-office workflows for multi-location property management companies. It is not a workflow shop, a chatbot, or a SaaS product: it is a small, dependable engine for turning messy inbound work (email today, WhatsApp and PDFs later) into correct, deduplicated, auditable records across the systems a business already uses.
+
+The first vertical is property management. The first system is **Maintenance Request-to-Resolution**, and phase 1a handles **email only** — see [ADR-0003](docs/adr/0003-email-only-fase-1a-imap.md).
+
+## Why this exists
+
+Property operators receive repair requests by email, then re-type them into a property management system hours later. The same request arrives twice, urgent ones get buried, and nothing is traceable when something goes wrong. The failure that matters is not "the AI wrote a bad paragraph" — it is "a work order was created twice and a vendor was paid twice".
+
+So the design constraint is reliability, not intelligence:
+
+- every inbound event carries an idempotency key derived from its `Message-ID`;
+- state lives in PostgreSQL, never only in memory;
+- money, dates, and urgency are computed deterministically, not by a model;
+- risky or ambiguous work stops at a human approval gate;
+- every outbound message is idempotent per request, template, and recipient;
+- permanent failures are quarantined and replayable, never swallowed.
+
+## What actually runs today
+
+```
+IMAP mailbox ──► L1 filter + tenant resolve ──► events + workflow_runs (RECEIVED)
+                                                     │
+                                                     ▼
+                                              worker (outbox pattern)
+                                                     │
+        ┌────────────────────────────────────────────┼──────────────────────────────┐
+        ▼                    ▼                       ▼                              ▼
+  extract (LLM)      property match          urgency rules               duplicate detect
+        └────────────────────────────┴───────────────┴──────────────────────────────┘
+                                                     ▼
+                                              triage gate
+                                   ┌─────────────────┴─────────────────┐
+                                   ▼                                   ▼
+                            auto: work order + email            human: HITL queue
+```
+
+- **L1** rejects self-mail, auto-replies, bounces, list mail, and unknown recipients before anything is stored.
+- **L2** persists every step; a killed worker resumes without repeating a successful step.
+- **L3** asks a model for structured fields, then validates them with Zod and discards any reference that is not literally present in the source text.
+- **L4** writes a local work order, sends templated email, and exposes an internal JSON queue for the coordinator.
+
+## Quickstart
+
+Requires Node.js 24+ and Docker.
+
+```bash
+npm install
+cp .env.example .env          # then fill in the values you need
+npm run db:up                 # PostgreSQL 16 on port 5433
+npm run db:migrate
+node scripts/seed-dev.ts      # dev tenant + six units, no client data
+
+node scripts/demo.ts          # replays fixtures/email through the real pipeline
+npm test                      # 97 tests against a real PostgreSQL instance
+npm run typecheck
+```
+
+Run the pieces separately:
+
+```bash
+node scripts/poll-email.ts    # IMAP (or fixture) poller
+node scripts/worker.ts        # durable step runner
+node scripts/serve.ts         # internal HTTP API on :8787
+node scripts/alerts.ts        # exits 1 when a critical alert fires
+node scripts/eval.ts          # golden-dataset evaluation (needs LLM_MODE=openai)
+```
+
+## Repository layout
+
+```
+context/                      Platform context: architecture, prd, design, rules, schema
+systems/
+  s1-maintenance/context/     System-level context (same five documents)
+src/
+  platform/                   Ingress, tenancy, orchestration, adapters, HITL, HTTP, observability
+  systems/s1-maintenance/     Domain rules, pipeline steps, routes, state helpers
+migrations/                   Forward-only SQL migrations (001–005)
+fixtures/
+  email/                      Synthetic .eml files used by tests and the demo
+  golden/                     20 extraction cases for prompt evaluation
+scripts/                      migrate, poller, worker, serve, seed, demo, eval, alerts
+docs/
+  adr/                        Architecture decision records 0001–0005
+  plans/                      The phase 1a implementation plan
+  reports/                    What was built, what was verified, what is missing
+  runbooks/                   Operational procedures (English)
+```
+
+Rule of thumb: documents live in `systems/<key>/context/`, code lives in `src/systems/<key>/`. A system may use the platform; the platform never imports a system.
+
+## What is deliberately not here
+
+WhatsApp (phase 1b), a web UI, vendor assignment automation, scheduling, cost approval, invoicing, PMS write access, OCR of attachments, multi-language extraction, and any client data. The document that would have to change first is named in the ADR that defers it.
+
+## How this repo is worked on
+
+Workflow, evidence rules, completion criteria, and language conventions live in [`docs/working-agreements.md`](docs/working-agreements.md). Read that first in a new session.
+
+The career profile is kept **outside** this repository on purpose: it is personal, shared across projects, and must not end up in git history.
+
+## Documentation map
+
+| Document | Answers |
+|---|---|
+| [`context/prd.md`](context/prd.md) | Why the platform exists, for whom, scope, roadmap, success criteria |
+| [`context/architecture.md`](context/architecture.md) | Layers, shared components, stack and the reasons behind it |
+| [`context/design.md`](context/design.md) | Event envelope, state machine, error taxonomy, HITL, testing strategy |
+| [`context/rules.md`](context/rules.md) | Non-negotiable engineering, security, and AI rules |
+| [`context/schema.md`](context/schema.md) | Core data model and integrity rules |
+| [`systems/s1-maintenance/context/`](systems/s1-maintenance/context/) | The first system, specified end to end |
+| [`docs/reports/s1-email-fase-1a.md`](docs/reports/s1-email-fase-1a.md) | What phase 1a actually does, with evidence and gaps |
+| [`docs/runbooks/s1-email-operations.md`](docs/runbooks/s1-email-operations.md) | How to operate and recover it |
+
+Documentation is treated as part of the engineering: if a document and the code disagree, one of them is a bug.
+
+## Roadmap
+
+| # | System | Status |
+|---|---|---|
+| S1 | Maintenance Request-to-Resolution | Phase 1a (email) implemented locally — not deployed |
+| S1b | WhatsApp channel | Specified as deferred (ADR-0003) |
+| S2 | Invoice / AP capture & reconciliation | Candidate, unspecified |
+| S3 | Inbound lead / work-order intake | Candidate, unspecified |
+| S4 | Vendor & procurement (RFQ/PO) | Candidate, unspecified |
+
+One system at a time. The next system does not start until the previous one has run long enough to prove it is reliable.
+
+## Guiding decisions
+
+- **PostgreSQL first.** Transactions and unique constraints are the idempotency mechanism, not an afterthought.
+- **Node.js + TypeScript.** One language, native type stripping, no build step, `node --test` for everything.
+- **n8n only as a connector**, isolated per tenant, never as the orchestration core and never exposed to clients.
+- **Modular monolith.** Separate services only when a real operational reason appears.
+- **Tenant isolation from day one**, even while the first deployment serves a single client.
+
+## License
+
+Not chosen yet. Until a license is added, all rights are reserved by the author.
+
+## Author
+
+Built in Indonesia, aimed at remote contract work with operators abroad.

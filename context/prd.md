@@ -1,0 +1,137 @@
+# PRD Platform — Operator Platform
+
+> **Status:** Draf v0.1 — arah dan ruang lingkup. Bukan spesifikasi sistem.
+> **Tanggal:** 28 Oktober 2026
+> **Dokumen saudara:** `architecture.md` (struktur teknis), `design.md` (pola), `rules.md` (aturan), `schema.md` (data).
+
+---
+
+## 1. Ringkasan
+
+Operator Platform adalah fondasi teknis untuk mengoperasikan sistem AI di dalam perusahaan yang pekerjaannya berbasis transaksi: setiap event harus menghasilkan catatan yang benar, sekali, dan bisa diaudit.
+
+Rencana awal: satu klien pertama dari segmen **operator manajemen properti multi-lokasi**, dengan satu sistem pertama yang menangani satu alur bisnis secara utuh. Perluasan ke sistem dan klien berikutnya hanya dilakukan setelah sistem pertama terbukti stabil dalam operasi nyata.
+
+## 2. Masalah yang Diselesaikan
+
+Urutan keparahan menurut bukti yang dikumpulkan dari dokumen riset yang dilampirkan (Oktober 2026):
+
+1. **Data terpecah antar aplikasi.** Permintaan pemeliharaan, penugasan vendor, invoice, dan pencatatan akuntansi tersebar di email, WhatsApp, spreadsheet, software properti (AppFolio/Buildium/Yardi), dan software akuntansi (QuickBooks/Xero). Perpindahan data dilakukan manual.
+2. **Kegagalan diam-diam.** Pekerjaan hilang dari pelacakan, tiket masuk dua kali, invoice tercatat ganda, vendor ditagih dua kali. Kerugiannya tidak terlihat sampai tutup buku.
+3. **Waktu respons lambat.** Permintaan penyewa/klien yang lambat ditindaklanjuti menurunkan konversi dan kepuasan.
+4. **Kesiapan AI belum menjadi keandalan.** Sebagian besar organisasi sudah mencoba AI, tetapi berhenti di tahap pilot karena integrasi dan kualitas data, bukan karena modelnya kurang pintar.
+
+**Label bukti:** poin 1–3 adalah **asumsi berbasis laporan pihak ketiga** (JLL, Buildium, Intuit, Menlo Ventures, McKinsey, LangChain) yang tercantum di dokumen riset lampiran. Angka-angka tersebut **belum diverifikasi ulang** dan **belum diganti dengan data klien nyata**. Poin 4 adalah **temuan umum lintas laporan**, bukan kesimpulan tentang satu perusahaan tertentu.
+
+Konsekuensi metodologis: setiap klaim ROI pada proposal klien harus berasal dari pengukuran baseline klien itu sendiri, bukan dari angka industri.
+
+## 3. Pengguna dan Pembeli
+
+| Peran | Yang ia pedulikan | Perannya dalam sistem |
+|---|---|---|
+| **COO / VP Operations** | Pekerjaan selesai, tidak ada yang hilang, tim tidak lembur memasukkan data | Sponsor dan pembeli utama |
+| **Controller / Finance Manager** | Angka benar, tidak ada pembayaran ganda, jejak audit lengkap | Pemberi persetujuan (HITL) dan penguji rekonsiliasi |
+| **Property / Operations Manager** | Respons cepat ke penyewa, vendor tepat waktu | Pengguna harian antrean pengecualian |
+| **Founder (perusahaan kecil)** | Biaya lebih murah daripada merekrut engineer internal | Pengambil keputusan anggaran |
+| **Staf admin / dispatcher** | Tidak dibebani alat baru yang rumit | Penerima manfaat, bukan pembeli |
+
+Profil perusahaan target (dari dokumen riset, diperlakukan sebagai **filter awal, bukan aturan mutlak**):
+
+- 15–150 karyawan, atau mengelola banyak properti/lokasi.
+- Sudah memakai minimal satu sistem pencatatan (PMS, akuntansi, CRM).
+- Volume transaksi cukup untuk menjustifikasi biaya operasional bulanan.
+- Belum mampu membayar engineer AI internal, tetapi sanggup membayar layanan terkelola.
+
+## 4. Tujuan Platform
+
+1. Menyediakan fondasi yang membuat satu alur bisnis bisa dijalankan **tanpa pengawasan harian** dan tetap benar saat terjadi kegagalan.
+2. Menghasilkan **bukti terukur** (waktu yang dihemat, error yang dicegah, kasus yang tertangani tanpa intervensi) yang bisa ditunjukkan ke calon klien berikutnya.
+3. Menjaga biaya operasional per klien cukup rendah sehingga model retainer masuk akal.
+4. Menjadi tempat belajar yang sah untuk kompetensi target: desain sistem, integrasi, manajemen status, reliabilitas, keamanan, operasi produksi.
+5. Memungkinkan pemakaian ulang komponen inti untuk klien berikutnya tanpa menyalin sistem secara utuh.
+
+## 5. Non-Goals (Eksplisit)
+
+- **Bukan platform SaaS multi-tenant dengan klien mengelola sendiri.** Tidak ada editor workflow untuk klien.
+- **Bukan penjual template atau workflow siap pakai.**
+- **Bukan chatbot generik** atau asisten yang hanya menjawab pertanyaan.
+- **Bukan produk yang menangani uang secara otonom.** Sistem boleh menyiapkan transaksi; manusia yang menyetujui.
+- **Bukan frontend-heavy product.** Antarmuka dibatasi pada halaman persetujuan, antrean pengecualian, dan dashboard KPI.
+- **Bukan mobile app.**
+- **Bukan sistem yang mengklaim kepatuhan regulasi** (HIPAA/SOC 2) sebelum audit nyata dilakukan.
+
+## 6. Ruang Lingkup
+
+**Termasuk:** integrasi event masuk, ekstraksi & validasi data, manajemen status, penulisan balik ke sistem klien, persetujuan manusia, observability, audit, evaluasi kualitas, pelaporan KPI.
+
+**Tidak termasuk:** menggantikan PMS/akuntansi klien, menjadi sistem pencatatan utama, menyimpan dokumen klien lebih lama dari yang diperlukan untuk audit.
+
+## 7. Roadmap Sistem
+
+| # | Sistem | Status | Catatan |
+|---|---|---|---|
+| **S1** | Maintenance Request-to-Resolution | **Direncanakan — spesifikasi belum disetujui** | Spesifikasi lengkap ada di [`systems/s1-maintenance/context/`](../systems/s1-maintenance/context/). Alur: intake → ekstraksi/validasi → aturan & persetujuan → koordinasi & pembaruan status → penutupan & audit |
+| S2 | Invoice / AP Capture & Reconciliation | Kandidat, belum disepakati | Bergantung pada hasil S1 dan kebutuhan klien pertama |
+| S3 | Inbound Lead / Work-Order Intake & Triage | Kandidat, belum disepakati | Tumpang tindih parsial dengan S1; jangan dibangun sebelum batasnya jelas |
+| S4 | Vendor & Procurement (RFQ/PO) | Kandidat jangka panjang | Kompleksitas negosiasi dan dokumen tinggi |
+
+Aturan: **satu sistem pada satu waktu**. Sistem berikutnya tidak dimulai sebelum sesi pembelajaran sistem sebelumnya selesai dan milestone-nya disetujui.
+
+## 8. Kriteria Keberhasilan
+
+Kriteria platform (diukur setelah S1 berjalan):
+
+| Kriteria | Target awal | Cara mengukur |
+|---|---|---|
+| Stabilitas operasional | 60 hari berturut-turut tanpa kegagalan diam-diam | Audit log + tinjauan DLQ mingguan |
+| Pekerjaan tanpa intervensi | ≥ 75% kasus selesai tanpa sentuhan manusia | Metrik `workflow_runs` per status |
+| Duplikasi efek samping | 0 pembayaran/tiket ganda | Uji idempotensi + audit `external_object_map` |
+| Waktu pemantauan | ≤ 4 jam/minggu per klien | Catatan waktu nyata |
+| Biaya inferensi | ≤ 10% nilai retainer | Cost ledger |
+| Kemampuan menjelaskan | Pemilik bisa menjelaskan alur & kegagalan tanpa membaca kode | Sesi learning review |
+
+Kriteria di atas adalah **hipotesis**, bukan janji. Angkanya ditinjau setelah data 30 hari pertama terkumpul.
+
+## 9. Batasan
+
+- Kapasitas satu orang, dikerjakan sambil membangun kompetensi; bukan tim.
+- Basis di Indonesia (GMT+7), target klien lintas zona waktu.
+- Pendidikan formal terakhir SMA: tidak ada jalur lamaran korporat formal; jalur masuk adalah kontrak, pilot berbayar, dan bukti sistem.
+- Belum ada klien yang menandatangani apa pun. Semua rencana klien bersifat prospektif.
+- Waktu dan biaya infrastruktur harus ditekan sampai ada pendapatan.
+
+## 10. Ketergantungan Eksternal
+
+| Ketergantungan | Risiko | Rencana |
+|---|---|---|
+| Akses API sistem klien (QuickBooks, Xero, AppFolio, dst.) | Persetujuan dan biaya aplikasi developer per provider | Mulai dari satu provider yang paling dibutuhkan S1 |
+| Provider LLM | Perubahan harga/kualitas, pemadaman | Router multi-provider (lihat `architecture.md` §7) |
+| n8n (jika dipakai) | Batasan lisensi | Hanya sebagai konektor internal (`rules.md` §6) |
+| Platform hosting | Biaya bulanan | Ditunda sampai ada beban nyata |
+| Ketersediaan klien untuk uji coba | Pilot bisa berhenti di tengah | Kriteria penerimaan pilot ditulis sebelum mulai |
+
+## 11. Asumsi dan Pertanyaan Terbuka
+
+**Asumsi (belum diuji):**
+
+- A1. Operator properti 15–150 karyawan bersedia membayar pilot berbayar berlingkup kecil sebelum kontrak bulanan.
+- A2. Masalah paling menyakitkan bagi mereka adalah pemeliharaan/dispatch, bukan rekonsiliasi invoice.
+- A3. Data uji yang dianonimkan dapat diperoleh tanpa negosiasi hukum panjang.
+- A4. Zona waktu GMT+7 dapat diterima untuk peran operasional dengan overlap beberapa jam.
+
+**Pertanyaan terbuka:**
+
+- Q1. Apakah klien pertama akan berupa kontrak kerja (dipekerjakan) atau klien jasa (kita sebagai vendor)? Keduanya mengubah bentuk deliverable.
+- Q2. Sistem mana yang benar-benar menjadi rasa sakit utama pada klien nyata? S1 masih kandidat, bukan keputusan final.
+- Q3. Siapa yang menjadi pengguna antrean HITL di sisi klien, dan berapa lama mereka bersedia menunggu?
+- Q4. Apakah klien mengizinkan akses tulis ke sistem akuntansi, atau hanya baca?
+
+Pertanyaan-pertanyaan ini wajib dijawab oleh data klien nyata, bukan oleh laporan industri.
+
+## 12. Rujukan
+
+- Struktur teknis: `architecture.md`
+- Pola dan konvensi: `design.md`
+- Aturan wajib: `rules.md`
+- Model data: `schema.md`
+- Dokumen riset sumber (lampiran percakapan, Oktober 2026): strategi karier AI Systems Architect, analisis target perusahaan, master context build

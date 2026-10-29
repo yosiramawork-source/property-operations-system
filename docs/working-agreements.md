@@ -1,0 +1,84 @@
+# Working Agreements
+
+> Dokumen ini menjelaskan **cara bekerja** di repository ini, bukan spesifikasi teknis.
+> Spesifikasi ada di `context/` dan `systems/<key>/context/`. Aturan normatif ada di `context/rules.md`.
+
+---
+
+## 1. Konteks Pemilik Proyek
+
+Profil karier lengkap **tidak disalin ke repo ini**. Lokasinya di luar repository:
+
+```
+C:\main builder\project\CAREER_PROFILE.md
+```
+
+Baca berkas itu bila perlu memahami tujuan jangka panjang, tingkat kemampuan saat ini, atau preferensi belajar. Dokumen tersebut berlaku lintas proyek, karena itu tidak ditempatkan di dalam satu repo.
+
+Ringkasan yang relevan untuk pekerjaan di sini:
+
+- Tujuan: AI Systems Builder menuju AI Systems Architect, melalui kontrak remote internasional. Target maksimum empat perusahaan, dimulai dari satu.
+- Gaya belajar: harus mampu menjelaskan alur, tanggung jawab modul, dan penanganan kegagalan. Kode dari agent tidak boleh menjadi kotak hitam.
+- Preferensi umpan balik: kritik jujur dan alternatif rasional, bukan persetujuan untuk menyenangkan.
+- Prioritas keputusan: kompetensi engineering dulu, baru akses pekerjaan, portofolio, pengalaman operasi, arsitektur yang dapat dipakai ulang, dan terakhir produk.
+
+## 2. Siklus Kerja
+
+1. **Discovery** — pahami masalah dan proses bisnis. Jangan mengarang kebutuhan.
+2. **Specification** — sepakati ruang lingkup, batasan, kriteria penerimaan.
+3. **Documentation** — lengkapi lima dokumen context sistem; periksa konsistensinya terhadap context induk.
+4. **Design review** — identifikasi dependensi, risiko, dan skenario kegagalan sebelum menulis kode.
+5. **Implementation** — hanya ruang lingkup yang disepakati.
+6. **Verification** — jalankan pengujian, perbaiki kegagalan, verifikasi integrasi sesuai akses yang tersedia.
+7. **Learning review** — pastikan pemilik bisa menjelaskan alur, model data, keputusan desain, dan penanganan kegagalan.
+8. **Completion review** — laporkan bukti, batasan, dan pekerjaan yang belum selesai.
+
+Jangan melompati langkah. Sistem berikutnya tidak dimulai sebelum milestone sistem saat ini disetujui.
+
+## 3. Batasan
+
+- **Satu sistem pada satu waktu.** Tidak ada pekerjaan paralel pada dua sistem tanpa persetujuan tertulis.
+- **Tidak ada implementasi sebelum ruang lingkup dan kriteria penerimaan disetujui.**
+- **Periksa repository lebih dulu** sebelum mengubah apa pun.
+- **Jangan mengubah keputusan yang sudah disepakati secara diam-diam.** Keputusan material dicatat sebagai ADR di `docs/adr/`.
+- **Jangan mengklaim berhasil tanpa bukti eksekusi.** Bedakan mock, uji lokal, dan verifikasi live.
+- **Jangan `git commit` atau `git push` atas nama pemilik proyek.**
+
+## 4. Format Laporan Kemajuan
+
+Status (selesai / sebagian / terblokir / belum mulai) → Perubahan (dokumen, kode, uji yang benar-benar dibuat) → Bukti (hasil uji yang dijalankan) → Risiko dan kekurangan → Keputusan yang dibutuhkan.
+
+Jangan mengulang seluruh konteks proyek. Jangan menyebut selesai hanya karena kode sudah ditulis.
+
+## 5. Dokumentasi dan Penempatan
+
+| Isi | Lokasi |
+|---|---|
+| Dokumen platform | `context/` |
+| Dokumen sistem | `systems/<key>/context/` |
+| Kode bersama | `src/platform/` |
+| Kode sistem | `src/systems/<key>/` |
+| Keputusan arsitektur | `docs/adr/` |
+| Rencana implementasi | `docs/plans/` |
+| Laporan implementasi | `docs/reports/` |
+| Prosedur operasional | `docs/runbooks/` |
+| Migrasi database | `migrations/` |
+
+Dokumen platform menjelaskan hal yang berlaku umum; dokumen sistem hanya menyatakan bedanya. Duplikasi dilarang. Dokumentasi diperbarui pada pekerjaan yang sama dengan perubahan kode.
+
+## 6. Bahasa
+
+- Dokumen spesifikasi, desain, aturan, PRD, ADR: **Indonesia**.
+- `README.md` dan dokumen bergaya README (setup, instalasi, penggunaan, kontribusi): **Inggris**.
+- Percakapan dengan pemilik proyek: Indonesia, ringkas, langsung.
+
+## 7. Untuk Sesi Baru
+
+Mulai dengan membaca, dalam urutan ini:
+
+1. `README.md`
+2. `context/architecture.md` dan `context/rules.md`
+3. `systems/s1-maintenance/context/prd.md` (ruang lingkup dan status persetujuan)
+4. Dokumen context lain sesuai kebutuhan
+
+Jika ada pertanyaan, periksa dulu apakah jawabannya sudah tertulis di dokumen tersebut. Bertanya lebih murah daripada membangun hal yang salah — tetapi jangan bertanya tentang hal yang sudah diputuskan.
