@@ -1,0 +1,23 @@
+# Local development only. Credentials here are throwaway dev values,
+# never client credentials. See context/design.md §11.
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: operator-platform-db
+    environment:
+      POSTGRES_USER: operator
+      POSTGRES_PASSWORD: operator_local_dev
+      POSTGRES_DB: operator_platform
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./scripts/init-test-db.sql:/docker-entrypoint-initdb.d/00-init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U operator -d operator_platform"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:
