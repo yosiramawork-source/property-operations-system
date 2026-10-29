@@ -56,7 +56,7 @@ Alasan pembatasan: fase 1 harus bisa diselesaikan dan dioperasikan oleh satu ora
 
 ## 5. Alur Bisnis
 
-1. **Masuk** — pelapor mengirim WhatsApp atau email. Platform memverifikasi keaslian dan mengenali tenant.
+1. **Masuk** — pelapor mengirim email ke mailbox maintenance tenant. Platform membaca mailbox lewat IMAP, mengabaikan auto-reply/bulk/bounce, dan mengenali tenant dari alamat tujuan. (Fase 1a hanya email; WhatsApp menyusul di fase 1b — ADR-0003.)
 2. **Ekstraksi** — model mengubah pesan bebas menjadi objek tervalidasi. Tidak ada penulisan ke sistem mana pun pada langkah ini.
 3. **Validasi** — skema diperiksa; properti dicocokkan dengan master; aturan urgensi deterministik diterapkan; duplikat dicari.
 4. **Gerbang** — jika data kurang, keyakinan rendah, atau ada kandidat duplikat: masuk antrean pengecualian untuk coordinator. Jika bersih: lanjut otomatis.

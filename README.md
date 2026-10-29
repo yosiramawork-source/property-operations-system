@@ -56,8 +56,21 @@ npm run db:migrate
 node scripts/seed-dev.ts      # dev tenant + six units, no client data
 
 node scripts/demo.ts          # replays fixtures/email through the real pipeline
-npm test                      # 97 tests against a real PostgreSQL instance
-npm run typecheck
+npm run verify                # typecheck + 117 tests against a real PostgreSQL instance
+```
+
+Operator access is per person, not one shared secret:
+
+```bash
+npm run token -- --label "Andi" --role coordinator
+npm run token -- --label "Sari" --role property_manager
+```
+
+Data promises are executable, not paragraphs:
+
+```bash
+npm run retention -- --apply              # null raw payloads past 90 days
+npm run erase -- --tenant tnt_x --confirm tnt_x --actor you@example.com
 ```
 
 Run the pieces separately:
@@ -107,12 +120,17 @@ The career profile is kept **outside** this repository on purpose: it is persona
 
 | Document | Answers |
 |---|---|
+| [`docs/README.md`](docs/README.md) | Entry point: status, reading order, language policy |
+| [`docs/architecture-overview.md`](docs/architecture-overview.md) | The architecture in one page (English) |
+| [`docs/decisions-summary.md`](docs/decisions-summary.md) | The five decisions and what was rejected (English) |
 | [`context/prd.md`](context/prd.md) | Why the platform exists, for whom, scope, roadmap, success criteria |
 | [`context/architecture.md`](context/architecture.md) | Layers, shared components, stack and the reasons behind it |
 | [`context/design.md`](context/design.md) | Event envelope, state machine, error taxonomy, HITL, testing strategy |
 | [`context/rules.md`](context/rules.md) | Non-negotiable engineering, security, and AI rules |
 | [`context/schema.md`](context/schema.md) | Core data model and integrity rules |
 | [`systems/s1-maintenance/context/`](systems/s1-maintenance/context/) | The first system, specified end to end |
+| [`docs/plans/`](docs/plans/) | Implementation plan for the current phase |
+| [`docs/adr/`](docs/adr/) | Decisions, with the alternatives that were rejected |
 | [`docs/reports/s1-email-fase-1a.md`](docs/reports/s1-email-fase-1a.md) | What phase 1a actually does, with evidence and gaps |
 | [`docs/runbooks/s1-email-operations.md`](docs/runbooks/s1-email-operations.md) | How to operate and recover it |
 

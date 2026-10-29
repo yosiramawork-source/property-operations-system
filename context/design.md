@@ -36,11 +36,16 @@ Jika terjadi konflik antara dokumen ini dan `rules.md`, `rules.md` menang.
 │  │     ├─ steps/           # langkah orkestrasi
 │  │     └─ __tests__/
 │  └─ shared/                # tipe & util lintas, tanpa dependensi ke systems/*
-├─ migrations/               # SQL migrasi berurutan
-├─ scripts/                  # utilitas dev (bukan jalur produksi)
+├─ migrations/               # SQL migrasi berurutan (001–005)
+├─ scripts/                  # utilitas dev & operasi (worker, poller, migrate, demo, eval)
+├─ fixtures/                 # email contoh + golden dataset untuk evaluasi
+├─ data/                     # artefak runtime lokal (di-ignore git)
 ├─ docs/
 │  ├─ adr/                   # Architecture Decision Records
+│  ├─ plans/                 # rencana implementasi per sistem
+│  ├─ reports/               # laporan kemajuan per milestone
 │  └─ runbooks/              # prosedur operasional & pemulihan
+├─ package.json, tsconfig.json, docker-compose.yml, .env.example
 └─ README.md                 # ringkasan repo (English) untuk GitHub
 ```
 

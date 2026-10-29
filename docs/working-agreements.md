@@ -70,15 +70,24 @@ Dokumen platform menjelaskan hal yang berlaku umum; dokumen sistem hanya menyata
 
 - Dokumen spesifikasi, desain, aturan, PRD, ADR: **Indonesia**.
 - `README.md` dan dokumen bergaya README (setup, instalasi, penggunaan, kontribusi): **Inggris**.
+- Pintu masuk untuk pembaca luar — `docs/README.md`, `docs/architecture-overview.md`, `docs/decisions-summary.md`: **Inggris**.
+- Commit message, nama variabel, nama tabel, komentar kode: **Inggris**.
 - Percakapan dengan pemilik proyek: Indonesia, ringkas, langsung.
+
+Jika dokumen Indonesia dan ringkasan Inggris tidak cocok, dokumen Indonesia dianggap benar dan ringkasannya yang diperbaiki. Detail tetap berbahasa Indonesia; yang diterjemahkan hanya pintu masuknya.
 
 ## 7. Untuk Sesi Baru
 
 Mulai dengan membaca, dalam urutan ini:
 
-1. `README.md`
-2. `context/architecture.md` dan `context/rules.md`
-3. `systems/s1-maintenance/context/prd.md` (ruang lingkup dan status persetujuan)
-4. Dokumen context lain sesuai kebutuhan
+1. `docs/README.md` (English) — status, urutan baca, kebijakan bahasa. Lalu `README.md` untuk ringkasan proyek.
+2. `context/architecture.md` dan `context/rules.md` — struktur dan aturan yang mengikat.
+3. `systems/s1-maintenance/context/prd.md` §4 — ruang lingkup fase 1a (email saja).
+4. `docs/adr/0003`, `0004`, `0005` — tiga keputusan yang membentuk implementasi saat ini.
+5. `docs/reports/s1-email-fase-1a.md` — apa yang benar-benar sudah ada, bukti ujinya, dan celah yang diketahui.
+
+Dokumen lain dibaca sesuai kebutuhan. Kode ada di `src/`, dokumen sistem di `systems/` — penjelasannya di `systems/s1-maintenance/README.md`.
+
+**Keadaan per 28 Oktober 2026:** fase 1a terimplementasi dan terverifikasi lokal (typecheck bersih, 117 uji lulus terhadap PostgreSQL 16), ditambah identitas operator, retensi, penghapusan data, dan heartbeat worker. Belum ada deployment klien dan belum ada CI; riwayat commit dibangun bertahap lewat skrip di `scripts/`.
 
 Jika ada pertanyaan, periksa dulu apakah jawabannya sudah tertulis di dokumen tersebut. Bertanya lebih murah daripada membangun hal yang salah — tetapi jangan bertanya tentang hal yang sudah diputuskan.
