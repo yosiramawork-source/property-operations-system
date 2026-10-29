@@ -47,6 +47,8 @@ Prefiks ID:
 | `conn_` | koneksi integrasi |
 | `llm_` | pemanggilan LLM |
 | `evl_` | evaluasi |
+| `tok_` | token operator |
+| `ers_` | catatan penghapusan tenant |
 
 ## 3. Entitas Inti Platform
 
@@ -264,8 +266,45 @@ Append-only. Tidak ada `UPDATE`, tidak ada `DELETE`.
 | `tags` | `TEXT[]` | `handwritten`, `multi-vendor`, `low-quality-scan` |
 | `active` | `BOOLEAN NOT NULL DEFAULT true` | — |
 
-## 4. Aturan Integritas
+### 3.14 `api_tokens`
 
+Identitas operator. `audit_log.actor_id` diambil dari sini, bukan dari header permintaan.
+
+| Kolom | Tipe | Keterangan |
+|---|---|---|
+| `id` | `TEXT PK` | `tok_…` |
+| `tenant_id` | `TEXT FK NOT NULL` | — |
+| `label` | `TEXT NOT NULL` | Nama orang, mis. `Andi` |
+| `token_hash` | `TEXT NOT NULL UNIQUE` | SHA-256 dari token; nilai aslinya tidak pernah disimpan |
+| `prefix` | `TEXT NOT NULL` | 12 karakter pertama, untuk ditampilkan di daftar token |
+| `role` | `TEXT NOT NULL` | `admin` \| `coordinator` \| `property_manager` |
+| `created_at`, `last_used_at`, `revoked_at` | `TIMESTAMPTZ` | `revoked_at` diisi = token mati seketika |
+
+Aturan: `property_manager` hanya boleh membaca; assign, close, dan keputusan HITL ditolak 403.
+
+### 3.15 `erasure_log`
+
+Bukti penghapusan data tenant. Sengaja **tanpa** foreign key ke `tenants`, karena baris ini harus bertahan setelah tenant-nya dihapus.
+
+| Kolom | Tipe | Keterangan |
+|---|---|---|
+| `id` | `TEXT PK` | `ers_…` |
+| `tenant_id` | `TEXT NOT NULL` | ID tenant yang dihapus (tanpa FK) |
+| `actor` | `TEXT NOT NULL` | Siapa yang memerintahkan |
+| `erased_at` | `TIMESTAMPTZ NOT NULL` | — |
+| `counts` | `JSONB NOT NULL` | Jumlah baris per tabel saat dihapus |
+
+### 3.16 `worker_heartbeats`
+
+Sinyal hidup worker untuk alert lapis 3 (`design.md` §7). Tanpa ini, worker yang mati hanya terlihat ketika klien bertanya.
+
+| Kolom | Tipe | Keterangan |
+|---|---|---|
+| `worker_id` | `TEXT PK` | `hostname:pid` |
+| `last_seen_at` | `TIMESTAMPTZ NOT NULL` | Diperbarui setiap tick worker |
+| `note` | `TEXT` | — |
+
+## 4. Aturan Integritas
 1. Setiap tabel operasional memiliki `tenant_id NOT NULL` dan foreign key ke `tenants`.
 2. `UNIQUE` dipakai untuk menjamin idempotensi, bukan hanya untuk "kebersihan".
 3. Transisi status dan penulisan efek samping terjadi dalam satu transaksi database.

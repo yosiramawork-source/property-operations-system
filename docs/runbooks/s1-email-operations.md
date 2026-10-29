@@ -39,11 +39,29 @@ SELECT count(*) FROM hitl_tasks WHERE decision IS NULL AND decided_at IS NULL;
 
 ## 3. Coordinator tasks (curl recipes)
 
+Two kinds of credential exist:
+
+- `INTERNAL_API_TOKEN` from `.env` — bootstrap credential for local work. Treat it as yours alone.
+- Per-operator tokens — create with:
+
+```bash
+npm run token -- --label "Andi" --role coordinator
+npm run token -- --label "Sari" --role property_manager
+```
+
+The token is printed **once**; only its hash is stored. Revoke it with:
+
+```sql
+UPDATE api_tokens SET revoked_at = now() WHERE label = 'Andi';
+```
+
+Roles: `coordinator` and `admin` can assign, close, and decide exceptions; `property_manager` is read-only.
+
 Set once per shell:
 
 ```bash
 export API=http://localhost:8787
-export AUTH="authorization: Bearer $INTERNAL_API_TOKEN"
+export AUTH="authorization: Bearer $OPERATOR_TOKEN"
 ```
 
 See the exception queue:
@@ -62,17 +80,19 @@ Approve / edit / reject:
 
 ```bash
 curl -s -X POST -H "$AUTH" -H 'content-type: application/json' \
-  -d '{"decision":"approve","decidedBy":"you@client.com"}' \
+  -d '{"decision":"approve"}' \
   "$API/internal/hitl/<TASK_ID>/decision"
 
 curl -s -X POST -H "$AUTH" -H 'content-type: application/json' \
-  -d '{"decision":"edit","payload":{"property_id":"s1prp_...","unit_reference":"4B"},"decidedBy":"you@client.com"}' \
+  -d '{"decision":"edit","payload":{"property_id":"s1prp_...","unit_reference":"4B"}}' \
   "$API/internal/hitl/<TASK_ID>/decision"
 
 curl -s -X POST -H "$AUTH" -H 'content-type: application/json' \
-  -d '{"decision":"reject","payload":{"reason":"not maintenance"},"decidedBy":"you@client.com"}' \
+  -d '{"decision":"reject","payload":{"reason":"not maintenance"}}' \
   "$API/internal/hitl/<TASK_ID>/decision"
 ```
+
+The operator identity is taken from the token, never from a `decidedBy` field or an `x-operator` header.
 
 After an approve/edit, the worker picks the run up on its next tick (default 2 s).
 
@@ -149,6 +169,21 @@ SELECT request_id, candidate_id, score, decision, decided_by
 Merging is never automatic. If two live requests describe the same problem, the
 coordinator decides via HITL, not SQL.
 
+### 4.9 Work is waiting and the worker looks dead (alert `worker_stale`)
+Symptom: runs in `RECEIVED`/`READY` older than two minutes, and no heartbeat in the last five.
+
+```sql
+SELECT * FROM worker_heartbeats ORDER BY last_seen_at DESC;
+SELECT status, count(*) FROM workflow_runs GROUP BY status;
+```
+Restart the worker and confirm the alert clears on the next `scripts/alerts.ts` run. If the worker is alive but not claiming, check the tenant is `active` and the run's `next_retry_at` is in the past.
+
+### 4.10 `429 rate_limited`
+The limiter is per API process and per token: 120 requests per minute by default
+(`createServer(..., { rateLimit })`). A coordinator who hits it is usually a
+script in a loop, not a person. Honour `Retry-After` before retrying; do not
+raise the limit to make a runaway script pass.
+
 ## 5. Data handling
 
 - `events.raw_payload` retention: 90 days (proposal, must be agreed with the client).
@@ -156,7 +191,31 @@ coordinator decides via HITL, not SQL.
 - Logs redact emails and phone numbers; `raw_payload` is never sent to the LLM.
 - No client data in this repository, ever (`context/rules.md` §5.6).
 
+### 5.1 Enforcing retention
+
+```bash
+npm run retention                        # dry run: reports counts, deletes nothing
+npm run retention -- --apply             # nulls raw_payload past RETENTION_RAW_PAYLOAD_DAYS
+npm run retention -- --apply --attachments  # also removes old attachment files and rows
+```
+
+Run it daily from cron. A dry run is the default because deleting data should
+never be the accidental result of a typo. Event rows survive; only their payload
+is nulled, so the audit trail keeps its shape.
+
+### 5.2 Erasing a tenant on request
+
+```bash
+npm run erase -- --tenant tnt_x --confirm tnt_x --actor "you@example.com"          # dry run
+npm run erase -- --tenant tnt_x --confirm tnt_x --actor "you@example.com" --apply  # erase
+```
+
+This deletes every row for that tenant, its attachment directory, and writes one
+`erasure_log` row (which has no FK, so it survives). Counts per table are stored
+in that row: that is the proof handed to the client, not a promise.
+
 ## 6. Weekly checks
+
 
 ```sql
 -- first response distribution
