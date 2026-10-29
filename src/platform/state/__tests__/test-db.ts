@@ -29,7 +29,9 @@ export async function testDb(): Promise<Db> {
 
 /** Empties every tenant-scoped table; migrations stay applied. */
 export async function resetDb(db: Db): Promise<void> {
-  await db.query('TRUNCATE tenants CASCADE');
+  // erasure_log and worker_heartbeats have no tenant FK on purpose, so they are
+  // not reached by the cascade and must be truncated explicitly.
+  await db.query('TRUNCATE tenants, erasure_log, worker_heartbeats CASCADE');
 }
 
 export type TenantSeed = {

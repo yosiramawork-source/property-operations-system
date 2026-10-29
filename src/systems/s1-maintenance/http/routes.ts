@@ -1,6 +1,6 @@
 import type express from 'express';
 import { z } from 'zod';
-import { fail, type ServerDeps } from '../../../platform/http/server.ts';
+import { authOf, fail, type ServerDeps } from '../../../platform/http/server.ts';
 import { decideTask, expireOverdue } from '../../../platform/hitl/service.ts';
 import { kpi } from '../../../platform/observability/metrics.ts';
 import { changeRequestStatus, type RequestStatus } from '../domain/status.ts';
@@ -18,7 +18,6 @@ const closeSchema = z.object({
 const decisionSchema = z.object({
   decision: z.enum(['approve', 'edit', 'reject']),
   payload: z.record(z.string(), z.unknown()).optional(),
-  decidedBy: z.string().min(1).max(200),
 });
 
 /** Phase 1a coordinator surface: JSON + curl, no UI (ADR-0005). */
@@ -98,7 +97,11 @@ export function registerS1Routes(app: express.Express, deps: ServerDeps): void {
       fail(response, 404, 'not_found', 'request not found');
       return;
     }
-    const operator = request.header('x-operator') ?? 'coordinator';
+    const operator = authOf(response).actorId;
+    if (authOf(response).role === 'property_manager') {
+      fail(response, 403, 'forbidden', 'property_manager cannot assign work');
+      return;
+    }
 
     if (current.status === 'triage_ready') {
       await changeRequestStatus(deps.db, {
@@ -168,7 +171,11 @@ export function registerS1Routes(app: express.Express, deps: ServerDeps): void {
       fail(response, 409, 'invalid_state', `cannot close from status ${current.status}`);
       return;
     }
-    const operator = request.header('x-operator') ?? 'coordinator';
+    const operator = authOf(response).actorId;
+    if (authOf(response).role === 'property_manager') {
+      fail(response, 403, 'forbidden', 'property_manager cannot close work');
+      return;
+    }
     if (current.status === 'in_progress') {
       await changeRequestStatus(deps.db, {
         tenantId,
@@ -225,12 +232,16 @@ export function registerS1Routes(app: express.Express, deps: ServerDeps): void {
       return;
     }
     try {
+      if (authOf(response).role === 'property_manager') {
+        fail(response, 403, 'forbidden', 'property_manager cannot decide exceptions');
+        return;
+      }
       const result = await decideTask(deps.db, {
         tenantId,
         taskId: request.params.id,
         decision: parsed.data.decision,
         payload: parsed.data.payload,
-        decidedBy: parsed.data.decidedBy,
+        decidedBy: authOf(response).actorId,
       });
       response.json({ ok: true, resumed: result.resumed });
     } catch (error) {

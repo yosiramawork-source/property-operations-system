@@ -5,6 +5,7 @@ import { resetDb, seedTenant, testDb } from '../../../platform/state/__tests__/t
 import { FakeLlmProvider } from '../../../platform/llm/types.ts';
 import type { Db } from '../../../platform/state/db.ts';
 import { createServer } from '../../../platform/http/server.ts';
+import { issueToken } from '../../../platform/http/auth.ts';
 import { registerS1Routes } from '../http/routes.ts';
 import { ingestEmail } from '../steps/ingest-email.ts';
 import { extractionJson, harness, loadEmail, seedProperty, testConfig } from '../__tests__/harness.ts';
@@ -178,7 +179,7 @@ test('HTTP: the HITL queue lists the task and a decision resumes the run', async
 
   const decided = await request(`/internal/hitl/${tasks.tasks[0]!.id}/decision`, {
     method: 'POST',
-    body: JSON.stringify({ decision: 'approve', decidedBy: 'coordinator@example.com' }),
+    body: JSON.stringify({ decision: 'approve' }),
   });
   assert.equal(decided.status, 200);
 
@@ -187,7 +188,7 @@ test('HTTP: the HITL queue lists the task and a decision resumes the run', async
 
   const again = await request(`/internal/hitl/${tasks.tasks[0]!.id}/decision`, {
     method: 'POST',
-    body: JSON.stringify({ decision: 'reject', decidedBy: 'coordinator@example.com' }),
+    body: JSON.stringify({ decision: 'reject' }),
   });
   assert.equal(again.status, 409);
 });
@@ -203,4 +204,87 @@ test('HTTP: KPI endpoint returns measured numbers', async () => {
   assert.equal(body.received, 1);
   assert.equal(body.autoTriageRatio, 1);
   assert.ok(body.firstResponseP95Seconds >= 0);
+});
+
+test('HTTP: the audit actor comes from the token, not from a header', async () => {
+  const config = testConfig();
+  const h = harness(db, config);
+  await ingestEmail({ db, config }, await loadEmail('01-plain.eml'));
+  await h.drain();
+
+  const issued = await issueToken(db, { tenantId: TENANT, label: 'Andi', role: 'coordinator' });
+  const list = await fetch(`${baseUrl}/internal/requests`, {
+    headers: { authorization: `Bearer ${issued.token}` },
+  });
+  const body = (await list.json()) as { requests: { id: string }[] };
+  const id = body.requests[0]!.id;
+
+  const assigned = await fetch(`${baseUrl}/internal/requests/${id}/assign`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${issued.token}`,
+      'content-type': 'application/json',
+      'x-operator': 'somebody-else@example.com',
+    },
+    body: JSON.stringify({ assigneeType: 'internal', assigneeRef: 'In-house' }),
+  });
+  assert.equal(assigned.status, 200);
+
+  const events = await db.query<{ actor_id: string }>(
+    `SELECT actor_id FROM s1_request_events WHERE request_id = $1 AND event_type = 'assigned'`,
+    [id],
+  );
+  assert.match(events[0]!.actor_id, /^Andi \(tok_/);
+  assert.doesNotMatch(events[0]!.actor_id, /somebody-else/);
+});
+
+test('HTTP: a property manager can read but not decide or assign', async () => {
+  const config = testConfig();
+  const h = harness(db, config);
+  await ingestEmail({ db, config }, await loadEmail('01-plain.eml'));
+  await h.drain();
+
+  const issued = await issueToken(db, { tenantId: TENANT, label: 'Sari', role: 'property_manager' });
+  const auth = { authorization: `Bearer ${issued.token}` };
+
+  const list = await fetch(`${baseUrl}/internal/requests`, { headers: auth });
+  assert.equal(list.status, 200);
+
+  const body = (await list.json()) as { requests: { id: string }[] };
+  const assign = await fetch(`${baseUrl}/internal/requests/${body.requests[0]!.id}/assign`, {
+    method: 'POST',
+    headers: { ...auth, 'content-type': 'application/json' },
+    body: JSON.stringify({ assigneeType: 'vendor', assigneeRef: 'X' }),
+  });
+  assert.equal(assign.status, 403);
+});
+
+test('HTTP: a revoked token is rejected immediately', async () => {
+  const issued = await issueToken(db, { tenantId: TENANT, label: 'Andi', role: 'coordinator' });
+  await db.query('UPDATE api_tokens SET revoked_at = now() WHERE id = $1', [issued.id]);
+  const response = await fetch(`${baseUrl}/internal/requests`, {
+    headers: { authorization: `Bearer ${issued.token}` },
+  });
+  assert.equal(response.status, 401);
+});
+
+test('HTTP: requests are rate limited per token', async () => {
+  const config = testConfig();
+  const limitedServer = createServer(
+    { db, config: { ...config, tenantId: TENANT } },
+    registerS1Routes,
+    { rateLimit: { limit: 2, windowMs: 60_000 } },
+  );
+  const limited = limitedServer.listen(0);
+  await new Promise<void>((resolve) => limited.once('listening', () => resolve()));
+  const port = (limited.address() as AddressInfo).port;
+  const url = `http://127.0.0.1:${port}/internal/requests`;
+
+  assert.equal((await fetch(url, { headers: { authorization: `Bearer ${TOKEN}` } })).status, 200);
+  assert.equal((await fetch(url, { headers: { authorization: `Bearer ${TOKEN}` } })).status, 200);
+  const blocked = await fetch(url, { headers: { authorization: `Bearer ${TOKEN}` } });
+  assert.equal(blocked.status, 429);
+  assert.ok(blocked.headers.get('retry-after'));
+
+  await new Promise<void>((resolve) => limited.close(() => resolve()));
 });

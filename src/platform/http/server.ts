@@ -1,45 +1,58 @@
 import type { NextFunction, Request, Response } from 'express';
 import express from 'express';
-import { timingSafeEqual } from 'node:crypto';
 import type { Db } from '../state/db.ts';
 import type { Config } from '../config.ts';
+import { authenticate, createRateLimiter, type AuthContext } from './auth.ts';
 
 export type ServerDeps = { db: Db; config: Config };
-
-export function authorized(header: string | undefined, token: string): boolean {
-  if (!header?.startsWith('Bearer ')) return false;
-  const provided = Buffer.from(header.slice(7));
-  const expected = Buffer.from(token);
-  if (provided.length !== expected.length) return false;
-  return timingSafeEqual(provided, expected);
-}
 
 export function fail(response: Response, status: number, code: string, message: string): void {
   response.status(status).json({ error: message, code });
 }
 
+export function authOf(response: Response): AuthContext {
+  const auth = response.locals.auth as AuthContext | undefined;
+  if (!auth) throw new Error('route requires authentication but none was attached');
+  return auth;
+}
+
 /**
- * HTTP shell only: JSON body limit, health check, bearer auth, error shape.
- * Business routes are registered by the system that owns them, so the platform
- * never imports system code (context/architecture.md §2).
+ * HTTP shell only: JSON body limit, health check, token authentication, rate
+ * limiting, error shape. Business routes are registered by the system that owns
+ * them, so the platform never imports system code (context/architecture.md §2).
  */
 export function createServer(
   deps: ServerDeps,
   register: (app: express.Express, deps: ServerDeps) => void,
+  options: { rateLimit?: { limit: number; windowMs: number } } = {},
 ): express.Express {
   const app = express();
+  const limiter = createRateLimiter(options.rateLimit ?? { limit: 120, windowMs: 60_000 });
+
   app.use(express.json({ limit: '64kb' }));
 
   app.get('/healthz', (_request, response) => {
     response.json({ ok: true });
   });
 
-  app.use((request: Request, response: Response, next: NextFunction) => {
-    if (!authorized(request.header('authorization'), deps.config.internalApiToken)) {
-      fail(response, 401, 'unauthorized', 'missing or invalid bearer token');
-      return;
+  app.use(async (request: Request, response: Response, next: NextFunction) => {
+    try {
+      const auth = await authenticate(deps.db, request.header('authorization'), deps.config.internalApiToken);
+      if (!auth) {
+        fail(response, 401, 'unauthorized', 'missing or invalid bearer token');
+        return;
+      }
+      const verdict = limiter(auth.tokenId);
+      if (!verdict.allowed) {
+        response.setHeader('Retry-After', String(verdict.retryAfterSeconds));
+        fail(response, 429, 'rate_limited', `too many requests; retry in ${verdict.retryAfterSeconds}s`);
+        return;
+      }
+      response.locals.auth = auth;
+      next();
+    } catch (error) {
+      next(error);
     }
-    next();
   });
 
   register(app, deps);
