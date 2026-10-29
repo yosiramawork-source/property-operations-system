@@ -1,0 +1,171 @@
+# S1 Email Operations Runbook (phase 1a)
+
+System: `s1-maintenance`, email channel only.
+Audience: the person on call, who may not have read the code.
+
+Keep this file in English on purpose: operational procedures are shared with
+contractors and clients (`docs/working-agreements.md` §6).
+
+---
+
+## 1. What the system consists of
+
+| Process | Command | Job |
+|---|---|---|
+| Poller | `node scripts/poll-email.ts` | Pulls unseen mail, filters, writes `events` + `workflow_runs` |
+| Worker | `node scripts/worker.ts` | Claims runs, executes steps, retries, quarantines |
+| HTTP | `node scripts/serve.ts` | Internal coordinator API on `INTERNAL_API_PORT` |
+| Alerts | `node scripts/alerts.ts` | One-shot check; cron/Task Scheduler runs it |
+| Migrations | `npm run db:migrate` | Forward-only, safe to re-run |
+
+All three long-running processes are safe to restart. Nothing is held only in
+memory: a run resumes from `workflow_steps`.
+
+## 2. Health checks
+
+```bash
+curl -s localhost:8787/healthz
+curl -s -H "authorization: Bearer $INTERNAL_API_TOKEN" localhost:8787/internal/kpi
+node scripts/alerts.ts        # exit code 1 = at least one critical alert
+```
+
+Database view of the queue:
+
+```sql
+SELECT status, count(*) FROM workflow_runs GROUP BY status ORDER BY 1;
+SELECT status, count(*) FROM s1_requests GROUP BY status ORDER BY 1;
+SELECT count(*) FROM hitl_tasks WHERE decision IS NULL AND decided_at IS NULL;
+```
+
+## 3. Coordinator tasks (curl recipes)
+
+Set once per shell:
+
+```bash
+export API=http://localhost:8787
+export AUTH="authorization: Bearer $INTERNAL_API_TOKEN"
+```
+
+See the exception queue:
+
+```bash
+curl -s -H "$AUTH" "$API/internal/hitl" | jq
+```
+
+Read one request with its full trail:
+
+```bash
+curl -s -H "$AUTH" "$API/internal/requests/<REQUEST_ID>" | jq
+```
+
+Approve / edit / reject:
+
+```bash
+curl -s -X POST -H "$AUTH" -H 'content-type: application/json' \
+  -d '{"decision":"approve","decidedBy":"you@client.com"}' \
+  "$API/internal/hitl/<TASK_ID>/decision"
+
+curl -s -X POST -H "$AUTH" -H 'content-type: application/json' \
+  -d '{"decision":"edit","payload":{"property_id":"s1prp_...","unit_reference":"4B"},"decidedBy":"you@client.com"}' \
+  "$API/internal/hitl/<TASK_ID>/decision"
+
+curl -s -X POST -H "$AUTH" -H 'content-type: application/json' \
+  -d '{"decision":"reject","payload":{"reason":"not maintenance"},"decidedBy":"you@client.com"}' \
+  "$API/internal/hitl/<TASK_ID>/decision"
+```
+
+After an approve/edit, the worker picks the run up on its next tick (default 2 s).
+
+Assign and close:
+
+```bash
+curl -s -X POST -H "$AUTH" -H 'content-type: application/json' \
+  -d '{"assigneeType":"vendor","assigneeRef":"Bright Plumbing"}' \
+  "$API/internal/requests/<REQUEST_ID>/assign"
+
+curl -s -X POST -H "$AUTH" -H 'content-type: application/json' \
+  -d '{"completionNote":"Replaced washer, verified no leak."}' \
+  "$API/internal/requests/<REQUEST_ID>/close"
+```
+
+## 4. Incident playbook
+
+### 4.1 Mailbox authentication fails
+Symptom: poller logs `poller.tick_failed` with `AUTH`/`authentication`.
+1. Confirm the app password / OAuth token on the host.
+2. Update `.env`, restart the poller.
+3. No data is lost: unseen mail stays unseen (we never mark `\Seen`).
+
+### 4.2 Mailbox grows without being processed
+Symptom: `events` count flat, mailbox count rising.
+1. Check the poller is running and pointed at the right mailbox (`MAIL_MODE`, `IMAP_*`).
+2. Run a manual tick: stop the poller, run `node scripts/poll-email.ts`, watch the log.
+3. Repeated fetches are expected and harmless: ingest deduplicates on `Message-ID`.
+
+### 4.3 Master property list is empty
+Symptom: alert `master_property_empty`; every request ends `needs_info`.
+1. Load the client's property/unit export into `s1_properties` (CSV → `scripts/seed-dev.ts` pattern).
+2. Requests already parked in `needs_info` are not retried automatically; decide per request
+   whether to reopen (`status = 'new'`) or let the reporter reply.
+
+### 4.4 HITL queue is piling up
+Symptom: alert `hitl_backlog`.
+1. `GET /internal/hitl`; work oldest first.
+2. If the queue is full of the same reason, the fix is a threshold change in
+   `tenant_systems.config`, not faster clicking. Record the change.
+
+### 4.5 SMTP is rejecting mail
+Symptom: `s1_notifications.status = 'failed'`, alert `notification_failure_rate`.
+- `failed` means transient; the worker retries with backoff.
+- `undeliverable` (550/551/553) means the address is wrong; fix the contact, then
+  re-send manually:
+
+```sql
+UPDATE s1_notifications SET status = 'queued', error = NULL WHERE id = 's1ntf_...';
+-- then touch the request so the notify step can run again
+```
+
+### 4.6 LLM provider is down
+Symptom: runs in `RETRY_SCHEDULED`, `workflow_steps.error_class = 'transient'`.
+- Nothing to do for the first retries: 30 s → 60 s → 120 s, three attempts.
+- After the third failure the run becomes `FAILED_TERMINAL` and a row lands in `dlq_items`.
+- Replay after recovery:
+
+```sql
+UPDATE workflow_runs SET status = 'READY', failure_class = NULL, failure_reason = NULL,
+       next_retry_at = NULL WHERE id = 'run_...';
+UPDATE dlq_items SET replayed_at = now(), replay_count = replay_count + 1 WHERE run_id = 'run_...';
+```
+
+### 4.7 Worker died
+Runs stuck in `EXECUTING` are reclaimable after 2 minutes by design: start the
+worker again and it will pick them up.
+
+### 4.8 Duplicate suspicion
+```sql
+SELECT request_id, candidate_id, score, decision, decided_by
+  FROM s1_duplicate_links ORDER BY decided_at DESC LIMIT 20;
+```
+Merging is never automatic. If two live requests describe the same problem, the
+coordinator decides via HITL, not SQL.
+
+## 5. Data handling
+
+- `events.raw_payload` retention: 90 days (proposal, must be agreed with the client).
+- Attachments live under `ATTACHMENT_DIR/<tenant>/<sha256>`; the database stores only the reference.
+- Logs redact emails and phone numbers; `raw_payload` is never sent to the LLM.
+- No client data in this repository, ever (`context/rules.md` §5.6).
+
+## 6. Weekly checks
+
+```sql
+-- first response distribution
+SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM (first_response_at - opened_at))) AS p50,
+       percentile_cont(0.95) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM (first_response_at - opened_at))) AS p95
+  FROM s1_requests WHERE first_response_at IS NOT NULL;
+
+-- LLM spend this month
+SELECT sum(cost_usd) FROM llm_calls WHERE created_at >= date_trunc('month', now());
+```
+
+Report the six metrics in `systems/s1-maintenance/context/prd.md` §7. Numbers, not narrative.
