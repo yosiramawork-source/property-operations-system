@@ -53,7 +53,7 @@ commit "feat(db): forward-only migrations and database access layer" \
   migrations src/platform/state scripts/migrate.ts
 
 commit "feat(platform): configuration, tenancy, audit, and deterministic helpers" \
-  src/platform/config.ts src/platform/tenancy src/shared
+  src/platform/config.ts src/platform/__tests__ src/platform/tenancy src/shared
 
 commit "feat(email): inbound adapter (IMAP + fixtures) and SMTP sender" \
   src/platform/adapters/email fixtures/email
