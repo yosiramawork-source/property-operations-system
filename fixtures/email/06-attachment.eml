@@ -1,0 +1,19 @@
+From: Budi Santoso <budi@example.com>
+To: Maintenance <maintenance@example.com>
+Subject: Photo of the broken heater
+Message-ID: <CAF123.attach.0006@mail.example.com>
+Date: Wed, 28 Oct 2026 13:40:00 +0700
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="boundary-42"
+
+--boundary-42
+Content-Type: text/plain; charset="utf-8"
+
+The water heater in unit 12A shows an error code. Photo attached.
+--boundary-42
+Content-Type: image/png; name="heater.png"
+Content-Disposition: attachment; filename="heater.png"
+Content-Transfer-Encoding: base64
+
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==
+--boundary-42--
