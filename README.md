@@ -98,7 +98,7 @@ fixtures/
   golden/                     20 extraction cases for prompt evaluation
 scripts/                      migrate, poller, worker, serve, seed, demo, eval, alerts
 docs/
-  adr/                        Architecture decision records 0001–0005
+  adr/                        Architecture decision records 0001–0007
   plans/                      The phase 1a implementation plan
   reports/                    What was built, what was verified, what is missing
   runbooks/                   Operational procedures (English)
@@ -122,7 +122,7 @@ The career profile is kept **outside** this repository on purpose: it is persona
 |---|---|
 | [`docs/README.md`](docs/README.md) | Entry point: status, reading order, language policy |
 | [`docs/architecture-overview.md`](docs/architecture-overview.md) | The architecture in one page (English) |
-| [`docs/decisions-summary.md`](docs/decisions-summary.md) | The five decisions and what was rejected (English) |
+| [`docs/decisions-summary.md`](docs/decisions-summary.md) | The seven decisions and what was rejected (English) |
 | [`context/prd.md`](context/prd.md) | Why the platform exists, for whom, scope, roadmap, success criteria |
 | [`context/architecture.md`](context/architecture.md) | Layers, shared components, stack and the reasons behind it |
 | [`context/design.md`](context/design.md) | Event envelope, state machine, error taxonomy, HITL, testing strategy |

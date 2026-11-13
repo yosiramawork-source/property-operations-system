@@ -1,6 +1,6 @@
 # Decision Summary
 
-Six decisions shaped the current implementation and how it reaches a client. Each has a full record in [`adr/`](adr/), written in Indonesian. This page is the English door into them: what was decided, why, and what it cost.
+Seven decisions shaped the current implementation and how it reaches a client. Each has a full record in [`adr/`](adr/), written in Indonesian. This page is the English door into them: what was decided, why, and what it cost.
 
 ---
 
@@ -73,3 +73,15 @@ Six decisions shaped the current implementation and how it reaches a client. Eac
 **Rejected.** Waiting out 30 days (idle time). A 24-hour trial (proves it starts, not that it is reliable). Building S1–S4 first and deploying at the end (the S1 pilot needs a host, deployment problems pile up across systems, and S2 would be chosen by guess). Renting the VPS now (cost with no load).
 
 **Cost.** Two systems move at once for one person, so the pilot can be neglected; the 24-hour alert rule and "build, don't deploy" are the guard. The platform's 60-day stability criterion is unchanged and is measured while S1 runs in production.
+
+---
+
+## ADR-0007 — S1's model: DeepSeek-V4.1-Flash through a local gateway
+
+**Decision.** Extraction uses `yosh/deepseek-ai/DeepSeek-V4.1-Flash` through a local OpenAI-compatible gateway, named as a fixed model rather than a gateway "combo", so the model that was evaluated is the model that runs. Configuration only; the provider interface is unchanged. Accepted for development and evaluation, and must be reviewed before the pilot.
+
+**Why.** The first real-model evaluations ran on a reasoning model whose thinking cannot be switched off. It timed out on 3 of 20 cases at 30 seconds, and on 2 even at 90 seconds. In the pipeline that means repeated retries, a dead-letter item, and no emergency alert, because the alert step runs after extraction. DeepSeek-V4.1-Flash had no timeouts in three runs, answered in about 1.2 seconds, caught all 6 emergencies, and its only urgency misses were on three golden labels already under review.
+
+**Rejected.** The reasoning combo (systematic timeouts). A lower-effort variant of the same model (still 13–22 seconds). gpt-oss-120b (slower, missed property names, and once lowered an urgent case to routine). Three other models were unavailable upstream.
+
+**Cost.** Category accuracy still varies between runs (0.80–0.90) until categories are defined and temperature is fixed. Cost figures in the ledger are wrong until the price settings match this model. The gateway exists only on the laptop, so deployment needs either the gateway on the VPS or a direct provider API. The provider's terms (business use, no training on client data, data location) have not been checked and must be before any client email is processed.
