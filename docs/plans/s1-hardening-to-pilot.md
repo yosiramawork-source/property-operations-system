@@ -244,3 +244,5 @@ Diperbarui 13 November 2026. "Selesai" berarti kode + tes + dokumen ada dan `npm
 | F1–F3 | Belum | — |
 
 Laporan batch ini: `docs/reports/s1-hardening-identitas-data-heartbeat.md`.
+
+Di luar task di atas: dua putaran perbaikan dari review repo (13 November 2026, commit `4818c24` dan `3ec80bb`) beserta migrasi `007_hitl_step_scope_erasure.sql`. Setelah itu `npm run verify` hijau dengan 148 tes lulus. Rinciannya ada di pesan kedua commit tersebut.

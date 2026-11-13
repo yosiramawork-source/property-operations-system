@@ -89,6 +89,6 @@ Mulai dengan membaca, dalam urutan ini:
 
 Dokumen lain dibaca sesuai kebutuhan. Kode ada di `src/`, dokumen sistem di `systems/` — penjelasannya di `systems/s1-maintenance/README.md`.
 
-**Keadaan per 28 Oktober 2026:** fase 1a terimplementasi dan terverifikasi lokal (typecheck bersih, 117 uji lulus terhadap PostgreSQL 16), ditambah identitas operator, retensi, penghapusan data, dan heartbeat worker. Belum ada deployment klien dan belum ada CI; riwayat commit dibangun bertahap lewat skrip di `scripts/`.
+**Keadaan per 13 November 2026:** fase 1a terimplementasi dan terverifikasi lokal (typecheck bersih, 161 uji lulus terhadap PostgreSQL 16), ditambah identitas operator, retensi, penghapusan data, heartbeat worker, dan dua putaran perbaikan dari review repo. Belum ada deployment klien dan belum ada CI; seluruh riwayat sudah di-commit di `main`.
 
 Jika ada pertanyaan, periksa dulu apakah jawabannya sudah tertulis di dokumen tersebut. Bertanya lebih murah daripada membangun hal yang salah — tetapi jangan bertanya tentang hal yang sudah diputuskan.

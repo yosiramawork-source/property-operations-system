@@ -2,7 +2,7 @@
 
 Turns inbound repair requests into deduplicated, traceable work orders across the systems a property operator already uses.
 
-**Status:** phase 1a (email only) implemented and verified locally — 117 tests passing against real PostgreSQL. No client deployment yet.
+**Status:** phase 1a (email only) implemented and verified locally — 161 tests passing against real PostgreSQL. No client deployment yet.
 
 ## Where things are
 

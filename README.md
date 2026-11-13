@@ -56,7 +56,7 @@ npm run db:migrate
 node scripts/seed-dev.ts      # dev tenant + six units, no client data
 
 node scripts/demo.ts          # replays fixtures/email through the real pipeline
-npm run verify                # typecheck + 117 tests against a real PostgreSQL instance
+npm run verify                # typecheck + 161 tests against a real PostgreSQL instance
 ```
 
 Operator access is per person, not one shared secret:
@@ -92,7 +92,7 @@ systems/
 src/
   platform/                   Ingress, tenancy, orchestration, adapters, HITL, HTTP, observability
   systems/s1-maintenance/     Domain rules, pipeline steps, routes, state helpers
-migrations/                   Forward-only SQL migrations (001–005)
+migrations/                   Forward-only SQL migrations (001–007)
 fixtures/
   email/                      Synthetic .eml files used by tests and the demo
   golden/                     20 extraction cases for prompt evaluation

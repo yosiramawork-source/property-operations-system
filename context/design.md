@@ -36,7 +36,7 @@ Jika terjadi konflik antara dokumen ini dan `rules.md`, `rules.md` menang.
 │  │     ├─ steps/           # langkah orkestrasi
 │  │     └─ __tests__/
 │  └─ shared/                # tipe & util lintas, tanpa dependensi ke systems/*
-├─ migrations/               # SQL migrasi berurutan (001–005)
+├─ migrations/               # SQL migrasi berurutan (001–007)
 ├─ scripts/                  # utilitas dev & operasi (worker, poller, migrate, demo, eval)
 ├─ fixtures/                 # email contoh + golden dataset untuk evaluasi
 ├─ data/                     # artefak runtime lokal (di-ignore git)
