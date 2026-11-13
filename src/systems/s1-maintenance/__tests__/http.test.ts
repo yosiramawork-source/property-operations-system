@@ -228,6 +228,56 @@ test('HTTP: the HITL queue lists the task and a decision resumes the run', async
   assert.equal(again.status, 409);
 });
 
+test('HTTP: a decision that cannot be applied is refused and the task stays open', async () => {
+  const config = testConfig();
+  const llm = new FakeLlmProvider([
+    extractionJson({ property_reference: null, unit_reference: '4B', confidence: { issue_category: 0.9, property_reference: 0.3 } }),
+  ]);
+  await seedProperty(db, TENANT, { id: 's1prp_2', label: 'Parkside Court', unit: '4B', address: '1 Park Road' });
+  const h = harness(db, config, { llm });
+  const email = await loadEmail('01-plain.eml');
+  email.text = 'Something broke in unit 4B at Harbour View Apartments.';
+  await ingestEmail({ db, config }, email);
+  await h.drain();
+
+  const queue = await request('/internal/hitl');
+  const taskId = ((await queue.json()) as { tasks: { id: string }[] }).tasks[0]!.id;
+  const decide = (body: unknown): Promise<Response> =>
+    request(`/internal/hitl/${taskId}/decision`, { method: 'POST', body: JSON.stringify(body) });
+
+  const badCategory = await decide({ decision: 'edit', payload: { issue_category: 'roofing' } });
+  assert.equal(badCategory.status, 400);
+  assert.match(((await badCategory.json()) as { error: string }).error, /issue_category/);
+
+  const badUrgency = await decide({ decision: 'edit', payload: { urgency: 'very high' } });
+  assert.equal(badUrgency.status, 400);
+
+  const unknownProperty = await decide({ decision: 'edit', payload: { property_id: 's1prp_missing' } });
+  assert.equal(unknownProperty.status, 400);
+  assert.match(((await unknownProperty.json()) as { error: string }).error, /does not exist/);
+
+  const strangerMerge = await decide({ decision: 'approve', payload: { merge_into: 's1req_not_a_candidate' } });
+  assert.equal(strangerMerge.status, 400);
+  assert.match(((await strangerMerge.json()) as { error: string }).error, /duplicate candidates/);
+
+  const open = await db.query('SELECT id FROM hitl_tasks WHERE id = $1 AND decision IS NULL', [taskId]);
+  assert.equal(open.length, 1, 'nothing was decided by the refused attempts');
+
+  const valid = await decide({ decision: 'edit', payload: { property_id: 's1prp_2', urgency: 'urgent', note: 'called tenant' } });
+  assert.equal(valid.status, 200);
+});
+
+test('HTTP: a token issued to another tenant is refused', async () => {
+  await seedTenant(db, { id: 'tnt_elsewhere', inboundAddresses: ['elsewhere@example.com'] });
+  const foreign = await issueToken(db, { tenantId: 'tnt_elsewhere', label: 'Visitor', role: 'admin' });
+
+  const response = await fetch(`${baseUrl}/internal/requests`, {
+    headers: { authorization: `Bearer ${foreign.token}` },
+  });
+  assert.equal(response.status, 403);
+  assert.equal(((await response.json()) as { code: string }).code, 'wrong_tenant');
+});
+
 test('HTTP: KPI endpoint returns measured numbers', async () => {
   const config = testConfig();
   const h = harness(db, config);

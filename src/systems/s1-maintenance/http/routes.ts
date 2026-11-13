@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { authOf, fail, type ServerDeps } from '../../../platform/http/server.ts';
 import { decideTask, expireOverdue } from '../../../platform/hitl/service.ts';
 import { kpi } from '../../../platform/observability/metrics.ts';
+import { DecisionPayloadSchema, type DecisionPayload } from '../domain/hitl-decision.ts';
 import { changeRequestStatus, type RequestStatus } from '../domain/status.ts';
 import { newId } from '../../../shared/ids.ts';
 
@@ -17,8 +18,45 @@ const closeSchema = z.object({
 
 const decisionSchema = z.object({
   decision: z.enum(['approve', 'edit', 'reject']),
-  payload: z.record(z.string(), z.unknown()).optional(),
+  payload: DecisionPayloadSchema.optional(),
 });
+
+/**
+ * Checks the parts of a decision that only the database can answer. Returns a
+ * message for the coordinator, or null when the payload can be applied.
+ */
+async function decisionProblem(
+  deps: ServerDeps,
+  tenantId: string,
+  taskId: string,
+  payload: DecisionPayload | undefined,
+): Promise<string | null> {
+  if (!payload) return null;
+
+  if (payload.property_id) {
+    const property = await deps.db.query<{ id: string }>(
+      'SELECT id FROM s1_properties WHERE tenant_id = $1 AND id = $2',
+      [tenantId, payload.property_id],
+    );
+    if (!property[0]) return `property_id ${payload.property_id} does not exist`;
+  }
+
+  if (payload.merge_into) {
+    const task = await deps.db.query<{ proposed: { duplicates?: { requestId?: string }[] } | null }>(
+      'SELECT proposed FROM hitl_tasks WHERE tenant_id = $1 AND id = $2',
+      [tenantId, taskId],
+    );
+    // An unknown task is reported as 404 by decideTask; nothing to check here.
+    if (task[0]) {
+      const candidates = (task[0].proposed?.duplicates ?? []).map((candidate) => candidate.requestId);
+      if (!candidates.includes(payload.merge_into)) {
+        return 'merge_into must be one of the duplicate candidates proposed for this task';
+      }
+    }
+  }
+
+  return null;
+}
 
 /** Phase 1a coordinator surface: JSON + curl, no UI (ADR-0005). */
 export function registerS1Routes(app: express.Express, deps: ServerDeps): void {
@@ -230,12 +268,22 @@ export function registerS1Routes(app: express.Express, deps: ServerDeps): void {
   app.post('/internal/hitl/:id/decision', async (request, response) => {
     const parsed = decisionSchema.safeParse(request.body);
     if (!parsed.success) {
-      fail(response, 400, 'invalid_body', parsed.error.issues.map((issue) => issue.message).join('; '));
+      fail(
+        response,
+        400,
+        'invalid_body',
+        parsed.error.issues.map((issue) => `${issue.path.join('.') || 'body'}: ${issue.message}`).join('; '),
+      );
       return;
     }
     try {
       if (authOf(response).role === 'property_manager') {
         fail(response, 403, 'forbidden', 'property_manager cannot decide exceptions');
+        return;
+      }
+      const problem = await decisionProblem(deps, tenantId, request.params.id, parsed.data.payload);
+      if (problem) {
+        fail(response, 400, 'invalid_body', problem);
         return;
       }
       const result = await decideTask(deps.db, {

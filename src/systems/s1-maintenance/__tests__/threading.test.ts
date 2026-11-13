@@ -155,6 +155,29 @@ test('a forward without thread references is treated as a new request', async ()
   assert.equal(requests.length, 2);
 });
 
+test('a reply to the reporter\'s own first email attaches to the same request', async () => {
+  const config = testConfig();
+  const h = harness(db, config);
+  const first = await loadEmail('01-plain.eml');
+  await ingestEmail({ db, config }, first);
+  await h.drain();
+
+  // The reporter replies to what they sent, not to our acknowledgement.
+  const reply = await loadEmail('04-reply-quoted.eml');
+  reply.inReplyTo = first.messageId;
+  reply.references = [first.messageId];
+  reply.text = 'Forgot to say: it is the kitchen tap.';
+
+  const followup = await ingestEmail({ db, config }, reply);
+  assert.equal(followup.kind, 'created');
+  const existing = await db.query<{ id: string }>('SELECT id FROM s1_requests WHERE tenant_id = $1', [TENANT]);
+  assert.equal('requestId' in followup ? followup.requestId : null, existing[0]!.id);
+
+  await h.drain();
+  const requests = await db.query('SELECT id FROM s1_requests WHERE tenant_id = $1', [TENANT]);
+  assert.equal(requests.length, 1);
+});
+
 test('a reply after triage is recorded but never overwrites a human correction', async () => {
   const config = testConfig();
   const h = harness(db, config);

@@ -1,5 +1,5 @@
 import { newId } from '../../shared/ids.ts';
-import type { Db } from '../state/db.ts';
+import type { Db, Queryable } from '../state/db.ts';
 
 export type HitlTaskRow = {
   id: string;
@@ -86,15 +86,26 @@ export async function findTaskForRun(
   return rows[0] ?? null;
 }
 
-export async function decideTask(
-  db: Db,
-  input: {
-    tenantId: string;
-    taskId: string;
-    decision: 'approve' | 'edit' | 'reject';
-    payload?: unknown;
-    decidedBy: string;
-  },
+type DecisionInput = {
+  tenantId: string;
+  taskId: string;
+  decision: 'approve' | 'edit' | 'reject';
+  payload?: unknown;
+  decidedBy: string;
+};
+
+/**
+ * Records the decision, releases the run and writes the audit row as one
+ * transaction: a decided task whose run never became READY would be a request
+ * that silently stops, with nothing left in the queue to show it.
+ */
+export async function decideTask(db: Db, input: DecisionInput): Promise<{ runId: string; resumed: boolean }> {
+  return db.tx((tx) => decideTaskWithin(tx, input));
+}
+
+async function decideTaskWithin(
+  db: Queryable,
+  input: DecisionInput,
 ): Promise<{ runId: string; resumed: boolean }> {
   const updated = await db.query<{ run_id: string }>(
     `UPDATE hitl_tasks

@@ -35,10 +35,15 @@ export async function resolveThread(
     );
     if (notification[0]) return { requestId: notification[0].request_id, via: 'notification' };
 
+    // An earlier follow-up carries the request id in its payload. The email
+    // that *opened* a request does not (the request did not exist yet), so that
+    // one is found through the request it created. Without the join, a reporter
+    // replying to their own first email opened a second request.
     const event = await db.query<{ request_id: string | null }>(
-      `SELECT payload->>'request_id' AS request_id
-         FROM events
-        WHERE tenant_id = $1 AND source = 'email' AND external_id = $2
+      `SELECT COALESCE(e.payload->>'request_id', r.id) AS request_id
+         FROM events e
+         LEFT JOIN s1_requests r ON r.tenant_id = e.tenant_id AND r.event_id = e.id
+        WHERE e.tenant_id = $1 AND e.source = 'email' AND e.external_id = $2
         LIMIT 1`,
       [tenantId, candidate.messageId],
     );

@@ -192,6 +192,67 @@ test('HITL: needing a human twice for the same reason opens a second task', asyn
   assert.deepEqual(tasks.map((row) => row.decision), ['approve', null]);
 });
 
+test('HITL: an unusable edit goes back to a human instead of killing the run', async () => {
+  const { runId, taskId } = await parkAmbiguous();
+  // Written straight to the service, as a caller other than the HTTP route could.
+  await decideTask(db, {
+    tenantId: TENANT,
+    taskId,
+    decision: 'edit',
+    payload: { issue_category: 'roofing' },
+    decidedBy: 'coordinator@example.com',
+  });
+
+  const h = harness(db, testConfig(), { llm: new FakeLlmProvider([extractionJson()]) });
+  await h.drain();
+
+  const run = await db.query<{ status: string }>('SELECT status FROM workflow_runs WHERE id = $1', [runId]);
+  assert.equal(run[0]!.status, 'NEEDS_HUMAN');
+  const dlq = await db.query('SELECT id FROM dlq_items WHERE tenant_id = $1', [TENANT]);
+  assert.equal(dlq.length, 0);
+  const tasks = await db.query<{ decision: string | null }>(
+    'SELECT decision FROM hitl_tasks WHERE run_id = $1 ORDER BY created_at',
+    [runId],
+  );
+  assert.deepEqual(tasks.map((row) => row.decision), ['edit', null]);
+  const request = await db.query<{ issue_category: string }>(
+    'SELECT issue_category FROM s1_requests WHERE tenant_id = $1',
+    [TENANT],
+  );
+  assert.notEqual(request[0]!.issue_category, 'roofing');
+});
+
+test('HITL: a decision is all-or-nothing', async () => {
+  const { runId, taskId } = await parkAmbiguous();
+
+  // Same database, except the audit write fails: the last of the three writes.
+  const failingOnAudit: Db = {
+    query: db.query,
+    close: db.close,
+    tx: (fn) =>
+      db.tx((tx) =>
+        fn({
+          ...tx,
+          query: async <T extends object>(sql: string, params?: unknown[]) => {
+            if (sql.includes('INSERT INTO audit_log')) throw new Error('audit write failed');
+            return tx.query<T>(sql, params);
+          },
+        }),
+      ),
+  };
+
+  await assert.rejects(
+    () => decideTask(failingOnAudit, { tenantId: TENANT, taskId, decision: 'approve', decidedBy: 'coordinator@example.com' }),
+    /audit write failed/,
+  );
+
+  // Neither half survived: the task is still open and the run is still waiting.
+  const task = await db.query<{ decision: string | null }>('SELECT decision FROM hitl_tasks WHERE id = $1', [taskId]);
+  assert.equal(task[0]!.decision, null);
+  const run = await db.query<{ status: string }>('SELECT status FROM workflow_runs WHERE id = $1', [runId]);
+  assert.equal(run[0]!.status, 'NEEDS_HUMAN');
+});
+
 test('HITL: opening the same task twice is idempotent', async () => {
   const { runId } = await parkAmbiguous();
   const config = testConfig();

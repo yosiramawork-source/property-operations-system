@@ -46,8 +46,52 @@ export class PermanentError extends AppError {
   }
 }
 
+/** PostgreSQL states that mean "try again", not "this can never work". */
+const TRANSIENT_SQLSTATES = new Set([
+  '40001', // serialization_failure
+  '40P01', // deadlock_detected
+  '55P03', // lock_not_available
+  '57014', // query_canceled (statement timeout)
+  '57P01', // admin_shutdown
+  '57P02', // crash_shutdown
+  '57P03', // cannot_connect_now
+  '53300', // too_many_connections
+]);
+
+const TRANSIENT_NETWORK_CODES = new Set([
+  'ECONNRESET',
+  'ECONNREFUSED',
+  'ETIMEDOUT',
+  'EPIPE',
+  'EAI_AGAIN',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+]);
+
+/**
+ * Infrastructure hiccups that reach a step as a plain driver error: a dropped
+ * connection, a statement timeout, a deadlock. They carry no failure class of
+ * their own, and treating them as permanent sent a healthy request to the DLQ
+ * because the database blinked.
+ */
+export function isTransientInfrastructureError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const candidate = error as { code?: unknown; message?: unknown };
+  if (typeof candidate.code === 'string') {
+    if (TRANSIENT_NETWORK_CODES.has(candidate.code)) return true;
+    if (TRANSIENT_SQLSTATES.has(candidate.code)) return true;
+    // Class 08 is "connection exception" in every flavour.
+    if (/^08[0-9A-Z]{3}$/.test(candidate.code)) return true;
+  }
+  if (typeof candidate.message === 'string') {
+    return /connection terminated|timeout exceeded when trying to connect/i.test(candidate.message);
+  }
+  return false;
+}
+
 export function classifyError(error: unknown): FailureClass {
   if (error instanceof AppError) return error.failureClass;
+  if (isTransientInfrastructureError(error)) return 'transient';
   return 'permanent';
 }
 

@@ -91,6 +91,10 @@ Model mengusulkan; aturan yang memutuskan. Aturan hanya boleh **menaikkan**, tid
 | Kategori `safety` | minimal `urgent` |
 | Sisanya | mengikuti usulan model, minimal `routine` |
 
+Kata kunci dicocokkan terhadap **subject dan isi email** (subject email pertama, subject email yang sedang diproses, dan seluruh isi yang terkumpul). Teks yang sama dipakai untuk memeriksa apakah properti/unit hasil ekstraksi benar-benar ditulis pelapor, jadi properti yang hanya disebut di subject tetap diterima.
+
+Catatan terbuka: `asap` adalah kata Indonesia untuk *smoke*, tetapi juga cocok dengan singkatan Inggris "ASAP" ("please fix ASAP"). Pada klien berbahasa Inggris ini bisa menaikkan permintaan biasa menjadi `emergency`. Daftar ini tidak diubah tanpa persetujuan tertulis (`rules.md` §1.2); keputusannya ada pada pemilik proyek.
+
 Kata kunci dicocokkan pada teks asli **dan** teks ternormalisasi, tanpa membedakan huruf besar/kecil. Daftar kata kunci disimpan di konfigurasi tenant agar bisa ditambah tanpa mengubah kode.
 
 Setiap kenaikan urgensi oleh aturan dicatat di `s1_request_events` dengan alasan (`rule:keyword:flood`).
@@ -149,6 +153,8 @@ Ambang di atas adalah **nilai awal**; ditinjau setelah 100 permintaan nyata dan 
 
 Aturan: isi pesan berasal dari template + data terstruktur. **Model tidak menulis pesan keluar.** Bahasa mengikuti `tenants.locale`.
 
+`emergency_alert` dikirim oleh langkah `alert_emergency`, tepat setelah urgensi diputuskan dan **sebelum** pemeriksaan duplikat, gate, dan keputusan manusia. Permintaan darurat yang berakhir di `needs_info` atau menunggu HITL tetap memicu alert. Penerima: coordinator (`coordinator_emails`, atau `COORDINATOR_EMAILS` bila kosong) ditambah `property_manager_emails` di `tenant_systems.config`. Keterbatasan: alert baru bisa dikirim setelah ekstraksi pertama berhasil; bila ekstraksi gagal, jaring pengamannya adalah alert `emergency_unanswered`.
+
 Catatan fase 1a: **tidak ada template `status_update`.** "Pembaruan status" berarti timeline internal dan akses coordinator, bukan email ke pelapor setiap kali status berubah. Menambah template kelima adalah perubahan design, bukan tambahan diam-diam. Konsekuensinya dicatat sebagai Q5 di `prd.md` §9: pelapor yang menjawab `needs_info` tidak menerima konfirmasi kedua.
 
 ## 8. Integrasi PMS
@@ -177,7 +183,7 @@ Jika penulisan PMS gagal: work order lokal tetap sah (sumber kebenaran), kegagal
 
 Metrik minimum: `s1_requests_total` (per status), `s1_triage_auto_ratio`, `s1_hitl_open`, `s1_duplicate_candidates`, `s1_first_response_seconds` (histogram), `s1_llm_cost_usd`.
 
-Alert yang wajib: (a) master properti kosong, (b) antrean HITL > 10 dan tertua > 4 jam, (c) kegagalan notifikasi > 5% dalam 1 jam, (d) permintaan `emergency` tanpa balasan dalam 5 menit.
+Alert yang wajib: (a) master properti kosong, (b) antrean HITL > 10 dan tertua > 4 jam, (c) kegagalan notifikasi > 5% dalam 1 jam, (d) permintaan `emergency` tanpa balasan dalam 5 menit. Ditambah dua alert platform: `dlq_unresolved` (ada run gagal permanen yang belum di-replay atau diselesaikan) dan `worker_stale`.
 
 ## 11. Pengujian
 

@@ -42,6 +42,8 @@ SELECT count(*) FROM hitl_tasks WHERE decision IS NULL AND decided_at IS NULL;
 Two kinds of credential exist:
 
 - `INTERNAL_API_TOKEN` from `.env` — bootstrap credential for local work. Treat it as yours alone.
+  The value shipped in `.env.example` is refused at startup when `MAIL_MODE=imap`; set a real secret
+  before connecting a client mailbox.
 - Per-operator tokens — create with:
 
 ```bash
@@ -108,6 +110,13 @@ curl -s -X POST -H "$AUTH" -H 'content-type: application/json' \
   "$API/internal/requests/<REQUEST_ID>/close"
 ```
 
+A HITL decision is checked before it is recorded. `400 invalid_body` means nothing was decided and
+the task is still open: `issue_category` and `urgency` must be one of the known values,
+`property_id` must exist, and `merge_into` must be one of the duplicate candidates shown in the
+task's `proposed.duplicates`.
+
+`403 wrong_tenant` means the token belongs to a different tenant than this deployment serves.
+
 Close works from `assigned`, `in_progress` or `resolved`. There is no endpoint for `in_progress` in phase 1a, so an assigned request is closed directly.
 
 If one message cannot be ingested, the poller logs `email.ingest_failed` with its `message_id`, keeps processing the rest, and offers that message again on the next tick. A message that cannot be parsed at all is logged once per poller process as `imap.message_unreadable`.
@@ -160,6 +169,16 @@ UPDATE workflow_runs SET status = 'READY', failure_class = NULL, failure_reason 
        next_retry_at = NULL WHERE id = 'run_...';
 UPDATE dlq_items SET replayed_at = now(), replay_count = replay_count + 1 WHERE run_id = 'run_...';
 ```
+
+While a row sits in `dlq_items` with neither `replayed_at` nor `resolved_at`, `scripts/alerts.ts`
+reports `dlq_unresolved` as critical. If the run should not be replayed, close the item instead:
+
+```sql
+UPDATE dlq_items SET resolved_at = now() WHERE run_id = 'run_...';
+```
+
+A database blip inside a step (dropped connection, statement timeout, deadlock) is treated as
+transient and retried on the same schedule; it no longer goes straight to the DLQ.
 
 ### 4.7 Worker died
 Runs stuck in `EXECUTING` are reclaimable after 2 minutes by design: start the
@@ -230,5 +249,9 @@ SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM (first_res
 -- LLM spend this month
 SELECT sum(cost_usd) FROM llm_calls WHERE created_at >= date_trunc('month', now());
 ```
+
+`cost_usd` is computed from `LLM_INPUT_USD_PER_MTOK` / `LLM_OUTPUT_USD_PER_MTOK`, and the monthly
+budget is enforced against it. The defaults are gpt-4o-mini prices: when `LLM_MODEL` changes, change
+both, or the spend recorded here (and the budget) will be wrong.
 
 Report the six metrics in `systems/s1-maintenance/context/prd.md` §7. Numbers, not narrative.

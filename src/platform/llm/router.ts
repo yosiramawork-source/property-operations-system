@@ -4,6 +4,17 @@ import type { Db } from '../state/db.ts';
 import type { TenantContext } from '../tenancy/tenant-context.ts';
 import type { LlmProvider, LlmRequest, LlmResponse } from './types.ts';
 
+const DEFAULT_TIMEOUT_MS = 30_000;
+
+export type LlmRouterDeps = {
+  db: Db;
+  tenant: TenantContext;
+  runId: string;
+  stepId?: string;
+  /** Per-call network timeout; comes from LLM_TIMEOUT_MS. */
+  timeoutMs?: number;
+};
+
 export type LlmCallStatus = 'ok' | 'error' | 'timeout';
 
 /**
@@ -13,11 +24,11 @@ export type LlmCallStatus = 'ok' | 'error' | 'timeout';
  */
 export class LlmRouter {
   private readonly provider: LlmProvider;
-  private readonly deps: { db: Db; tenant: TenantContext; runId: string; stepId?: string };
+  private readonly deps: LlmRouterDeps;
 
   constructor(
     provider: LlmProvider,
-    deps: { db: Db; tenant: TenantContext; runId: string; stepId?: string },
+    deps: LlmRouterDeps,
   ) {
     this.provider = provider;
     this.deps = deps;
@@ -41,7 +52,7 @@ export class LlmRouter {
       user: input.user,
       model: input.model,
       maxOutputTokens: input.maxOutputTokens ?? 800,
-      timeoutMs: 30_000,
+      timeoutMs: this.deps.timeoutMs ?? DEFAULT_TIMEOUT_MS,
       responseFormat: 'json',
     };
 

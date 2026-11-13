@@ -126,3 +126,18 @@ test('alerts: a fresh heartbeat suppresses the stale-worker alert', async () => 
   const alerts = await checkAlerts(db);
   assert.equal(alerts.some((alert) => alert.code === 'worker_stale'), false);
 });
+
+test('alerts: a run in the DLQ is critical until it is replayed or resolved', async () => {
+  await runOne();
+  await db.query(
+    `INSERT INTO dlq_items (id, tenant_id, failure_class, payload, reason)
+     VALUES ('dlq_probe', $1, 'permanent', '{}'::jsonb, 'step exploded')`,
+    [TENANT],
+  );
+  const alert = (await checkAlerts(db)).find((candidate) => candidate.code === 'dlq_unresolved');
+  assert.ok(alert);
+  assert.equal(alert.severity, 'critical');
+
+  await db.query(`UPDATE dlq_items SET resolved_at = now() WHERE id = 'dlq_probe'`);
+  assert.equal((await checkAlerts(db)).some((candidate) => candidate.code === 'dlq_unresolved'), false);
+});

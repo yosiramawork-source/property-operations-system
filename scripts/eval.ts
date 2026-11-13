@@ -61,7 +61,7 @@ for (const testCase of dataset.cases) {
     user: buildExtractUserPrompt({ subject: testCase.subject, text: testCase.text, receivedAt: new Date().toISOString() }),
     model: config.llm.model,
     maxOutputTokens: 700,
-    timeoutMs: 30_000,
+    timeoutMs: config.llm.timeoutMs,
     responseFormat: 'json',
   });
 

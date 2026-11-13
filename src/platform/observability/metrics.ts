@@ -82,7 +82,10 @@ export async function kpi(
 
 export type Alert = { code: string; severity: 'warn' | 'critical'; detail: string };
 
-/** The four alerts required by systems/s1-maintenance/context/design.md §10. */
+/**
+ * The four alerts required by systems/s1-maintenance/context/design.md §10,
+ * plus the platform ones: unresolved DLQ items and a stale worker.
+ */
 export async function checkAlerts(db: Db, now: Date = new Date()): Promise<Alert[]> {
   const alerts: Alert[] = [];
 
@@ -142,6 +145,23 @@ export async function checkAlerts(db: Db, now: Date = new Date()): Promise<Alert
       code: 'emergency_unanswered',
       severity: 'critical',
       detail: `${emergencies[0]!.count} emergency request(s) without an outbound reply after 5 minutes`,
+    });
+  }
+
+  // Layer 2 (context/design.md §7): a run that failed for good is a request
+  // nobody is handling. It stays reported until someone replays or resolves it.
+  const dead = await db.query<{ count: string; oldest_hours: string | null }>(
+    `SELECT count(*)::text AS count,
+            EXTRACT(EPOCH FROM (now() - min(created_at))) / 3600 AS oldest_hours
+       FROM dlq_items
+      WHERE resolved_at IS NULL AND replayed_at IS NULL`,
+  );
+  const deadCount = Number(dead[0]!.count);
+  if (deadCount > 0) {
+    alerts.push({
+      code: 'dlq_unresolved',
+      severity: 'critical',
+      detail: `${deadCount} failed run(s) waiting in the DLQ, oldest ${Number(dead[0]!.oldest_hours ?? 0).toFixed(1)}h`,
     });
   }
 

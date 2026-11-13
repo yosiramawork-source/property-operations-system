@@ -11,7 +11,11 @@ export function createProvider(config: Config, canned?: string[]): LlmProvider {
     if (!config.llm.baseUrl || !config.llm.apiKey) {
       throw new Error('LLM_MODE=openai requires LLM_BASE_URL and LLM_API_KEY');
     }
-    return new OpenAiCompatProvider({ baseUrl: config.llm.baseUrl, apiKey: config.llm.apiKey });
+    return new OpenAiCompatProvider({
+      baseUrl: config.llm.baseUrl,
+      apiKey: config.llm.apiKey,
+      pricing: config.llm.pricing,
+    });
   }
   return new FakeLlmProvider(
     canned ?? [],

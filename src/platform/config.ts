@@ -32,6 +32,8 @@ export type LlmConfig = {
   apiKey: string | null;
   model: string;
   timeoutMs: number;
+  /** USD per million tokens, used for the cost ledger and the monthly budget. */
+  pricing: { inputUsdPerMTok: number; outputUsdPerMTok: number };
 };
 export type Config = {
   databaseUrl: string;
@@ -76,7 +78,11 @@ const EnvSchema = z.object({
   LLM_API_KEY: z.string().optional(),
   LLM_MODEL: z.string().default('gpt-4o-mini'),
   LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
+  LLM_INPUT_USD_PER_MTOK: z.coerce.number().nonnegative().default(0.15),
+  LLM_OUTPUT_USD_PER_MTOK: z.coerce.number().nonnegative().default(0.6),
 });
+
+const EXAMPLE_API_TOKENS = new Set(['dev-token-change-me']);
 
 function splitList(value: string): string[] {
   return value
@@ -111,6 +117,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   let smtp: SmtpConfig | null = null;
 
   if (e.MAIL_MODE === 'imap') {
+    // A real mailbox means real client data behind the API. The value shipped in
+    // .env.example grants admin and is public, so it must not survive that step.
+    if (EXAMPLE_API_TOKENS.has(e.INTERNAL_API_TOKEN)) {
+      throw new Error(
+        'Invalid environment: INTERNAL_API_TOKEN is still the example value; set a real secret before using MAIL_MODE=imap',
+      );
+    }
     imap = {
       host: required(e.IMAP_HOST, 'IMAP_HOST'),
       port: e.IMAP_PORT,
@@ -160,6 +173,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       apiKey: e.LLM_API_KEY ?? null,
       model: e.LLM_MODEL,
       timeoutMs: e.LLM_TIMEOUT_MS,
+      pricing: {
+        inputUsdPerMTok: e.LLM_INPUT_USD_PER_MTOK,
+        outputUsdPerMTok: e.LLM_OUTPUT_USD_PER_MTOK,
+      },
     },
   };
 }

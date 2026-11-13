@@ -60,9 +60,9 @@ export class FakeLlmProvider implements LlmProvider {
 /** Any OpenAI-compatible chat completions endpoint. */
 export class OpenAiCompatProvider implements LlmProvider {
   readonly id = 'openai';
-  private readonly options: { baseUrl: string; apiKey: string };
+  private readonly options: { baseUrl: string; apiKey: string; pricing?: LlmPricing };
 
-  constructor(options: { baseUrl: string; apiKey: string }) {
+  constructor(options: { baseUrl: string; apiKey: string; pricing?: LlmPricing }) {
     this.options = options;
   }
 
@@ -125,13 +125,27 @@ export class OpenAiCompatProvider implements LlmProvider {
       model: payload.model ?? request.model,
       inputTokens,
       outputTokens,
-      costUsd: estimateCostUsd(inputTokens, outputTokens),
+      costUsd: estimateCostUsd(inputTokens, outputTokens, this.options.pricing),
       latencyMs: Date.now() - started,
     };
   }
 }
 
-/** Deliberately pessimistic default; the tenant's provider pricing overrides it later. */
-export function estimateCostUsd(inputTokens: number, outputTokens: number): number {
-  return Number(((inputTokens * 0.15 + outputTokens * 0.6) / 1_000_000).toFixed(6));
+export type LlmPricing = { inputUsdPerMTok: number; outputUsdPerMTok: number };
+
+/**
+ * These defaults are the list price of a small model (gpt-4o-mini). They are
+ * NOT pessimistic: a larger model costs many times more, and the monthly budget
+ * is enforced against whatever this function returns. When LLM_MODEL changes,
+ * LLM_INPUT_USD_PER_MTOK and LLM_OUTPUT_USD_PER_MTOK must change with it.
+ */
+export const DEFAULT_LLM_PRICING: LlmPricing = { inputUsdPerMTok: 0.15, outputUsdPerMTok: 0.6 };
+
+export function estimateCostUsd(
+  inputTokens: number,
+  outputTokens: number,
+  pricing: LlmPricing = DEFAULT_LLM_PRICING,
+): number {
+  const usd = (inputTokens * pricing.inputUsdPerMTok + outputTokens * pricing.outputUsdPerMTok) / 1_000_000;
+  return Number(usd.toFixed(6));
 }

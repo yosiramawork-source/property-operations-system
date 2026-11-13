@@ -14,7 +14,7 @@ import {
   type MaintenanceExtraction,
 } from '../domain/extraction-schema.ts';
 import { addTimelineEvent } from '../domain/status.ts';
-import { loadEventPayload, loadRequest } from '../state/requests.ts';
+import { loadEventPayload, loadRequest, loadSourceText } from '../state/requests.ts';
 import type { PrepareOutput } from './prepare.ts';
 
 function parseJsonObject(text: string): unknown {
@@ -71,10 +71,14 @@ export const extractStep: Step = {
 
     const request = await loadRequest(ctx.db, ctx.tenant.tenantId, prepare.requestId);
     const payload = await loadEventPayload(ctx.db, ctx.eventId);
+    // Grounding is checked against everything the reporter wrote, subject included:
+    // the model reads the subject too, and a property named only there is real.
+    const sourceText = await loadSourceText(ctx.db, request, payload);
     const router = new LlmRouter(ctx.llm, {
       db: ctx.db,
       tenant: ctx.tenant,
       runId: ctx.runId,
+      timeoutMs: ctx.config.llm.timeoutMs,
     });
 
     const messages = {
@@ -99,7 +103,7 @@ export const extractStep: Step = {
 
     try {
       raw = parseJsonObject(first.text);
-      const result = validateExtraction(raw, request.description_raw);
+      const result = validateExtraction(raw, sourceText);
       if (result.ok) {
         parsed = result.value;
       } else {
@@ -129,7 +133,7 @@ export const extractStep: Step = {
       let repaired: MaintenanceExtraction | null = null;
       try {
         const candidate = parseJsonObject(repair.text);
-        const result = validateExtraction(candidate, request.description_raw);
+        const result = validateExtraction(candidate, sourceText);
         repaired = result.ok ? result.value : null;
         if (!result.ok) errors = result.errors;
       } catch (error) {

@@ -17,6 +17,8 @@ export type S1Config = {
   urgencyRules: UrgencyRule[];
   queueUrl: string | null;
   coordinatorEmails: string[];
+  /** Extra recipients of emergency alerts only (rules §1.3). */
+  propertyManagerEmails: string[];
 };
 
 const ConfigSchema = z.object({
@@ -40,6 +42,7 @@ const ConfigSchema = z.object({
     .optional(),
   queue_url: z.string().url().optional(),
   coordinator_emails: z.array(z.string()).optional(),
+  property_manager_emails: z.array(z.string()).optional(),
 });
 
 /**
@@ -64,5 +67,6 @@ export async function loadS1Config(db: Db, tenantId: string): Promise<S1Config> 
     urgencyRules: mergeUrgencyRules(config.urgency_rules ?? [...DEFAULT_URGENCY_RULES]),
     queueUrl: config.queue_url ?? null,
     coordinatorEmails: config.coordinator_emails ?? [],
+    propertyManagerEmails: config.property_manager_emails ?? [],
   };
 }

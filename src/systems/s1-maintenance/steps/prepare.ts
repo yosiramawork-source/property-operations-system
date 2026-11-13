@@ -1,7 +1,7 @@
 import { newId } from '../../../shared/ids.ts';
 import type { Step } from '../../../platform/orchestration/types.ts';
 import type { EmailEventPayload } from './ingest-email.ts';
-import { loadEventPayload } from '../state/requests.ts';
+import { loadEventPayload, recordAttachments } from '../state/requests.ts';
 import { nextReferenceCode } from '../domain/status.ts';
 import { addTimelineEvent } from '../domain/status.ts';
 
@@ -19,59 +19,62 @@ export const prepareStep: Step = {
       return { kind: 'continue', output: { requestId: payload.request_id, isFollowup: true } };
     }
 
-    const requestId = newId('s1req');
-    const referenceCode = await nextReferenceCode(ctx.db, ctx.tenant.tenantId);
+    // The request is written in one transaction below. If the worker died after
+    // that commit but before this step was recorded as done, the step runs
+    // again: reuse the row instead of failing on the one-request-per-run rule.
+    const existing = await ctx.db.query<{ id: string; reference_code: string }>(
+      'SELECT id, reference_code FROM s1_requests WHERE tenant_id = $1 AND run_id = $2',
+      [ctx.tenant.tenantId, ctx.runId],
+    );
+    if (existing[0]) {
+      return {
+        kind: 'continue',
+        output: { requestId: existing[0].id, referenceCode: existing[0].reference_code },
+      };
+    }
+
     const descriptionRaw = (payload.text ?? payload.subject ?? '').trim();
     if (descriptionRaw.length === 0) {
       throw new Error('inbound email has no usable text');
     }
 
-    await ctx.db.query(
-      `INSERT INTO s1_requests (id, tenant_id, run_id, event_id, channel, source_external_id,
-                                reference_code, issue_category, urgency, urgency_source,
-                                description_raw, status)
-       VALUES ($1,$2,$3,$4,'email',$5,$6,'other','routine','none',$7,'new')`,
-      [
-        requestId,
-        ctx.tenant.tenantId,
-        ctx.runId,
-        ctx.eventId,
-        payload.message_id,
-        referenceCode,
-        descriptionRaw.slice(0, 20_000),
-      ],
-    );
+    const requestId = newId('s1req');
+    const referenceCode = await ctx.db.tx(async (tx) => {
+      const code = await nextReferenceCode(tx, ctx.tenant.tenantId);
 
-    for (const attachment of payload.attachments) {
-      await ctx.db.query(
-        `INSERT INTO s1_attachments (id, tenant_id, request_id, kind, storage_ref, mime_type, bytes, checksum_sha256)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-         ON CONFLICT (tenant_id, checksum_sha256) DO NOTHING`,
+      await tx.query(
+        `INSERT INTO s1_requests (id, tenant_id, run_id, event_id, channel, source_external_id,
+                                  reference_code, issue_category, urgency, urgency_source,
+                                  description_raw, status)
+         VALUES ($1,$2,$3,$4,'email',$5,$6,'other','routine','none',$7,'new')`,
         [
-          newId('s1att'),
-          ctx.tenant.tenantId,
           requestId,
-          attachment.kind,
-          attachment.storageRef,
-          attachment.mimeType,
-          attachment.bytes,
-          attachment.checksum,
+          ctx.tenant.tenantId,
+          ctx.runId,
+          ctx.eventId,
+          payload.message_id,
+          code,
+          descriptionRaw.slice(0, 20_000),
         ],
       );
-    }
 
-    await addTimelineEvent(ctx.db, {
-      tenantId: ctx.tenant.tenantId,
-      requestId,
-      eventType: 'received',
-      actorType: 'system',
-      reason: 'email',
-      payload: {
-        message_id: payload.message_id,
-        from: payload.from.address,
-        subject: payload.subject,
-        attachments: payload.attachments.length,
-      },
+      await recordAttachments(tx, ctx.tenant.tenantId, requestId, payload.attachments);
+
+      await addTimelineEvent(tx, {
+        tenantId: ctx.tenant.tenantId,
+        requestId,
+        eventType: 'received',
+        actorType: 'system',
+        reason: 'email',
+        payload: {
+          message_id: payload.message_id,
+          from: payload.from.address,
+          subject: payload.subject,
+          attachments: payload.attachments.length,
+        },
+      });
+
+      return code;
     });
 
     return { kind: 'continue', output: { requestId, referenceCode } };

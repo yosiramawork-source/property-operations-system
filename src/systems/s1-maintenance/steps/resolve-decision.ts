@@ -2,6 +2,7 @@ import type { Step } from '../../../platform/orchestration/types.ts';
 import { findTaskForRun } from '../../../platform/hitl/service.ts';
 import { BusinessRuleError } from '../../../shared/errors.ts';
 import { newId } from '../../../shared/ids.ts';
+import { DecisionPayloadSchema, describeIssues } from '../domain/hitl-decision.ts';
 import { addTimelineEvent, changeRequestStatus, type RequestStatus } from '../domain/status.ts';
 import { loadRequest } from '../state/requests.ts';
 import type { PrepareOutput } from './prepare.ts';
@@ -91,14 +92,23 @@ export const resolveDecisionStep: Step = {
       return { kind: 'reject', reason: 'hitl_rejected', output: { final: 'rejected' } };
     }
 
-    if (task.decision === 'edit') {
-      const payload = (task.decision_payload ?? {}) as {
-        property_id?: string | null;
-        unit_reference?: string | null;
-        issue_category?: string;
-        urgency?: string;
-      };
+    // A payload that cannot be applied goes back to a human as a new task; it
+    // must never reach the database as a constraint violation and a dead run.
+    const parsedPayload = DecisionPayloadSchema.safeParse(task.decision_payload ?? {});
+    if (!parsedPayload.success) {
+      throw new BusinessRuleError(`decision payload is not valid: ${describeIssues(parsedPayload.error)}`);
+    }
+    const payload = parsedPayload.data;
 
+    // Only a request the system itself proposed can be the merge target: the
+    // candidates are same-tenant, same-property by construction. Checked before
+    // anything is written, so a bad target changes nothing.
+    const mergeTarget = decision.reason === 'possible_duplicate' ? (payload.merge_into ?? null) : null;
+    if (mergeTarget && !gate.duplicate_candidates.some((candidate) => candidate.requestId === mergeTarget)) {
+      throw new BusinessRuleError(`merge target ${mergeTarget} is not one of the proposed duplicate candidates`);
+    }
+
+    if (task.decision === 'edit') {
       if (payload.property_id) {
         const property = await ctx.db.query<{ id: string }>(
           'SELECT id FROM s1_properties WHERE tenant_id = $1 AND id = $2',
@@ -140,7 +150,6 @@ export const resolveDecisionStep: Step = {
     }
 
     if (decision.reason === 'possible_duplicate' && gate.duplicate_candidates.length > 0) {
-      const mergeTarget = (task.decision_payload as { merge_into?: string } | null)?.merge_into ?? null;
       for (const candidate of gate.duplicate_candidates) {
         await ctx.db.query(
           `INSERT INTO s1_duplicate_links (id, tenant_id, request_id, candidate_id, score, decision, decided_by, decided_at)

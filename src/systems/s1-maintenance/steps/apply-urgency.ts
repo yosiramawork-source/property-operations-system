@@ -2,7 +2,7 @@ import type { Step } from '../../../platform/orchestration/types.ts';
 import { addTimelineEvent } from '../domain/status.ts';
 import { decideUrgency } from '../domain/urgency.ts';
 import { loadS1Config } from '../domain/system-config.ts';
-import { loadRequest } from '../state/requests.ts';
+import { loadEventPayload, loadRequest, loadSourceText } from '../state/requests.ts';
 import type { PrepareOutput } from './prepare.ts';
 import { requireExtraction } from './extract.ts';
 
@@ -18,8 +18,11 @@ export const applyUrgencyStep: Step = {
     const extraction = requireExtraction(ctx.outputs);
     const config = await loadS1Config(ctx.db, ctx.tenant.tenantId);
 
+    // Keyword rules read the subject as well as the body: "Gas smell" in a
+    // subject line is an emergency even when the body only says "please come".
+    const payload = await loadEventPayload(ctx.db, ctx.eventId);
     const decision = decideUrgency({
-      text: request.description_raw,
+      text: await loadSourceText(ctx.db, request, payload),
       modelUrgency: extraction.urgency,
       category: extraction.issue_category,
       rules: config.urgencyRules,

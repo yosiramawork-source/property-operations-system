@@ -42,6 +42,13 @@ export function createServer(
         fail(response, 401, 'unauthorized', 'missing or invalid bearer token');
         return;
       }
+      // Routes serve the tenant this process is configured for. A token issued
+      // to another tenant is valid, but not here (context/rules.md §5.2). The
+      // bootstrap token carries no tenant and is the local-work exception.
+      if (auth.tenantId !== null && auth.tenantId !== deps.config.tenantId) {
+        fail(response, 403, 'wrong_tenant', 'this token belongs to a different tenant');
+        return;
+      }
       const verdict = limiter(auth.tokenId);
       if (!verdict.allowed) {
         response.setHeader('Retry-After', String(verdict.retryAfterSeconds));
