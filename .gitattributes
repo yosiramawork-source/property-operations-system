@@ -1,0 +1,5 @@
+# Migrations are checksummed byte for byte (src/platform/state/migrations.ts).
+# With core.autocrlf=true, Git on Windows would check them out with CRLF and the
+# checksum would no longer match a database migrated from the LF version, so
+# their line endings are pinned.
+migrations/*.sql text eol=lf
