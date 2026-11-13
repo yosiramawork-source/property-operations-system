@@ -5,6 +5,8 @@ export type LlmRequest = {
   maxOutputTokens: number;
   timeoutMs: number;
   responseFormat: 'json';
+  /** Sampling temperature. Extraction wants the same answer every time, so 0 when omitted. */
+  temperature?: number;
 };
 
 export type LlmResponse = {
@@ -83,7 +85,15 @@ export class OpenAiCompatProvider implements LlmProvider {
             { role: 'user', content: request.user },
           ],
           max_tokens: request.maxOutputTokens,
-          response_format: { type: request.responseFormat },
+          // Some OpenAI-compatible gateways stream unless told otherwise, and
+          // this provider reads one JSON body, not server-sent events.
+          stream: false,
+          // `json_object` is the value the OpenAI API accepts; plain `json` is
+          // rejected there with a 400.
+          response_format: { type: 'json_object' },
+          // Without it the provider's default (often 1) applies, and eval v2/v3
+          // showed category answers changing between identical runs.
+          temperature: request.temperature ?? 0,
         }),
         signal: AbortSignal.timeout(request.timeoutMs),
       });
