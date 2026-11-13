@@ -1,4 +1,5 @@
 import { normalizeAddress, similarity } from '../../../shared/text.ts';
+import type { LocationMentions } from './location-mentions.ts';
 
 export type PropertyRow = {
   id: string;
@@ -26,6 +27,8 @@ export type PropertyMatchResult = {
   method: MatchMethod | null;
   candidates: MatchCandidate[];
   conflict: boolean;
+  /** Set when the message names more than one building or unit; forces a human. */
+  locations?: LocationMentions;
 };
 
 export type MatchThresholds = { accept: number; conflictGap: number };

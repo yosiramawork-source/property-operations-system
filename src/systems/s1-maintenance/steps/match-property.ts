@@ -1,8 +1,9 @@
 import type { Step } from '../../../platform/orchestration/types.ts';
 import { addTimelineEvent } from '../domain/status.ts';
-import { matchProperty, type ContactRow, type PropertyRow } from '../domain/property-match.ts';
+import { findLocationMentions } from '../domain/location-mentions.ts';
+import { matchProperty, type ContactRow, type PropertyMatchResult, type PropertyRow } from '../domain/property-match.ts';
 import { loadS1Config } from '../domain/system-config.ts';
-import { loadRequest } from '../state/requests.ts';
+import { loadEventPayload, loadRequest, loadSourceText } from '../state/requests.ts';
 import type { PrepareOutput } from './prepare.ts';
 import { requireExtraction } from './extract.ts';
 
@@ -30,7 +31,7 @@ export const matchPropertyStep: Step = {
     );
     const contactEmail = payload[0]?.payload.from.address ?? null;
 
-    const match = matchProperty({
+    const modelMatch = matchProperty({
       refs: {
         property: extraction.property_reference,
         unit: extraction.unit_reference,
@@ -41,10 +42,21 @@ export const matchPropertyStep: Step = {
       thresholds: { accept: config.thresholds.property, conflictGap: config.thresholds.conflictGap },
     });
 
+    // The model returns one property and one unit. When the reporter named more
+    // than one, accepting the model's pick would create one work order and drop
+    // the other location without a trace, so a human decides instead.
+    const locations = findLocationMentions(
+      await loadSourceText(ctx.db, request, await loadEventPayload(ctx.db, ctx.eventId)),
+      properties,
+    );
+    const match: PropertyMatchResult = locations.multiple
+      ? { ...modelMatch, propertyId: null, method: null, conflict: true, locations }
+      : modelMatch;
+
     // A matched unit record knows its own unit number; the reporter does not
     // have to repeat it for the request to be complete.
     const matchedProperty = properties.find((property) => property.id === match.propertyId);
-    const unit = extraction.unit_reference ?? matchedProperty?.unit_reference ?? null;
+    const unit = locations.multiple ? null : (extraction.unit_reference ?? matchedProperty?.unit_reference ?? null);
 
     await ctx.db.query(
       `UPDATE s1_requests
@@ -58,7 +70,7 @@ export const matchPropertyStep: Step = {
       requestId: request.id,
       eventType: 'property_matched',
       actorType: 'system',
-      reason: match.method ?? 'no_match',
+      reason: locations.multiple ? 'multiple_locations' : (match.method ?? 'no_match'),
       payload: {
         property_id: match.propertyId,
         score: match.score,
@@ -68,6 +80,7 @@ export const matchPropertyStep: Step = {
           property: extraction.property_reference,
           unit: extraction.unit_reference,
         },
+        mentioned: { buildings: locations.buildings, units: locations.units },
       },
     });
 

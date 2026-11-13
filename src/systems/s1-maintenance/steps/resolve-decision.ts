@@ -199,6 +199,12 @@ function summarize(referenceCode: string, reason: string, gate: GateOutput): str
     gate.duplicate_candidates.length > 0
       ? ` Possible duplicate of ${gate.duplicate_candidates.map((c) => c.requestId).join(', ')}.`
       : '';
+  // The coordinator must see every location, or the second one is lost here
+  // instead of in the pipeline.
+  const locationHint = match.locations?.multiple
+    ? ` Message names more than one location (buildings: ${match.locations.buildings.join(', ') || 'none named'}; ` +
+      `units: ${match.locations.units.join(', ') || 'none named'}). Handle each location as its own request.`
+    : '';
   return `${referenceCode}: ${reason}. Category ${gate.extraction.issue_category}, urgency ${gate.extraction.urgency}. ` +
-    `Property match score ${match.score} (${match.method ?? 'none'}).${duplicateHint}`;
+    `Property match score ${match.score} (${match.method ?? 'none'}).${duplicateHint}${locationHint}`;
 }

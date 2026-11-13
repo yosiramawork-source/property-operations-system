@@ -135,6 +135,11 @@ Aturan:
 
 - Kecocokan di bawah ambang → `property_id = null` → permintaan masuk `needs_info` dengan pertanyaan klarifikasi. **Tidak boleh** menebak properti.
 - Bila dua properti mendapat skor hampir sama, ini kasus `rule_conflict` → HITL.
+- **Satu email, lebih dari satu lokasi → HITL.** Model hanya mengembalikan satu properti dan satu unit. Bila teks sumber (subject + isi) menyebut lebih dari satu gedung dari master properti, atau lebih dari satu unit, hasil pencocokan diabaikan: `property_id = null`, `conflict = true`, alasan `rule_conflict`, timeline `property_matched` dengan alasan `multiple_locations` dan daftar lokasi yang disebut. Ringkasan untuk coordinator mencantumkan semua lokasi dan meminta setiap lokasi ditangani sebagai permintaan sendiri. Pemeriksaan ini deterministik (`domain/location-mentions.ts`), bukan instruksi di prompt. Ditambahkan 13 November 2026 setelah eval v3 menunjukkan model memilih salah satu lokasi dan lokasi lain hilang tanpa jejak (`docs/reports/eval-extract-v3.md` §4).
+  - Gedung dihitung dari label, alias, dan alamat ternormalisasi di master; nama yang berada di dalam nama yang lebih panjang ("Harbour View" di dalam "Harbour View Apartments") dihitung satu.
+  - Unit dihitung bila ditulis dengan penanda (`unit`, `apt`, `flat`, `apartment`, `apartemen`) dan mengandung angka, atau bila sama dengan kode unit di master yang memuat huruf dan angka (misalnya `4B`). Angka polos tanpa penanda ("5 days", "error code E4") tidak dihitung.
+  - Teks sumber mencakup seluruh thread (subject email pertama, subject terbaru, dan semua isi yang terkumpul). Balasan yang menyebut unit berbeda dari email pertama ("unit 12A", lalu "unit 4B") juga masuk HITL, karena itu kontradiksi yang harus dipastikan manusia.
+  - Arah salahnya disengaja: lebih baik satu email satu lokasi sesekali masuk antrean manusia daripada satu lokasi hilang.
 - Setiap keputusan pencocokan disimpan (kandidat + skor), bukan hanya hasil akhir.
 
 ## 5. Deteksi Duplikat

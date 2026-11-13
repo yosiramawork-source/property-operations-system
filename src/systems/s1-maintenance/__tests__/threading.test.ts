@@ -100,7 +100,13 @@ test('a reply that supplies missing information moves the request to triage_read
   ]);
   const h = harness(db, config, { llm });
 
-  await ingestEmail({ db, config }, await loadEmail('02-html-only.eml'));
+  // The canned extraction above says the first email names no unit, so the
+  // email must not name one either. The fixture says "unit 12A"; a reply that
+  // then says "unit 4B" is two different units, which correctly goes to a
+  // human (see the next test).
+  const first = await loadEmail('02-html-only.eml');
+  first.text = 'Hello, The air conditioner is not cooling at all. It has been like this since Monday.';
+  await ingestEmail({ db, config }, first);
   await h.drain();
 
   const needsInfo = await db.query<{ status: string; id: string }>(
@@ -133,6 +139,60 @@ test('a reply that supplies missing information moves the request to triage_read
 
   const orders = await db.query('SELECT id FROM s1_work_orders WHERE tenant_id = $1', [TENANT]);
   assert.equal(orders.length, 1);
+});
+
+test('a reply that names a different unit than the first email goes to a human', async () => {
+  const config = testConfig();
+  const llm = new FakeLlmProvider([
+    extractionJson({
+      property_reference: null,
+      unit_reference: '12A',
+      issue_category: 'hvac',
+      description_normalized: 'Air conditioner not cooling since Monday',
+      confidence: { issue_category: 0.9, property_reference: 0 },
+    }),
+    extractionJson({
+      property_reference: 'Harbour View Apartments',
+      unit_reference: '4B',
+      issue_category: 'hvac',
+      description_normalized: 'Air conditioner not cooling since Monday, unit 4B Harbour View Apartments',
+      confidence: { issue_category: 0.92, property_reference: 0.95 },
+    }),
+  ]);
+  const h = harness(db, config, { llm });
+
+  // "unit 12A" in the first email, "unit 4B" in the reply.
+  await ingestEmail({ db, config }, await loadEmail('02-html-only.eml'));
+  await h.drain();
+  const notification = await db.query<{ provider_message_id: string }>(
+    `SELECT provider_message_id FROM s1_notifications WHERE tenant_id = $1 AND template_key = 'needs_info'`,
+    [TENANT],
+  );
+  const messageId = notification[0]!.provider_message_id;
+
+  const reply = await loadEmail('04-reply-quoted.eml');
+  reply.inReplyTo = messageId.replace(/[<>]/g, '');
+  reply.references = [messageId.replace(/[<>]/g, '')];
+  reply.text = 'The air conditioner is in unit 4B at Harbour View Apartments.';
+  await ingestEmail({ db, config }, reply);
+  await h.drain();
+
+  const after = await db.query<{ status: string; property_id: string | null }>(
+    'SELECT status, property_id FROM s1_requests WHERE tenant_id = $1',
+    [TENANT],
+  );
+  assert.equal(after.length, 1);
+  assert.notEqual(after[0]!.status, 'triage_ready');
+  assert.equal(after[0]!.property_id, null);
+  const orders = await db.query('SELECT id FROM s1_work_orders WHERE tenant_id = $1', [TENANT]);
+  assert.equal(orders.length, 0);
+  const tasks = await db.query<{ reason: string; summary: string }>(
+    'SELECT reason, summary FROM hitl_tasks WHERE tenant_id = $1 AND decision IS NULL',
+    [TENANT],
+  );
+  assert.equal(tasks.length, 1);
+  assert.equal(tasks[0]!.reason, 'rule_conflict');
+  assert.match(tasks[0]!.summary, /units: 12A, 4B/);
 });
 
 test('a forward without thread references is treated as a new request', async () => {
