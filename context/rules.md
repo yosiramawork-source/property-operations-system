@@ -28,7 +28,7 @@ Jika dokumen ini bertentangan dengan `design.md` atau dokumen context sistem, do
 ## 2. Aturan Pengembangan
 
 1. **WAJIB** — periksa kondisi repository sebelum mengubah apa pun. Jangan mengasumsikan isi kode.
-2. **WAJIB** — satu sistem pada satu waktu. Tidak ada pekerjaan paralel pada dua sistem tanpa persetujuan tertulis.
+2. **WAJIB** — satu sistem pada satu waktu. Tidak ada pekerjaan paralel pada dua sistem tanpa persetujuan tertulis. Pengecualian tertulis: ADR-0006 mengizinkan **membangun** sistem berikutnya selama pilot sistem sebelumnya berjalan; men-deploy atau menjualnya ke klien tetap menunggu milestone sistem sebelumnya.
 3. **WAJIB** — tidak ada fitur di luar ruang lingkup yang disepakati, sekecil apa pun "karena sekalian".
 4. **WAJIB** — masalah, ruang lingkup, dan kriteria penerimaan disepakati sebelum implementasi dimulai.
 5. **WAJIB** — perubahan material pada keputusan yang sudah disepakati dibahas lebih dulu, bukan diberitahukan setelah selesai.

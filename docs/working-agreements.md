@@ -33,11 +33,12 @@ Ringkasan yang relevan untuk pekerjaan di sini:
 7. **Learning review** — pastikan pemilik bisa menjelaskan alur, model data, keputusan desain, dan penanganan kegagalan.
 8. **Completion review** — laporkan bukti, batasan, dan pekerjaan yang belum selesai.
 
-Jangan melompati langkah. Sistem berikutnya tidak dimulai sebelum milestone sistem saat ini disetujui.
+Jangan melompati langkah. Sistem berikutnya boleh mulai dibangun selama pilot sistem saat ini berjalan, tetapi tidak di-deploy atau dijual ke klien sebelum milestone sistem saat ini disetujui (ADR-0006).
 
 ## 3. Batasan
 
-- **Satu sistem pada satu waktu.** Tidak ada pekerjaan paralel pada dua sistem tanpa persetujuan tertulis.
+- **Satu sistem pada satu waktu.** Tidak ada pekerjaan paralel pada dua sistem tanpa persetujuan tertulis. Satu-satunya pengecualian tertulis saat ini: ADR-0006 (membangun sistem berikutnya selama pilot).
+- **VPS di akhir sistem.** Host disewa saat sistem siap dipilot, dan dipakai bersama oleh semua sistem (ADR-0006).
 - **Tidak ada implementasi sebelum ruang lingkup dan kriteria penerimaan disetujui.**
 - **Periksa repository lebih dulu** sebelum mengubah apa pun.
 - **Jangan mengubah keputusan yang sudah disepakati secara diam-diam.** Keputusan material dicatat sebagai ADR di `docs/adr/`.

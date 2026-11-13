@@ -146,7 +146,7 @@ Documentation is treated as part of the engineering: if a document and the code 
 | S3 | Inbound lead / work-order intake | Candidate, unspecified |
 | S4 | Vendor & procurement (RFQ/PO) | Candidate, unspecified |
 
-One system at a time. The next system does not start until the previous one has run long enough to prove it is reliable.
+One system at a time in front of a client. The next system may be built while the previous one is in pilot, but it is not piloted, sold, or deployed until the previous one has handled enough real volume to prove it is reliable (at least 100 real requests and 14 days — [ADR-0006](docs/adr/0006-pilot-berbasis-volume-dan-vps-di-akhir.md)).
 
 ## Guiding decisions
 

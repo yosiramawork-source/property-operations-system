@@ -156,7 +156,7 @@ Tanpa E1–E4, hanya workstream A, D, dan E yang bisa dikerjakan.
 - Bukti: satu email laporan yang benar-benar diterima.
 - Estimasi: 0,5 hari. Bergantung: C6.
 
-### 4.6 F — Pilot (30 hari)
+### 4.6 F — Pilot (berbasis volume, ADR-0006)
 
 **T-F1 — Checklist go-live**
 - Hasil: satu halaman checklist dengan bukti per item: mailbox, DNS/DKIM, backup restore, alert terjadwal, token, retensi, runbook terbaca orang lain.
@@ -164,11 +164,12 @@ Tanpa E1–E4, hanya workstream A, D, dan E yang bisa dikerjakan.
 - Bukti: checklist terisi dan ditandatangani (nama + tanggal) oleh kamu.
 - Estimasi: 0,5 hari. Bergantung: C1–C6, D1–D4.
 
-**T-F2 — Operasikan 30 hari dan ukur**
+**T-F2 — Operasikan sampai volume cukup dan ukur**
+- Selesai bila: minimal 100 permintaan nyata **dan** minimal 14 hari kalender. Bila setelah 30 hari volume masih < 100, review tetap dilakukan dan kekurangan volume dicatat sebagai batasan (ADR-0006).
 - Hasil: data nyata dari satu mailbox: jumlah email, AC-5 (p95 dan rasio ≤ 120 s), rasio auto-triage, `needs_info`, HITL, duplikat dicegah, biaya LLM.
 - Berkas: `docs/reports/pilot-30d.md` (diisi dari SQL, bukan kesan).
 - Bukti: query yang dijalankan + hasilnya; perbandingan jumlah pesan di mailbox vs `events` (bukti tidak ada yang hilang).
-- Estimasi: 30 hari kalender, ±2 jam kerja per minggu. Bergantung: F1.
+- Estimasi: 14–30 hari kalender, ±2 jam kerja per minggu. Selama itu sistem berikutnya boleh dibangun, tetapi tidak di-deploy ke klien (ADR-0006). Bergantung: F1.
 
 **T-F3 — Milestone review**
 - Hasil: keputusan tertulis: lanjut S1b (WhatsApp), kerjakan UI penuh, atau mulai S2. Dengan kriteria yang sudah disepakati di depan.
@@ -188,7 +189,9 @@ Tanpa E1–E4, hanya workstream A, D, dan E yang bisa dikerjakan.
 | 4–8 | F2 (operasi), perbaikan dari data | — |
 | 8 | F3 (milestone) | — |
 
-Total: **±20 task, 12–15 hari kerja tersebar di 3 minggu**, lalu 30 hari operasi. Yang menentukan tanggal bukan kode, tapi E1–E3.
+Total: **±20 task, 12–15 hari kerja tersebar di 3 minggu**, lalu 14–30 hari operasi (sampai 100 permintaan nyata, ADR-0006). Yang menentukan tanggal bukan kode, tapi E1–E3.
+
+Catatan ADR-0006: VPS (E3) baru disewa setelah B1–B3, E1, E2, C1, dan C4 hijau di laptop, jadi C1 dan C4 dikerjakan dan diuji lokal lebih dulu, lalu dipindahkan ke host.
 
 ---
 

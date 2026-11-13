@@ -1,6 +1,6 @@
 # Decision Summary
 
-Five decisions shaped the current implementation. Each has a full record in [`adr/`](adr/), written in Indonesian. This page is the English door into them: what was decided, why, and what it cost.
+Six decisions shaped the current implementation and how it reaches a client. Each has a full record in [`adr/`](adr/), written in Indonesian. This page is the English door into them: what was decided, why, and what it cost.
 
 ---
 
@@ -24,7 +24,7 @@ Five decisions shaped the current implementation. Each has a full record in [`ad
 
 **Rejected.** Single-tenant schema (a rewrite plus a security re-audit when client two arrives). Full multi-tenant runtime with per-tenant databases and an admin panel (unnecessary cost before real demand).
 
-**Cost.** A small overhead on every query and every test. A decision about infrastructure-level isolation is deferred to ADR-0006 or later, when a second client appears.
+**Cost.** A small overhead on every query and every test. A decision about infrastructure-level isolation is deferred to a later ADR, when a second client appears.
 
 ---
 
@@ -61,3 +61,15 @@ Five decisions shaped the current implementation. Each has a full record in [`ad
 **Rejected.** Slack or WhatsApp for approvals (channel dependency and message-approval overhead before there is a client). A web UI (days of frontend work for a single operator).
 
 **Cost.** `curl` is workable but unpleasant. The single shared token means `actor_id` comes from a request header and can be forged — acceptable for a private network, not for anything exposed. ADR-0005 is the first decision expected to be superseded once a coordinator actually uses the system.
+
+---
+
+## ADR-0006 — Volume-based pilot, build the next system during the pilot, rent the VPS at the end
+
+**Decision.** The next system may be built while the previous one is in pilot, but it is not piloted, sold, or deployed to a client until the previous milestone is approved. A pilot ends on volume, not on the calendar: at least 100 real requests and at least 14 days, with a 30-day cap after which the review happens anyway and the shortfall is recorded. The VPS is rented when a system is ready for pilot, and every later system shares it. A running pilot always comes first: critical alerts are handled within 24 hours.
+
+**Why.** A 30-day pilot costs about two hours of work a week; the old rule left the rest idle. Most remaining S1 work runs on a laptop, so a host earlier than that is a monthly cost with nothing to prove. The rare failures that matter only show up with volume, so the evidence stays, measured in requests instead of days.
+
+**Rejected.** Waiting out 30 days (idle time). A 24-hour trial (proves it starts, not that it is reliable). Building S1–S4 first and deploying at the end (the S1 pilot needs a host, deployment problems pile up across systems, and S2 would be chosen by guess). Renting the VPS now (cost with no load).
+
+**Cost.** Two systems move at once for one person, so the pilot can be neglected; the 24-hour alert rule and "build, don't deploy" are the guard. The platform's 60-day stability criterion is unchanged and is measured while S1 runs in production.
