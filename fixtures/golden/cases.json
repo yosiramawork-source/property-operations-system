@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "description": "Synthetic extraction cases. No client data. Used by scripts/eval.ts before a prompt or model change ships.",
   "cases": [
     {
@@ -48,7 +48,8 @@
       "id": "heater-error",
       "subject": "Heater error code",
       "text": "The water heater in unit 12A Harbour View Apartments shows error code E4 and there is no hot water.",
-      "expected": { "issue_category": "appliance", "urgency": "routine", "property_reference": "Harbour View Apartments", "unit_reference": "12A" }
+      "expected": { "issue_category": "appliance", "urgency": "urgent", "property_reference": "Harbour View Apartments", "unit_reference": "12A" },
+      "label_note": "v2: urgency routine -> urgent. No hot water is urgent (design.md section 3 boundaries, approved 2026-11-13)."
     },
     {
       "id": "pest",
@@ -96,7 +97,8 @@
       "id": "two-properties",
       "subject": "Both units affected",
       "text": "The hot water is out in unit 4B Harbour View Apartments and also in unit 5 Riverside Flats.",
-      "expected": { "issue_category": "plumbing", "urgency": "routine", "property_reference": null, "unit_reference": null }
+      "expected": { "issue_category": "plumbing", "urgency": "urgent", "property_reference": null, "unit_reference": null },
+      "label_note": "v2: urgency routine -> urgent. No hot water is urgent (design.md section 3 boundaries, approved 2026-11-13)."
     },
     {
       "id": "vague-other",
@@ -114,7 +116,8 @@
       "id": "roof-leak",
       "subject": "Ceiling leaking after rain",
       "text": "Water is coming through the ceiling of unit 10D Harbour View Apartments when it rains.",
-      "expected": { "issue_category": "structural", "urgency": "routine", "property_reference": "Harbour View Apartments", "unit_reference": "10D" }
+      "expected": { "issue_category": "structural", "urgency": "urgent", "property_reference": "Harbour View Apartments", "unit_reference": "10D" },
+      "label_note": "v2: urgency routine -> urgent. Water coming in through the roof or ceiling is urgent (design.md section 3 boundaries, approved 2026-11-13)."
     },
     {
       "id": "exposed-wire",

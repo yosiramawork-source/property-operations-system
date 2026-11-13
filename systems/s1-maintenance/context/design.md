@@ -91,6 +91,29 @@ Model mengusulkan; aturan yang memutuskan. Aturan hanya boleh **menaikkan**, tid
 | Kategori `safety` | minimal `urgent` |
 | Sisanya | mengikuti usulan model, minimal `routine` |
 
+**Definisi tingkat urgensi** (disetujui pemilik, 13 November 2026; dasar prompt `extract-v2`). Model memakai definisi ini untuk baris "Sisanya" di atas:
+
+| Tingkat | Definisi | Contoh |
+|---|---|---|
+| `emergency` | Bahaya bagi orang, atau kerusakan properti yang sedang terjadi sekarang | Bau gas, api/asap, banjir, listrik padam satu unit, percikan listrik |
+| `urgent` | Unit tidak bisa dipakai dengan wajar atau layanan penting mati total; perlu ditangani dalam 24 jam | Terkunci di luar, AC/pemanas mati total, air mati total |
+| `routine` | Sisanya; bisa dijadwalkan normal | Keran menetes, hama, retak kosmetik, kode error perangkat |
+
+**Batas antar tingkat** (disetujui pemilik, 13 November 2026; dasar prompt `extract-v3`). Tiga situasi membuat model ragu atau lambat di eval v2 (`docs/reports/eval-extract-v2.md`):
+
+| Situasi | Tingkat |
+|---|---|
+| Air panas mati (air dingin masih ada) | `urgent` |
+| Air masuk lewat atap, plafon, atau dinding, misalnya saat hujan | `urgent` |
+| Air yang mengalir atau menyebar ke lantai/ruangan (banjir) | `emergency` |
+| Keran atau pipa menetes dan airnya tertampung di sekitar perlengkapan itu | `routine` |
+| Risiko bahaya yang **belum** terjadi ("someone could fall", pegangan tangga longgar) | `urgent` |
+| Bahaya yang **sedang** terjadi (orang terluka, api, bau gas) | `emergency` |
+
+Aturan kata kunci tetap berlaku di atas batas ini dan hanya bisa menaikkan. Contoh: email yang memuat kata `leak` atau `bocor` (sebagai kata utuh) tetap menjadi `emergency` walaupun isinya hanya bocor kecil. Ini sama sifatnya dengan catatan `asap` di bawah, dan daftar kata kuncinya tidak diubah tanpa persetujuan tertulis.
+
+Definisi dan batas ini adalah kebijakan awal, bukan hasil data klien. Ditinjau bersama klien pilot pertama. Tiga label golden dataset diubah mengikuti batas ini (dataset versi 2, alasan di `label_note` tiap kasus).
+
 Kata kunci dicocokkan terhadap **subject dan isi email** (subject email pertama, subject email yang sedang diproses, dan seluruh isi yang terkumpul). Teks yang sama dipakai untuk memeriksa apakah properti/unit hasil ekstraksi benar-benar ditulis pelapor, jadi properti yang hanya disebut di subject tetap diterima.
 
 Catatan terbuka: `asap` adalah kata Indonesia untuk *smoke*, tetapi juga cocok dengan singkatan Inggris "ASAP" ("please fix ASAP"). Pada klien berbahasa Inggris ini bisa menaikkan permintaan biasa menjadi `emergency`. Daftar ini tidak diubah tanpa persetujuan tertulis (`rules.md` §1.2); keputusannya ada pada pemilik proyek.

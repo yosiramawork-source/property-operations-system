@@ -7,7 +7,7 @@ import {
   EXTRACT_SYSTEM_PROMPT,
   buildExtractUserPrompt,
   buildRepairPrompt,
-} from '../prompts/extract-v1.ts';
+} from '../prompts/extract-v3.ts';
 import {
   applyMissingFields,
   validateExtraction,
