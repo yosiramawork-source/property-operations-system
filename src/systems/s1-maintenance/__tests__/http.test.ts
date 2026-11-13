@@ -146,6 +146,41 @@ test('HTTP: assigning then closing moves the request through the human states', 
   assert.match(order[0]!.completion_note, /tap washer/);
 });
 
+test('HTTP: an assigned request can be closed without touching the database by hand', async () => {
+  const config = testConfig();
+  const h = harness(db, config);
+  await ingestEmail({ db, config }, await loadEmail('01-plain.eml'));
+  await h.drain();
+
+  const list = await request('/internal/requests');
+  const body = (await list.json()) as { requests: { id: string }[] };
+  const id = body.requests[0]!.id;
+
+  const assigned = await request(`/internal/requests/${id}/assign`, {
+    method: 'POST',
+    body: JSON.stringify({ assigneeType: 'vendor', assigneeRef: 'Bright Plumbing' }),
+  });
+  assert.equal(assigned.status, 200);
+
+  const closed = await request(`/internal/requests/${id}/close`, {
+    method: 'POST',
+    body: JSON.stringify({ completionNote: 'Replaced the tap washer; verified no leak.' }),
+  });
+  assert.equal(closed.status, 200);
+
+  const row = await db.query<{ status: string }>('SELECT status FROM s1_requests WHERE id = $1', [id]);
+  assert.equal(row[0]!.status, 'closed');
+  const transitions = await db.query<{ payload: { from: string; to: string } }>(
+    `SELECT payload FROM s1_request_events
+      WHERE request_id = $1 AND event_type = 'status_changed' AND actor_type = 'human' ORDER BY created_at, id`,
+    [id],
+  );
+  assert.deepEqual(
+    transitions.map((event) => `${event.payload.from}>${event.payload.to}`).slice(-2),
+    ['assigned>resolved', 'resolved>closed'],
+  );
+});
+
 test('HTTP: closing without a note is refused', async () => {
   const config = testConfig();
   const h = harness(db, config);

@@ -132,6 +132,66 @@ test('HITL: an expired task escalates the run instead of hanging', async () => {
   );
 });
 
+const AMBIGUOUS = extractionJson({
+  property_reference: null,
+  unit_reference: '4B',
+  confidence: { issue_category: 0.9, property_reference: 0.4 },
+});
+
+/** Ingests one email whose extraction is unparseable twice, so `extract` asks for a human. */
+async function parkFailedExtraction(): Promise<{ runId: string; taskId: string }> {
+  const config = testConfig();
+  const h = harness(db, config, { llm: new FakeLlmProvider(['not json', 'still not json']) });
+  const email = await loadEmail('01-plain.eml');
+  email.text = 'Something broke in unit 4B at Harbour View Apartments.';
+  await ingestEmail({ db, config }, email);
+  await h.drain();
+  const task = await db.query<{ id: string; run_id: string; step_name: string }>(
+    'SELECT id, run_id, step_name FROM hitl_tasks WHERE tenant_id = $1',
+    [TENANT],
+  );
+  assert.equal(task.length, 1);
+  assert.equal(task[0]!.step_name, 'extract');
+  return { runId: task[0]!.run_id, taskId: task[0]!.id };
+}
+
+test('HITL: an approval given to an earlier step is not reused as the gate decision', async () => {
+  const { runId, taskId } = await parkFailedExtraction();
+  await decideTask(db, { tenantId: TENANT, taskId, decision: 'approve', decidedBy: 'coordinator@example.com' });
+
+  // Extraction now succeeds, but the property is ambiguous: the gate needs its own human decision.
+  const h = harness(db, testConfig(), { llm: new FakeLlmProvider([AMBIGUOUS]) });
+  await h.drain();
+
+  const run = await db.query<{ status: string }>('SELECT status FROM workflow_runs WHERE id = $1', [runId]);
+  assert.equal(run[0]!.status, 'NEEDS_HUMAN');
+  const orders = await db.query('SELECT id FROM s1_work_orders');
+  assert.equal(orders.length, 0, 'no work order without a decision on the gate itself');
+
+  const open = await db.query<{ step_name: string }>(
+    'SELECT step_name FROM hitl_tasks WHERE run_id = $1 AND decision IS NULL AND decided_at IS NULL',
+    [runId],
+  );
+  assert.deepEqual(open.map((row) => row.step_name), ['resolve_decision']);
+});
+
+test('HITL: needing a human twice for the same reason opens a second task', async () => {
+  const { runId, taskId } = await parkFailedExtraction();
+  await decideTask(db, { tenantId: TENANT, taskId, decision: 'approve', decidedBy: 'coordinator@example.com' });
+
+  // The retry fails the same way: the run must be visible in the queue again.
+  const h = harness(db, testConfig(), { llm: new FakeLlmProvider(['not json', 'still not json']) });
+  await h.drain();
+
+  const run = await db.query<{ status: string }>('SELECT status FROM workflow_runs WHERE id = $1', [runId]);
+  assert.equal(run[0]!.status, 'NEEDS_HUMAN');
+  const tasks = await db.query<{ decision: string | null }>(
+    'SELECT decision FROM hitl_tasks WHERE run_id = $1 ORDER BY created_at',
+    [runId],
+  );
+  assert.deepEqual(tasks.map((row) => row.decision), ['approve', null]);
+});
+
 test('HITL: opening the same task twice is idempotent', async () => {
   const { runId } = await parkAmbiguous();
   const config = testConfig();

@@ -18,6 +18,10 @@ export const mergeFollowupStep: Step = {
     if (!payload.request_id) throw new Error('follow-up pipeline ran without a request id');
 
     const request = await loadRequest(ctx.db, ctx.tenant.tenantId, payload.request_id);
+    // Automation owns a request only until triage_ready (design §1.1). After
+    // that a human may have corrected the property, category or urgency, so a
+    // reply is recorded as evidence but never re-analysed over their decision.
+    const reanalyse = request.status === 'new' || request.status === 'needs_info';
     const addition = (payload.text ?? '').trim();
     const combined = addition.length === 0 ? request.description_raw : `${request.description_raw}\n\n${addition}`;
 
@@ -37,9 +41,18 @@ export const mergeFollowupStep: Step = {
         message_id: payload.message_id,
         from: payload.from.address,
         characters_added: addition.length,
+        reanalysed: reanalyse,
+        status_at_receipt: request.status,
       },
     });
 
-    return { kind: 'continue', output: { requestId: request.id, isFollowup: true } };
+    if (!reanalyse) {
+      return {
+        kind: 'done',
+        output: { requestId: request.id, isFollowup: true, reanalysed: false, reason: `status:${request.status}` },
+      };
+    }
+
+    return { kind: 'continue', output: { requestId: request.id, isFollowup: true, reanalysed: true } };
   },
 };

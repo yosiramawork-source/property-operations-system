@@ -99,6 +99,14 @@ export async function ingestEmail(
     return { kind: 'unknown_recipient', address: email.to[0]?.address ?? matchedAddress ?? '(none)' };
   }
 
+  // Checked before anything is written: the mailbox hands the same message out
+  // again after a restart, and a known message must not rewrite its attachments.
+  const known = await deps.db.query<{ id: string }>(
+    'SELECT id FROM events WHERE tenant_id = $1 AND source = $2 AND external_id = $3',
+    [tenant.tenantId, 'email', email.messageId],
+  );
+  if (known[0]) return { kind: 'duplicate', eventId: known[0].id };
+
   const thread = await resolveThread(deps.db, tenant.tenantId, email);
   const attachments = await storeAttachments(deps.config, tenant.tenantId, email);
 
@@ -172,4 +180,28 @@ export async function ingestEmail(
     runId: result.runId,
     ...(thread ? { requestId: thread.requestId } : {}),
   };
+}
+
+export type BatchOutcome =
+  | { email: InboundEmail; ok: true; result: IngestResult }
+  | { email: InboundEmail; ok: false; error: unknown };
+
+/**
+ * Ingests each message on its own. One message that cannot be ingested must
+ * not stop the ones behind it: intake for a whole mailbox would otherwise hang
+ * on a single bad email, retried forever at the head of the queue.
+ */
+export async function ingestBatch(
+  deps: { db: Db; config: Config },
+  emails: InboundEmail[],
+): Promise<BatchOutcome[]> {
+  const outcomes: BatchOutcome[] = [];
+  for (const email of emails) {
+    try {
+      outcomes.push({ email, ok: true, result: await ingestEmail(deps, email) });
+    } catch (error) {
+      outcomes.push({ email, ok: false, error });
+    }
+  }
+  return outcomes;
 }

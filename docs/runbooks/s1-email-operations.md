@@ -108,6 +108,10 @@ curl -s -X POST -H "$AUTH" -H 'content-type: application/json' \
   "$API/internal/requests/<REQUEST_ID>/close"
 ```
 
+Close works from `assigned`, `in_progress` or `resolved`. There is no endpoint for `in_progress` in phase 1a, so an assigned request is closed directly.
+
+If one message cannot be ingested, the poller logs `email.ingest_failed` with its `message_id`, keeps processing the rest, and offers that message again on the next tick. A message that cannot be parsed at all is logged once per poller process as `imap.message_unreadable`.
+
 ## 4. Incident playbook
 
 ### 4.1 Mailbox authentication fails

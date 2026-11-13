@@ -52,7 +52,7 @@ export const resolveDecisionStep: Step = {
       };
     }
 
-    const task = await findTaskForRun(ctx.db, ctx.tenant.tenantId, ctx.runId);
+    const task = await findTaskForRun(ctx.db, ctx.tenant.tenantId, ctx.runId, ctx.stepName);
     if (!task) {
       return {
         kind: 'wait_human',

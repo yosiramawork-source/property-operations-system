@@ -45,6 +45,7 @@ async function auditTransition(
 async function parkForHuman(
   deps: WorkerDeps,
   run: RunRow,
+  stepName: string,
   reason: string,
   summary: string,
   proposed: unknown,
@@ -52,6 +53,7 @@ async function parkForHuman(
   await openTask(deps.db, {
     tenantId: run.tenant_id,
     runId: run.id,
+    stepName,
     reason,
     summary,
     proposed,
@@ -148,7 +150,7 @@ async function processRun(deps: WorkerDeps, run: RunRow, pipelines: Pipeline[]):
         continue;
       }
       if (outcome.kind === 'wait_human') {
-        await parkForHuman(deps, run, outcome.reason, outcome.summary, outcome.proposed);
+        await parkForHuman(deps, run, step.name, outcome.reason, outcome.summary, outcome.proposed);
         return { runId: run.id, status: 'NEEDS_HUMAN', stepsRun };
       }
       if (outcome.kind === 'reject') {
@@ -186,6 +188,7 @@ async function processRun(deps: WorkerDeps, run: RunRow, pipelines: Pipeline[]):
         await parkForHuman(
           deps,
           run,
+          step.name,
           errorClass === 'validation' ? 'low_confidence' : 'rule_conflict',
           `${step.name}: ${message}`,
           { step: step.name },

@@ -20,6 +20,8 @@ export async function openTask(
   input: {
     tenantId: string;
     runId: string;
+    /** The step that is asking. A decision only ever answers the step that asked. */
+    stepName?: string;
     reason: string;
     summary: string;
     proposed: unknown;
@@ -29,15 +31,19 @@ export async function openTask(
 ): Promise<string> {
   const id = newId('hitl');
   const expiresAt = new Date(Date.now() + (input.expiresInHours ?? 24) * 3600 * 1000);
+  // A run waits in exactly one place, so it has at most one open task. Opening
+  // again while one is open is a no-op; once that task is decided, the next
+  // request for a human gets a fresh task instead of silently reusing history.
   const rows = await db.query<{ id: string }>(
-    `INSERT INTO hitl_tasks (id, tenant_id, run_id, reason, summary, proposed, expires_at, channel)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-     ON CONFLICT (run_id, reason) DO NOTHING
+    `INSERT INTO hitl_tasks (id, tenant_id, run_id, step_name, reason, summary, proposed, expires_at, channel)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+     ON CONFLICT (run_id) WHERE decision IS NULL AND decided_at IS NULL DO NOTHING
      RETURNING id`,
     [
       id,
       input.tenantId,
       input.runId,
+      input.stepName ?? null,
       input.reason,
       input.summary.slice(0, 1000),
       JSON.stringify(input.proposed ?? {}),
@@ -47,21 +53,35 @@ export async function openTask(
   );
   if (rows[0]) return rows[0].id;
   const existing = await db.query<{ id: string }>(
-    'SELECT id FROM hitl_tasks WHERE run_id = $1 AND reason = $2',
-    [input.runId, input.reason],
+    `SELECT id FROM hitl_tasks
+      WHERE run_id = $1 AND decision IS NULL AND decided_at IS NULL`,
+    [input.runId],
   );
-  return existing[0]!.id;
+  if (!existing[0]) {
+    throw new Error(`could not open a hitl task for run ${input.runId}: the open task changed concurrently`);
+  }
+  return existing[0].id;
 }
 
-export async function findTaskForRun(db: Db, tenantId: string, runId: string): Promise<HitlTaskRow | null> {
+/**
+ * The most recent task that `stepName` opened for this run. Scoped to the step
+ * on purpose: an approval given to an earlier step (for example a failed
+ * extraction) must never be read as the answer to a later gate.
+ */
+export async function findTaskForRun(
+  db: Db,
+  tenantId: string,
+  runId: string,
+  stepName: string,
+): Promise<HitlTaskRow | null> {
   const rows = await db.query<HitlTaskRow>(
     `SELECT id, tenant_id, run_id, reason, summary, proposed, decision, decision_payload,
             decided_by, decided_at, expires_at
        FROM hitl_tasks
-      WHERE tenant_id = $1 AND run_id = $2
+      WHERE tenant_id = $1 AND run_id = $2 AND step_name = $3
       ORDER BY created_at DESC
       LIMIT 1`,
-    [tenantId, runId],
+    [tenantId, runId, stepName],
   );
   return rows[0] ?? null;
 }

@@ -38,4 +38,5 @@ Dua kenyataan mengubah itu:
 - Mailbox yang sama akan diambil berulang kali jika ingest gagal; itu disengaja, dan idempotensi yang menahan duplikasi.
 - Kredensial mailbox adalah kredensial klien: hanya di secret host, tidak pernah di repo (`rules.md` §5.1).
 - Pesan yang sengaja diabaikan (auto-reply, bulk) akan diambil ulang setiap poll. Untuk volume fase 1a ini dapat diterima; ditinjau bila mailbox melewati beberapa ribu pesan.
+  - *Pembaruan 13 November 2026:* poller kini mengingat, di memori proses saja, pesan yang sudah selesai ditangani (ter-ingest, duplikat, atau sengaja dilewati) dan tidak mengunduhnya lagi sampai proses di-restart. Mailbox tetap tidak diubah dan `\Seen` tetap tidak disetel, jadi keputusan di atas tidak berubah; setelah restart semua pesan unseen ditawarkan sekali lagi dan ingest mendeduplikasinya. Pesan yang gagal di-ingest tidak lagi menghentikan pesan di belakangnya.
 - Pemicu peninjauan: klien memberi kendali DNS atau nomor WhatsApp bisnis.

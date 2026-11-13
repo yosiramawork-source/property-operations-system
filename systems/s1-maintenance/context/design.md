@@ -31,6 +31,11 @@ Run bisa `COMPLETED` sementara permintaan masih `assigned` selama berhari-hari. 
 | `rejected` | Bukan permintaan sah (spam/bukan wewenang) | Manusia (lewat HITL) |
 | `cancelled` | Dibatalkan pelapor | Manusia |
 
+Catatan Fase 1a:
+
+- Belum ada endpoint untuk `in_progress`. `POST /internal/requests/:id/close` menerima `assigned`, `in_progress`, atau `resolved`; dari `assigned` timeline mencatat `assigned → resolved → closed`.
+- Email balasan hanya dianalisis ulang (ekstraksi, pencocokan properti, urgensi) selama permintaan masih `new` atau `needs_info`. Setelah itu balasan digabung ke `description_raw` dan dicatat di timeline, tetapi tidak menimpa kategori, properti, atau urgensi yang mungkin sudah dikoreksi manusia. **Belum ada** pemberitahuan ke coordinator untuk balasan semacam itu.
+
 Aturan: sistem **tidak pernah** memindahkan permintaan ke `awaiting_assignment` atau setelahnya tanpa tindakan manusia. Otomasi berhenti di `triage_ready`.
 
 ### 1.2 Pemetaan run → domain

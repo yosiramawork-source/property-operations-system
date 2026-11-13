@@ -32,6 +32,11 @@ export type InboundEmail = {
 
 export interface MailSource {
   poll(): Promise<InboundEmail[]>;
+  /**
+   * Tells the source this message has been dealt with (ingested, deduplicated
+   * or deliberately skipped) and need not be handed out again by this process.
+   */
+  acknowledge?(email: InboundEmail): void;
 }
 
 /** `<ABC@Host> ` -> `abc@host`; empty input -> empty string. */

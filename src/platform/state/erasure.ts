@@ -80,6 +80,9 @@ export async function eraseTenant(
   if (!input.apply) return { tenantId: input.tenantId, applied: false, counts };
 
   await db.tx(async (client) => {
+    // audit_log is append-only; its delete trigger steps aside only for the
+    // tenant named here, and only for the life of this transaction (migration 007).
+    await client.query(`SELECT set_config('app.erasing_tenant', $1, true)`, [input.tenantId]);
     await client.query('DELETE FROM tenants WHERE id = $1', [input.tenantId]);
     await client.query(
       `INSERT INTO erasure_log (id, tenant_id, actor, counts) VALUES ($1,$2,$3,$4)`,

@@ -25,6 +25,12 @@ beforeEach(async () => {
      VALUES ('s1req_erase', $1, 'MR-2026-8001', 'plumbing', 'routine', 'model', 'x', 'new')`,
     [TENANT],
   );
+  // Every real tenant has audit rows; erasure has to get past the append-only trigger.
+  await db.query(
+    `INSERT INTO audit_log (id, tenant_id, actor_type, actor_id, action)
+     VALUES ('aud_erase', $1, 'system', 'worker', 'run.transitioned')`,
+    [TENANT],
+  );
   await mkdir(path.join(ATTACHMENT_DIR, TENANT), { recursive: true });
   await writeFile(path.join(ATTACHMENT_DIR, TENANT, 'a.bin'), 'x');
 });
@@ -66,7 +72,7 @@ test('erasure: applying removes the tenant, its rows, its files, and leaves a re
   });
   assert.equal(result.applied, true);
 
-  for (const table of ['tenants', 's1_requests', 's1_properties', 'events', 'workflow_runs', 's1_attachments']) {
+  for (const table of ['tenants', 's1_requests', 's1_properties', 'events', 'workflow_runs', 's1_attachments', 'audit_log']) {
     const rows = await db.query<{ count: string }>(`SELECT count(*)::text AS count FROM ${table}`);
     assert.equal(Number(rows[0]!.count), 0, `${table} should be empty`);
   }
@@ -80,4 +86,21 @@ test('erasure: applying removes the tenant, its rows, its files, and leaves a re
   assert.equal(log[0]!.counts.s1_requests, 1);
 
   await assert.rejects(() => stat(path.join(ATTACHMENT_DIR, TENANT)));
+});
+
+test('erasure: audit_log stays append-only outside an erasure', async () => {
+  await assert.rejects(() => db.query(`DELETE FROM audit_log WHERE id = 'aud_erase'`), /append-only/);
+  await assert.rejects(
+    () => db.query(`UPDATE audit_log SET action = 'x' WHERE id = 'aud_erase'`),
+    /append-only/,
+  );
+  // Naming a different tenant does not open the door for this one.
+  await assert.rejects(
+    () =>
+      db.tx(async (client) => {
+        await client.query(`SELECT set_config('app.erasing_tenant', 'tnt_someone_else', true)`);
+        await client.query(`DELETE FROM audit_log WHERE id = 'aud_erase'`);
+      }),
+    /append-only/,
+  );
 });

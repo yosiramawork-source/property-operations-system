@@ -187,6 +187,7 @@ Memetakan objek di sistem klien ke objek internal.
 | `id` | `TEXT PK` | `hitl_…` |
 | `tenant_id` | `TEXT FK NOT NULL` | — |
 | `run_id` | `TEXT FK → workflow_runs NOT NULL` | — |
+| `step_name` | `TEXT` | Langkah yang meminta keputusan. Keputusan hanya menjawab langkah yang memintanya (migrasi 007); null untuk task sebelum migrasi itu |
 | `reason` | `TEXT NOT NULL` | `low_confidence` \| `threshold_exceeded` \| `possible_duplicate` \| `master_data_change` \| `rule_conflict` |
 | `summary` | `TEXT NOT NULL` | Ringkasan untuk manusia |
 | `proposed` | `JSONB NOT NULL` | Usulan sistem |
@@ -197,6 +198,8 @@ Memetakan objek di sistem klien ke objek internal.
 | `expires_at` | `TIMESTAMPTZ NOT NULL` | Setelah ini → `EXPIRED` |
 | `channel` | `TEXT` | `slack` \| `whatsapp` \| `web` |
 | `created_at` | `TIMESTAMPTZ NOT NULL DEFAULT now()` | — |
+
+Indeks unik parsial `hitl_tasks_one_open_per_run (run_id) WHERE decision IS NULL AND decided_at IS NULL`: satu run paling banyak punya satu task terbuka. Task yang sudah diputuskan adalah riwayat; bila run yang sama butuh manusia lagi, task baru dibuat. (Menggantikan `UNIQUE (run_id, reason)` sejak migrasi 007.)
 
 ### 3.10 `dlq_items`
 
@@ -216,6 +219,8 @@ Memetakan objek di sistem klien ke objek internal.
 ### 3.11 `audit_log`
 
 Append-only. Tidak ada `UPDATE`, tidak ada `DELETE`.
+
+Satu pengecualian (migrasi 007): penghapusan tenant (`eraseTenant`) menghapus baris audit tenant itu lewat cascade. Trigger hanya mengizinkannya di dalam transaksi yang menyetel `app.erasing_tenant` ke `tenant_id` yang sama; bukti penghapusan tersimpan di `erasure_log`.
 
 | Kolom | Tipe | Keterangan |
 |---|---|---|

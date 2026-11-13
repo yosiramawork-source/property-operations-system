@@ -167,7 +167,7 @@ export function registerS1Routes(app: express.Express, deps: ServerDeps): void {
       fail(response, 404, 'not_found', 'request not found');
       return;
     }
-    if (current.status !== 'resolved' && current.status !== 'in_progress') {
+    if (current.status !== 'resolved' && current.status !== 'in_progress' && current.status !== 'assigned') {
       fail(response, 409, 'invalid_state', `cannot close from status ${current.status}`);
       return;
     }
@@ -176,11 +176,13 @@ export function registerS1Routes(app: express.Express, deps: ServerDeps): void {
       fail(response, 403, 'forbidden', 'property_manager cannot close work');
       return;
     }
-    if (current.status === 'in_progress') {
+    // Phase 1a has no endpoint for `in_progress`; the coordinator closes an
+    // assigned request directly, and the timeline still shows `resolved` first.
+    if (current.status === 'in_progress' || current.status === 'assigned') {
       await changeRequestStatus(deps.db, {
         tenantId,
         requestId: current.id,
-        from: 'in_progress',
+        from: current.status,
         to: 'resolved',
         actorType: 'human',
         actorId: operator,

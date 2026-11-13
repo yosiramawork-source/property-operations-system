@@ -154,3 +154,59 @@ test('a forward without thread references is treated as a new request', async ()
   const requests = await db.query('SELECT id FROM s1_requests WHERE tenant_id = $1', [TENANT]);
   assert.equal(requests.length, 2);
 });
+
+test('a reply after triage is recorded but never overwrites a human correction', async () => {
+  const config = testConfig();
+  const h = harness(db, config);
+  const first = await loadEmail('01-plain.eml');
+  await ingestEmail({ db, config }, first);
+  await h.drain();
+
+  // A coordinator corrected the request after triage.
+  await db.query(
+    `UPDATE s1_requests
+        SET urgency = 'emergency', urgency_source = 'human', issue_category = 'electrical', property_id = NULL
+      WHERE tenant_id = $1`,
+    [TENANT],
+  );
+  const ack = await db.query<{ provider_message_id: string }>(
+    `SELECT provider_message_id FROM s1_notifications WHERE tenant_id = $1 AND template_key = 'request_ack'`,
+    [TENANT],
+  );
+  const llmCallsBefore = h.llm.requests.length;
+
+  const reply = await loadEmail('04-reply-quoted.eml');
+  reply.inReplyTo = ack[0]!.provider_message_id;
+  reply.references = [ack[0]!.provider_message_id];
+  reply.text = 'Any update? It is still dripping.';
+  const followup = await ingestEmail({ db, config }, reply);
+  assert.equal(followup.kind, 'created');
+  await h.drain();
+
+  const request = await db.query<{
+    status: string;
+    urgency: string;
+    urgency_source: string;
+    issue_category: string;
+    property_id: string | null;
+    description_raw: string;
+  }>(
+    `SELECT status, urgency, urgency_source, issue_category, property_id, description_raw
+       FROM s1_requests WHERE tenant_id = $1`,
+    [TENANT],
+  );
+  assert.equal(request.length, 1);
+  assert.equal(request[0]!.status, 'triage_ready');
+  assert.equal(request[0]!.urgency, 'emergency');
+  assert.equal(request[0]!.urgency_source, 'human');
+  assert.equal(request[0]!.issue_category, 'electrical');
+  assert.equal(request[0]!.property_id, null);
+  assert.match(request[0]!.description_raw, /still dripping/, 'the reply text is kept as evidence');
+  assert.equal(h.llm.requests.length, llmCallsBefore, 'no re-extraction once a human owns the request');
+
+  const run = await db.query<{ status: string }>(
+    'SELECT status FROM workflow_runs WHERE id = $1',
+    ['runId' in followup ? followup.runId : ''],
+  );
+  assert.equal(run[0]!.status, 'COMPLETED');
+});
