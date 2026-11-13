@@ -7,7 +7,7 @@ import {
   EXTRACT_SYSTEM_PROMPT,
   EXTRACT_PROMPT_VERSION,
   buildExtractUserPrompt,
-} from '../src/systems/s1-maintenance/prompts/extract-v1.ts';
+} from '../src/systems/s1-maintenance/prompts/extract-v3.ts';
 import { validateExtraction } from '../src/systems/s1-maintenance/domain/extraction-schema.ts';
 import { decideUrgency } from '../src/systems/s1-maintenance/domain/urgency.ts';
 
@@ -54,28 +54,81 @@ let propertyHits = 0;
 let unitHits = 0;
 const categoryTotal = dataset.cases.length;
 const confusion: Record<string, number> = {};
+const failures: { id: string; field: string; expected: string | null; got: string | null }[] = [];
+const emergencyMissed: string[] = [];
+let inputTokens = 0;
+let outputTokens = 0;
+let totalLatencyMs = 0;
+let servedModel: string | null = null;
+const slowest: { id: string; latency_ms: number }[] = [];
+const retries: { id: string; attempt: number; reason: string }[] = [];
+const PROVIDER_RETRY_WAITS_MS = [15_000, 30_000, 60_000];
+let answered = 0;
 
 for (const testCase of dataset.cases) {
-  const response = await provider.complete({
-    system: EXTRACT_SYSTEM_PROMPT,
-    user: buildExtractUserPrompt({ subject: testCase.subject, text: testCase.text, receivedAt: new Date().toISOString() }),
-    model: config.llm.model,
-    maxOutputTokens: 700,
-    timeoutMs: config.llm.timeoutMs,
-    responseFormat: 'json',
-  });
+  // Same source text the pipeline grounds and scores against
+  // (loadSourceText: subject line first, then the body).
+  const sourceText = [testCase.subject.trim(), testCase.text].filter(Boolean).join('\n');
+
+  const missAll = (reason: string): void => {
+    failures.push({ id: testCase.id, field: 'all', expected: null, got: reason });
+    if (testCase.expected.urgency === 'emergency') emergencyMissed.push(testCase.id);
+  };
+
+  // A failed call is a miss for that case, not the end of the evaluation.
+  // A provider that is unavailable or rate limited (429/5xx) is retried after a
+  // pause, as the worker would; the retry is counted so it stays visible. A
+  // timeout is not retried: a slow model is a finding, not noise.
+  const started = Date.now();
+  let response: Awaited<ReturnType<typeof provider.complete>>;
+  try {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        response = await provider.complete({
+          system: EXTRACT_SYSTEM_PROMPT,
+          user: buildExtractUserPrompt({ subject: testCase.subject, text: testCase.text, receivedAt: new Date().toISOString() }),
+          model: config.llm.model,
+          maxOutputTokens: 700,
+          timeoutMs: config.llm.timeoutMs,
+          responseFormat: 'json',
+        });
+        break;
+      } catch (error) {
+        const unavailable = /llm unavailable \((429|5\d\d)\)/.test((error as Error).message);
+        if (!unavailable || attempt >= PROVIDER_RETRY_WAITS_MS.length) throw error;
+        retries.push({ id: testCase.id, attempt: attempt + 1, reason: (error as Error).message.slice(0, 80) });
+        await new Promise((resolve) => setTimeout(resolve, PROVIDER_RETRY_WAITS_MS[attempt]));
+      }
+    }
+  } catch (error) {
+    const elapsed = Date.now() - started;
+    totalLatencyMs += elapsed;
+    slowest.push({ id: testCase.id, latency_ms: elapsed });
+    confusion.llm_error = (confusion.llm_error ?? 0) + 1;
+    missAll(`llm_error after ${elapsed} ms: ${(error as Error).message}`);
+    continue;
+  }
+
+  inputTokens += response.inputTokens;
+  outputTokens += response.outputTokens;
+  totalLatencyMs += response.latencyMs;
+  slowest.push({ id: testCase.id, latency_ms: response.latencyMs });
+  servedModel = response.model;
+  answered += 1;
 
   let parsed: unknown = null;
   try {
     parsed = JSON.parse(response.text.replace(/^```(?:json)?/i, '').replace(/```$/, '').trim());
   } catch {
     confusion.invalid_json = (confusion.invalid_json ?? 0) + 1;
+    missAll(`invalid_json: ${response.text.slice(0, 120)}`);
     continue;
   }
 
-  const validation = validateExtraction(parsed, testCase.text);
+  const validation = validateExtraction(parsed, sourceText);
   if (!validation.ok) {
     confusion.invalid_schema = (confusion.invalid_schema ?? 0) + 1;
+    missAll(`invalid_schema: ${validation.errors.join('; ').slice(0, 200)}`);
     continue;
   }
   const value = validation.value;
@@ -83,24 +136,43 @@ for (const testCase of dataset.cases) {
   else {
     const key = `${testCase.expected.issue_category}->${value.issue_category}`;
     confusion[key] = (confusion[key] ?? 0) + 1;
+    failures.push({ id: testCase.id, field: 'issue_category', expected: testCase.expected.issue_category, got: value.issue_category });
   }
 
   const urgency = decideUrgency({
-    text: testCase.text,
+    text: sourceText,
     modelUrgency: value.urgency,
     category: value.issue_category,
   });
   if (urgency.urgency === testCase.expected.urgency) urgencyHits += 1;
+  else {
+    failures.push({
+      id: testCase.id,
+      field: 'urgency',
+      expected: testCase.expected.urgency,
+      got: `${urgency.urgency} (model said ${value.urgency})`,
+    });
+  }
+  if (testCase.expected.urgency === 'emergency' && urgency.urgency !== 'emergency') emergencyMissed.push(testCase.id);
 
   const normalize = (input: string | null): string => (input ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
   if (normalize(value.property_reference) === normalize(testCase.expected.property_reference)) propertyHits += 1;
+  else {
+    failures.push({ id: testCase.id, field: 'property_reference', expected: testCase.expected.property_reference, got: value.property_reference });
+  }
   if (normalize(value.unit_reference) === normalize(testCase.expected.unit_reference)) unitHits += 1;
+  else {
+    failures.push({ id: testCase.id, field: 'unit_reference', expected: testCase.expected.unit_reference, got: value.unit_reference });
+  }
 }
 
+const emergencyCases = dataset.cases.filter((testCase) => testCase.expected.urgency === 'emergency').length;
 const report = {
+  run_at: new Date().toISOString(),
   dataset_version: dataset.version,
   prompt_version: EXTRACT_PROMPT_VERSION,
   model: config.llm.model,
+  served_model: servedModel,
   cases: categoryTotal,
   accuracy: {
     issue_category: Number((categoryHits / categoryTotal).toFixed(3)),
@@ -108,17 +180,39 @@ const report = {
     property_reference: Number((propertyHits / categoryTotal).toFixed(3)),
     unit_reference: Number((unitHits / categoryTotal).toFixed(3)),
   },
+  emergency: { cases: emergencyCases, missed: emergencyMissed },
+  usage: {
+    input_tokens: inputTokens,
+    output_tokens: outputTokens,
+    avg_latency_ms: Math.round(totalLatencyMs / categoryTotal),
+    timeout_ms: config.llm.timeoutMs,
+    slowest: slowest.sort((a, b) => b.latency_ms - a.latency_ms).slice(0, 5),
+    provider_retries: retries,
+  },
   confusion,
+  failures,
 };
 
 console.log(JSON.stringify(report, null, 2));
 
-const emergencyMisses = dataset.cases.filter((testCase) => testCase.expected.urgency === 'emergency').length;
+if (answered === 0) {
+  // Zero answers measure the connection, not the prompt: do not let them read
+  // as an accuracy of 0.
+  console.error(`no case got an answer from ${config.llm.baseUrl ?? 'the LLM endpoint'}; is the gateway running? The numbers above are not an evaluation.`);
+  process.exit(2);
+}
+
+let gateFailed = false;
+if (emergencyMissed.length > 0) {
+  console.error(`emergency cases not scored emergency: ${emergencyMissed.join(', ')}`);
+  gateFailed = true;
+}
 if (report.accuracy.urgency < 0.95) {
-  console.error(`urgency accuracy ${report.accuracy.urgency} is below the 0.95 gate (${emergencyMisses} emergency cases)`);
-  process.exit(1);
+  console.error(`urgency accuracy ${report.accuracy.urgency} is below the 0.95 gate (${emergencyCases} emergency cases)`);
+  gateFailed = true;
 }
 if (report.accuracy.issue_category < 0.85) {
   console.error(`category accuracy ${report.accuracy.issue_category} is below the 0.85 gate`);
-  process.exit(1);
+  gateFailed = true;
 }
+if (gateFailed) process.exit(1);
