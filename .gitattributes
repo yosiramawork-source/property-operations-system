@@ -3,3 +3,10 @@
 # checksum would no longer match a database migrated from the LF version, so
 # their line endings are pinned.
 migrations/*.sql text eol=lf
+
+# Shell scripts, the Caddyfile and the Dockerfile run on Linux (the server and
+# the containers). A CRLF there breaks the shebang or the config parser.
+*.sh text eol=lf
+Caddyfile text eol=lf
+Dockerfile text eol=lf
+deploy/* text eol=lf

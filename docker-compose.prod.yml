@@ -1,0 +1,106 @@
+# Production runtime for one tenant on one host (T-C1, ADR-0002, ADR-0006).
+#
+#   cp .env.production.example .env.production      # fill in real values
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+#   docker compose -f docker-compose.prod.yml --env-file .env.production ps
+#
+# Only Caddy publishes ports. The database and the API are reachable from
+# inside this compose network only.
+name: operator-platform
+
+# T-C2: every container logs JSON to stdout; Docker keeps at most 5 x 10 MB per
+# container and rotates the rest away. The app already redacts emails and
+# phone numbers before a line is written.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-app: &app
+  build: .
+  image: operator-platform:latest
+  env_file: ${APP_ENV_FILE:-.env.production}
+  environment:
+    DATABASE_URL: postgres://operator:${POSTGRES_PASSWORD}@db:5432/operator_platform
+    ATTACHMENT_DIR: /data/attachments
+  volumes:
+    - attachments:/data/attachments
+  # Lets a container reach an LLM gateway that runs on the host itself.
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  restart: unless-stopped
+  logging: *logging
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: operator
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in the env file}
+      POSTGRES_DB: operator_platform
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U operator -d operator_platform"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+    logging: *logging
+
+  # Forward-only migrations, then exits. Every app service waits for it.
+  migrate:
+    <<: *app
+    command: ["node", "scripts/migrate.ts"]
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    command: ["node", "scripts/serve.ts"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/healthz').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  worker:
+    <<: *app
+    command: ["node", "scripts/worker.ts"]
+
+  poller:
+    <<: *app
+    command: ["node", "scripts/poll-email.ts"]
+
+  # T-C3: the only public entry point. HTTPS with an automatic certificate for
+  # SITE_ADDRESS, and only the IP ranges in ALLOWED_IPS get through.
+  caddy:
+    image: caddy:2.8-alpine
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in the env file}
+      ALLOWED_IPS: ${ALLOWED_IPS:?set ALLOWED_IPS in the env file}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  pgdata:
+  attachments:
+  caddy_data:
+  caddy_config:

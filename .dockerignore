@@ -1,0 +1,15 @@
+# Only src/, scripts/, migrations/ and the package files go into the image.
+node_modules
+.git
+.claude
+.env
+.env.*
+data
+tmp
+docs
+context
+systems
+fixtures
+coverage
+*.log
+NUL

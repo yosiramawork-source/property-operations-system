@@ -1,0 +1,23 @@
+# T-C3: HTTPS in front of the API and the operator pages.
+#
+# SITE_ADDRESS  a domain (ops.example.com) gets a public certificate
+#               automatically; "localhost" gets one from Caddy's local CA.
+# ALLOWED_IPS   space-separated IPs or ranges allowed in, for example
+#               "203.0.113.7/32 10.8.0.0/24". Everyone else gets 403.
+{$SITE_ADDRESS} {
+	@outside not remote_ip {$ALLOWED_IPS}
+	respond @outside "Forbidden" 403
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	encode gzip
+	reverse_proxy api:8787
+
+	log {
+		output stdout
+		format json
+	}
+}

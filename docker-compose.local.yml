@@ -1,0 +1,23 @@
+# Local rehearsal of the production stack on a laptop. Not for a server.
+#
+#   docker compose -f docker-compose.prod.yml -f docker-compose.local.yml \
+#     --env-file <local env file> up -d --build
+#
+# Adds a mail catcher (Mailpit) so every outgoing email can be read at
+# http://localhost:8025 instead of reaching anyone, publishes the API on
+# 127.0.0.1:18787 for checks, and feeds the poller the fixture emails.
+services:
+  mailpit:
+    image: axllent/mailpit:v1.20.0
+    ports:
+      - "127.0.0.1:8025:8025"
+    restart: unless-stopped
+
+  api:
+    ports:
+      - "127.0.0.1:18787:8787"
+
+  poller:
+    volumes:
+      - attachments:/data/attachments
+      - ./fixtures/email:/app/fixtures/email:ro
