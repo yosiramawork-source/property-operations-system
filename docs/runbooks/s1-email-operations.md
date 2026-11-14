@@ -316,6 +316,9 @@ ingests them again and `Message-ID` deduplication keeps that safe.
 
 ## 6. Weekly checks
 
+`scripts/weekly-report.ts` emails these numbers every Monday (§7.4); run it by
+hand with `--dry-run` to print without sending. The queries below remain for
+digging into one number.
 
 ```sql
 -- first response distribution

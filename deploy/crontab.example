@@ -1,0 +1,25 @@
+# Scheduled jobs for the production host (T-C6, T-C4, T-E3, retention).
+# Install with:  crontab deploy/crontab.example   (after editing APP if needed)
+#
+# Each job runs in a fresh container from the same image (run --rm --no-deps),
+# so it still works when the api container is down. Output goes to logs/,
+# which deploy/logrotate.conf keeps small.
+
+SHELL=/bin/bash
+APP=/opt/operator-platform
+DC="docker compose -f docker-compose.prod.yml --env-file .env.production"
+
+# Every 15 minutes: check alerts, email OPS_ALERT_EMAILS on new / still active / resolved.
+*/15 * * * *  cd $APP && $DC run --rm --no-deps -T api node scripts/alerts.ts --notify >> logs/alerts.log 2>&1
+
+# Daily 02:15 UTC: database dump + attachments, 14 days kept.
+15 2 * * *    cd $APP && ./scripts/backup.sh >> logs/backup.log 2>&1
+
+# Daily 02:45 UTC: enforce retention (raw payloads and attachments past their days).
+45 2 * * *    cd $APP && $DC run --rm --no-deps -T api node scripts/retention.ts --apply --attachments >> logs/retention.log 2>&1
+
+# Sunday 03:30 UTC: prove last night's backup restores.
+30 3 * * 0    cd $APP && ./scripts/restore-check.sh >> logs/restore-check.log 2>&1
+
+# Monday 07:00 UTC: weekly numbers to OPS_ALERT_EMAILS.
+0 7 * * 1     cd $APP && $DC run --rm --no-deps -T api node scripts/weekly-report.ts >> logs/weekly-report.log 2>&1
