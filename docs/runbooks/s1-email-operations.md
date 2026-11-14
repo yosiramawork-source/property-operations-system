@@ -137,7 +137,7 @@ Symptom: `events` count flat, mailbox count rising.
 
 ### 4.3 Master property list is empty
 Symptom: alert `master_property_empty`; every request ends `needs_info`.
-1. Load the client's property/unit export into `s1_properties` (CSV → `scripts/seed-dev.ts` pattern).
+1. Load the client's property/unit export with `npm run properties` (§5.3).
 2. Requests already parked in `needs_info` are not retried automatically; decide per request
    whether to reopen (`status = 'new'`) or let the reporter reply.
 
@@ -236,6 +236,33 @@ npm run erase -- --tenant tnt_x --confirm tnt_x --actor "you@example.com" --appl
 This deletes every row for that tenant, its attachment directory, and writes one
 `erasure_log` row (which has no FK, so it survives). Counts per table are stored
 in that row: that is the proof handed to the client, not a promise.
+
+### 5.3 Importing the property master from CSV
+
+```bash
+npm run properties -- client-units.csv                                       # dry run: checks and counts
+npm run properties -- client-units.csv --apply --actor "you@example.com"     # import
+npm run properties -- client-units.csv --tenant tnt_x --apply --actor "you@example.com"
+```
+
+Columns (header row required, any order): `label` and `address` are required,
+`unit` and `aliases` are optional; aliases are separated by `;`. See
+`fixtures/properties-example.csv`. Quote a field that contains a comma.
+
+- A bad row (empty label or address, wrong number of fields, a unit or label
+  that is too long, the same label and unit twice in one file) is reported with
+  its line number and skipped. The other rows are still imported, and the script
+  exits with code 1 so the bad rows are not missed.
+- Rows are keyed by tenant + label + unit. Importing the same file again changes
+  nothing; a corrected address or alias list updates the existing row. A row
+  that was deactivated is reactivated.
+- The import never deletes or deactivates a property that is missing from the
+  file. Do that by hand, on purpose.
+- Labels are matched exactly in the database. "Harbour View" and "harbour view"
+  in two different imports become two rows; keep the client's spelling consistent.
+- Every applied import writes one `audit_log` row (`s1.properties.imported`) with
+  the actor and the counts. The client file itself is client data: keep it out
+  of this repository (`context/rules.md` §5.6).
 
 ## 6. Weekly checks
 

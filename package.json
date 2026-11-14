@@ -17,6 +17,7 @@
     "token": "node scripts/create-token.ts",
     "retention": "node scripts/retention.ts",
     "erase": "node scripts/erase-tenant.ts",
+    "properties": "node scripts/import-properties.ts",
     "worker": "node scripts/worker.ts",
     "poller": "node scripts/poll-email.ts",
     "serve": "node scripts/serve.ts",

@@ -73,6 +73,13 @@ npm run retention -- --apply              # null raw payloads past 90 days
 npm run erase -- --tenant tnt_x --confirm tnt_x --actor you@example.com
 ```
 
+A client's property master comes in as CSV; bad rows are reported by line, the rest still load, and re-importing changes nothing:
+
+```bash
+npm run properties -- fixtures/properties-example.csv                                  # dry run
+npm run properties -- client-units.csv --apply --actor you@example.com
+```
+
 Run the pieces separately:
 
 ```bash

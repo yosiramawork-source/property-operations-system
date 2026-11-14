@@ -240,7 +240,9 @@ Diperbarui 13 November 2026. "Selesai" berarti kode + tes + dokumen ada dan `npm
 | C1–C4, C6 | Menunggu E1/E3 (mailbox, host, DNS) | — |
 | C5 | Selesai | tes `worker_stale` |
 | D1–D4 | Selesai | tes auth, retensi, hapus tenant |
-| E1–E3 | Belum | — |
+| E1 | Belum | — |
+| E2 | Selesai — `npm run properties` (dry run bawaan, `--apply --actor`), upsert per (tenant, label, unit), baris rusak dilaporkan per nomor baris, audit per impor. 50 baris dengan 5 rusak → 45 masuk, 5 dilaporkan; impor ulang → 0 baru, 0 berubah | `src/systems/s1-maintenance/__tests__/property-import.test.ts` (7 tes), `src/shared/__tests__/csv.test.ts` (4 tes), runbook §5.3 |
+| E3 | Belum | — |
 | F1–F3 | Belum | — |
 
 Laporan batch ini: `docs/reports/s1-hardening-identitas-data-heartbeat.md`.
