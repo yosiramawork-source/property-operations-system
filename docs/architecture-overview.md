@@ -80,7 +80,7 @@ Deliberately not used yet: Trigger.dev, Inngest, Temporal (see [ADR-0004](adr/00
 - Enforceable data promises: retention job for raw payloads and attachments, tenant erasure with a permanent `erasure_log`
 - Worker heartbeat and a stale-worker alert (alert layer 3)
 - Structured logs with redaction, KPI queries
-- 7 forward-only migrations, 161 tests against real PostgreSQL
+- 7 forward-only migrations, 172 tests against real PostgreSQL
 
 ## What does not exist yet
 

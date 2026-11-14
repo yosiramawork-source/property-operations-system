@@ -9,9 +9,9 @@ Entry point for anyone reading this repository — recruiter, reviewer, or futur
 | Check | Result |
 |---|---|
 | Typecheck (`tsc --noEmit`) | clean |
-| Tests (`npm test`) | 161 passing, 0 failing, against real PostgreSQL 16 |
+| Tests (`npm test`) | 172 passing, 0 failing, against real PostgreSQL 16 |
 | Migrations | 7, forward-only |
-| Code | 85 TypeScript files, ~9,000 lines in `src/` |
+| Code | 89 TypeScript files, ~9,500 lines in `src/` |
 | Commits | Full history in git; no batch is waiting in a script |
 
 ## Start here
