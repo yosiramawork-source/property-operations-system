@@ -55,6 +55,12 @@ let unitHits = 0;
 const categoryTotal = dataset.cases.length;
 const confusion: Record<string, number> = {};
 const failures: { id: string; field: string; expected: string | null; got: string | null }[] = [];
+const perCase: {
+  id: string;
+  category_ok: boolean;
+  property_ok: boolean;
+  confidence: { issue_category: number | null; property_reference: number | null; urgency: number | null };
+}[] = [];
 const emergencyMissed: string[] = [];
 let inputTokens = 0;
 let outputTokens = 0;
@@ -164,6 +170,19 @@ for (const testCase of dataset.cases) {
   else {
     failures.push({ id: testCase.id, field: 'unit_reference', expected: testCase.expected.unit_reference, got: value.unit_reference });
   }
+
+  // T-B3: thresholds are chosen from how confident the model was when it was
+  // right and when it was wrong, so record both per case.
+  perCase.push({
+    id: testCase.id,
+    category_ok: value.issue_category === testCase.expected.issue_category,
+    property_ok: normalize(value.property_reference) === normalize(testCase.expected.property_reference),
+    confidence: {
+      issue_category: value.confidence.issue_category ?? null,
+      property_reference: value.confidence.property_reference ?? null,
+      urgency: value.confidence.urgency ?? null,
+    },
+  });
 }
 
 const emergencyCases = dataset.cases.filter((testCase) => testCase.expected.urgency === 'emergency').length;
@@ -191,6 +210,7 @@ const report = {
   },
   confusion,
   failures,
+  per_case: perCase,
 };
 
 console.log(JSON.stringify(report, null, 2));

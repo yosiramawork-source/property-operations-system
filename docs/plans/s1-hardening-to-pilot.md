@@ -236,7 +236,7 @@ Diperbarui 13 November 2026. "Selesai" berarti kode + tes + dokumen ada dan `npm
 | A2 | Selesai | `npm run verify` |
 | B1 | Selesai — gerbang **tidak lulus** (kategori 0,90 ✅, urgensi 0,65 ❌, emergency 6/6 ✅) | `docs/reports/eval-extract-v1.md` |
 | B2 | Selesai — `extract-v3` + DeepSeek-V4.1-Flash (ADR-0007) + golden v2: gerbang **lulus** 2/2 putaran (urgensi 1,00, kategori 0,85 tepat di batas, emergency 6/6, 0 timeout). Temuan celah email dua properti (laporan v3 §4.3) sudah diperbaiki dengan aturan deterministik + 11 tes | `docs/reports/eval-extract-v2.md`, `docs/reports/eval-extract-v3.md` |
-| B3 | Belum — eval perlu mencatat `confidence` per kasus dulu | — |
+| B3 | Selesai — ambang kategori 0,70 dan properti 0,85 tetap, dikonfirmasi data 20 kasus (`temperature 0`, kategori 0,90 stabil). Ambang duplikat belum teruji; tinjauan wajib tetap setelah 100 permintaan nyata | `docs/reports/eval-extract-v3.md` §6–§7, `design.md` §6 |
 | C1–C4, C6 | Menunggu E1/E3 (mailbox, host, DNS) | — |
 | C5 | Selesai | tes `worker_stale` |
 | D1–D4 | Selesai | tes auth, retensi, hapus tenant |

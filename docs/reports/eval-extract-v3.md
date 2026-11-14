@@ -68,6 +68,56 @@ Eval ekstraksi sendiri tidak berubah: `two-properties` tetap tercatat salah di `
 ## 5. Langkah berikutnya
 
 1. ~~**Celah dua properti**~~ — selesai (§4 butir 3).
-2. **T-B3:** tetapkan ambang keyakinan dari data. `scripts/eval.ts` belum mencatat nilai `confidence` per kasus, jadi perlu ditambahkan dulu.
-3. **Stabilkan kategori:** definisi kategori tertulis dan `temperature: 0` di provider, lalu eval ulang.
+2. ~~**T-B3**~~ — selesai (§7).
+3. **Stabilkan kategori:** `temperature 0` selesai (§6); definisi kategori tertulis masih menunggu persetujuan pemilik.
 4. **Sebelum pilot** (ADR-0007): batas rate limit akun, harga per token di `.env`, syarat layanan provider, dan cara VPS menjangkau gateway.
+
+## 6. `temperature 0` (14 November 2026)
+
+Provider sekarang mengirim `temperature: 0` (commit `5ffdb2c`). Prompt `extract-v3`, dataset v2, dan model sama dengan §2. Empat putaran, semuanya **exit code 0**:
+
+| Putaran | Kategori | Urgensi | Properti | Unit | Emergency | Error / retry | Latensi rata-rata |
+|---|---|---|---|---|---|---|---|
+| 03:14 UTC | 0,90 | 1,00 | 0,95 | 0,95 | 6/6 | 0 / 0 | 1,05 s |
+| 03:15 UTC | 0,90 | 1,00 | 0,95 | 0,95 | 6/6 | 0 / 1 | 1,02 s |
+| 03:18 UTC | 0,90 | 1,00 | 0,95 | 0,95 | 6/6 | 0 / 0 | — |
+| 03:19 UTC | 0,90 | 1,00 | 0,95 | 0,95 | 6/6 | 0 / 1 | — |
+
+Kegagalannya **identik** di keempat putaran: `locked-out` (other → structural), `heater-error` (appliance → plumbing), dan `two-properties` (properti/unit diisi, sekarang ditangani aturan lokasi di pipeline). Bandingkan dengan §2 tanpa `temperature`: kategori 0,85 dan 0,80 di eval v2, dengan kesalahan yang berbeda tiap putaran. Kategori naik ke 0,90 dan jawaban tidak lagi bergeser antar panggilan.
+
+Dua putaran 13 November yang gagal total (`fetch failed` dalam 1–2 ms) terjadi karena gateway lokal tidak menyala, bukan karena `temperature`. Sejak itu eval keluar dengan exit code 2 dan pesan "is the gateway running?" bila tidak ada satu pun jawaban.
+
+## 7. T-B3 — ambang keyakinan dari data (14 November 2026)
+
+`scripts/eval.ts` sekarang mencatat `per_case`: benar/salah dan nilai `confidence` yang dilaporkan model per kasus. Dua putaran (03:18 dan 03:19 UTC): keyakinan kategori sama kecuali `structural-crack` dan `roof-leak` (0,90 lalu 0,85); keyakinan properti bergeser 0,05 di beberapa kasus, dan `two-properties` 0,6 lalu 0,9.
+
+**Keyakinan kategori**
+
+| Keyakinan | Kasus benar | Kasus salah |
+|---|---|---|
+| 0,95 | 9 | — |
+| 0,90 | 3–5 | `heater-error` |
+| 0,85 | 2–4 | — |
+| 0,60 | — | `locked-out` |
+| 0,30 | `no-property`, `vague-other` | — |
+
+`no-property` dan `vague-other` tidak menyebut properti, jadi gerbang mengirimnya ke `needs_info` sebelum ambang kategori diperiksa (`domain/triage.ts`). Ambang kategori tidak menambah beban dari kedua kasus itu.
+
+**Ambang kategori → jumlah HITL yang diharapkan (dari 18 kasus yang menyebut properti atau unit)**
+
+| Ambang | Masuk HITL | Kesalahan tertangkap | Jawaban benar ikut masuk HITL |
+|---|---|---|---|
+| 0,60 | 0 | 0 dari 2 | 0 |
+| **0,70 (sekarang)** | **1** | **1 dari 2** (`locked-out`) | **0** |
+| 0,85 | 1 | 1 dari 2 | 0 |
+| 0,90 | 3–5 | 1 dari 2 | 2–4 |
+| 0,95 | 9 | 2 dari 2 | 7 |
+
+**Keyakinan properti:** semua kasus dengan properti yang benar ≥ 0,90. Ambang 0,85 tidak mengirim satu pun ke HITL. `two-properties` pernah 0,6 dan pernah 0,9, sehingga ambang ini tidak bisa diandalkan untuk kasus dua lokasi. Kasus itu sekarang ditangani aturan deterministik, bukan ambang.
+
+**Keputusan:** ambang kategori **0,70** dan properti **0,85** tetap. Rentang 0,61–0,85 sama-sama menangkap `locked-out` tanpa beban tambahan; 0,70 sudah di dalamnya. Dicatat bertanggal di `systems/s1-maintenance/context/design.md` §6.
+
+**Batasan yang harus diingat:**
+- Keyakinan yang dilaporkan model **tidak terkalibrasi**. `heater-error` salah dengan keyakinan 0,9. Ambang hanya menangkap sebagian kesalahan, sisanya bergantung pada definisi kategori.
+- Ambang duplikat (0,72) dan selisih konflik (0,05) **tidak diuji**: golden dataset tidak berisi duplikat atau properti yang mirip.
+- 20 kasus sintetis bukan data klien. Tinjauan wajib tetap setelah 100 permintaan nyata (`design.md` §6, D1).

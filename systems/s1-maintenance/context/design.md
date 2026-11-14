@@ -170,6 +170,8 @@ Alasan: penggabungan otomatis yang salah lebih merugikan daripada duplikat yang 
 
 Ambang di atas adalah **nilai awal**; ditinjau setelah 100 permintaan nyata dan disimpan di konfigurasi, bukan di kode.
 
+**Tinjauan 14 November 2026 (T-B3, 20 kasus sintetis, `extract-v3`, DeepSeek-V4.1-Flash, `temperature 0`):** ambang kategori 0,70 dan properti 0,85 **tetap**. Data mendukung rentang kategori 0,61–0,85 tanpa menambah beban antrean; di bawah itu kesalahan `locked-out` (keyakinan 0,6) lolos, di atas itu jawaban benar ikut masuk antrean. Keyakinan model tidak terkalibrasi: jawaban salah `heater-error` berkeyakinan 0,9, jadi ambang hanya menangkap sebagian kesalahan. Ambang duplikat (0,72) dan selisih konflik (0,05) belum bisa diuji karena golden dataset tidak berisi duplikat. Rincian: `docs/reports/eval-extract-v3.md` §7.
+
 ## 7. Notifikasi
 
 | Template | Penerima | Isi wajib | Aturan |
