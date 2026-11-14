@@ -43,6 +43,8 @@ export type Config = {
   internalApiToken: string;
   pollIntervalMs: number;
   retention: { rawPayloadDays: number; attachmentDays: number };
+  /** The operator, not the client: alerts and the weekly report go here. */
+  opsAlertEmails: string[];
   mail: MailConfig;
   llm: LlmConfig;
 };
@@ -73,6 +75,7 @@ const EnvSchema = z.object({
   SMTP_FROM: z.string().optional(),
   SELF_ADDRESSES: z.string().default(''),
   COORDINATOR_EMAILS: z.string().default(''),
+  OPS_ALERT_EMAILS: z.string().default(''),
   LLM_MODE: z.enum(['fake', 'openai']).default('fake'),
   LLM_BASE_URL: z.string().optional(),
   LLM_API_KEY: z.string().optional(),
@@ -141,6 +144,20 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     };
   }
 
+  // Without a mailbox, outgoing mail is still useful: alerts, the weekly report
+  // and the pipeline's replies can go to a local catcher (docker-compose.local.yml)
+  // or a real server. Only configured when SMTP_HOST is set.
+  if (!smtp && e.SMTP_HOST && e.SMTP_HOST.trim() !== '') {
+    smtp = {
+      host: e.SMTP_HOST,
+      port: e.SMTP_PORT,
+      secure: asBool(e.SMTP_SECURE, false),
+      user: e.SMTP_USER ?? null,
+      password: e.SMTP_PASSWORD ?? null,
+      from: required(e.SMTP_FROM, 'SMTP_FROM'),
+    };
+  }
+
   if (e.LLM_MODE === 'openai') {
     required(e.LLM_BASE_URL, 'LLM_BASE_URL');
     required(e.LLM_API_KEY, 'LLM_API_KEY');
@@ -157,6 +174,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       rawPayloadDays: e.RETENTION_RAW_PAYLOAD_DAYS,
       attachmentDays: e.RETENTION_ATTACHMENT_DAYS,
     },
+    opsAlertEmails: splitList(e.OPS_ALERT_EMAILS),
     mail: {
       mode: e.MAIL_MODE,
       fixtureDir: e.FIXTURE_EMAIL_DIR,

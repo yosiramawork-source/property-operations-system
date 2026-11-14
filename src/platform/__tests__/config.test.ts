@@ -44,6 +44,13 @@ test('config: fixture mode needs no mailbox credentials', () => {
   assert.equal(config.mail.smtp, null);
 });
 
+test('config: fixture mode with SMTP_HOST sends real mail, and still needs SMTP_FROM', () => {
+  const config = loadConfig({ ...base, MAIL_MODE: 'fixture', SMTP_HOST: 'mailpit', SMTP_PORT: '1025', SMTP_FROM: 'ops@example.com' });
+  assert.deepEqual(config.mail.smtp, { host: 'mailpit', port: 1025, secure: false, user: null, password: null, from: 'ops@example.com' });
+  assert.equal(config.mail.imap, null);
+  assert.throws(() => loadConfig({ ...base, SMTP_HOST: 'mailpit' }), /SMTP_FROM/);
+});
+
 test('config: defaults are the documented ones', () => {
   const config = loadConfig(base);
   assert.equal(config.pollIntervalMs, 30_000);
