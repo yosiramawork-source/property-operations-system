@@ -1,64 +1,13 @@
 import type express from 'express';
-import { z } from 'zod';
 import { authOf, fail, type ServerDeps } from '../../../platform/http/server.ts';
-import { decideTask, expireOverdue } from '../../../platform/hitl/service.ts';
+import { expireOverdue } from '../../../platform/hitl/service.ts';
 import { kpi } from '../../../platform/observability/metrics.ts';
-import { DecisionPayloadSchema, type DecisionPayload } from '../domain/hitl-decision.ts';
-import { changeRequestStatus, type RequestStatus } from '../domain/status.ts';
-import { newId } from '../../../shared/ids.ts';
-
-const assignSchema = z.object({
-  assigneeType: z.enum(['vendor', 'technician', 'internal']),
-  assigneeRef: z.string().min(1).max(200),
-});
-
-const closeSchema = z.object({
-  completionNote: z.string().min(5).max(4000),
-});
-
-const decisionSchema = z.object({
-  decision: z.enum(['approve', 'edit', 'reject']),
-  payload: DecisionPayloadSchema.optional(),
-});
+import { assignRequest, closeRequest, decideHitl } from './actions.ts';
 
 /**
- * Checks the parts of a decision that only the database can answer. Returns a
- * message for the coordinator, or null when the payload can be applied.
+ * Coordinator JSON API. The same actions are available as pages in ui.ts
+ * (ADR-0008); both call actions.ts, so the rules cannot drift apart.
  */
-async function decisionProblem(
-  deps: ServerDeps,
-  tenantId: string,
-  taskId: string,
-  payload: DecisionPayload | undefined,
-): Promise<string | null> {
-  if (!payload) return null;
-
-  if (payload.property_id) {
-    const property = await deps.db.query<{ id: string }>(
-      'SELECT id FROM s1_properties WHERE tenant_id = $1 AND id = $2',
-      [tenantId, payload.property_id],
-    );
-    if (!property[0]) return `property_id ${payload.property_id} does not exist`;
-  }
-
-  if (payload.merge_into) {
-    const task = await deps.db.query<{ proposed: { duplicates?: { requestId?: string }[] } | null }>(
-      'SELECT proposed FROM hitl_tasks WHERE tenant_id = $1 AND id = $2',
-      [tenantId, taskId],
-    );
-    // An unknown task is reported as 404 by decideTask; nothing to check here.
-    if (task[0]) {
-      const candidates = (task[0].proposed?.duplicates ?? []).map((candidate) => candidate.requestId);
-      if (!candidates.includes(payload.merge_into)) {
-        return 'merge_into must be one of the duplicate candidates proposed for this task';
-      }
-    }
-  }
-
-  return null;
-}
-
-/** Phase 1a coordinator surface: JSON + curl, no UI (ADR-0005). */
 export function registerS1Routes(app: express.Express, deps: ServerDeps): void {
   const tenantId = deps.config.tenantId;
 
@@ -121,134 +70,15 @@ export function registerS1Routes(app: express.Express, deps: ServerDeps): void {
   });
 
   app.post('/internal/requests/:id/assign', async (request, response) => {
-    const parsed = assignSchema.safeParse(request.body);
-    if (!parsed.success) {
-      fail(response, 400, 'invalid_body', parsed.error.issues.map((issue) => issue.message).join('; '));
-      return;
-    }
-    const row = await deps.db.query<{ id: string; status: RequestStatus }>(
-      'SELECT id, status FROM s1_requests WHERE tenant_id = $1 AND id = $2',
-      [tenantId, request.params.id],
-    );
-    const current = row[0];
-    if (!current) {
-      fail(response, 404, 'not_found', 'request not found');
-      return;
-    }
-    const operator = authOf(response).actorId;
-    if (authOf(response).role === 'property_manager') {
-      fail(response, 403, 'forbidden', 'property_manager cannot assign work');
-      return;
-    }
-
-    if (current.status === 'triage_ready') {
-      await changeRequestStatus(deps.db, {
-        tenantId,
-        requestId: current.id,
-        from: 'triage_ready',
-        to: 'awaiting_assignment',
-        actorType: 'human',
-        actorId: operator,
-        reason: 'assign:started',
-      });
-      await changeRequestStatus(deps.db, {
-        tenantId,
-        requestId: current.id,
-        from: 'awaiting_assignment',
-        to: 'assigned',
-        actorType: 'human',
-        actorId: operator,
-        reason: 'assign',
-      });
-    } else if (current.status === 'awaiting_assignment') {
-      await changeRequestStatus(deps.db, {
-        tenantId,
-        requestId: current.id,
-        from: 'awaiting_assignment',
-        to: 'assigned',
-        actorType: 'human',
-        actorId: operator,
-        reason: 'assign',
-      });
-    } else {
-      fail(response, 409, 'invalid_state', `cannot assign from status ${current.status}`);
-      return;
-    }
-
-    await deps.db.query(
-      `UPDATE s1_work_orders
-          SET assignee_type = $3, assignee_ref = $4, status = 'assigned', updated_at = now()
-        WHERE tenant_id = $1 AND request_id = $2`,
-      [tenantId, current.id, parsed.data.assigneeType, parsed.data.assigneeRef],
-    );
-    await deps.db.query(
-      `INSERT INTO s1_request_events (id, tenant_id, request_id, event_type, actor_type, actor_id, reason, payload)
-       VALUES ($1,$2,$3,'assigned','human',$4,'assign',$5)`,
-      [newId('s1evt'), tenantId, current.id, operator, JSON.stringify(parsed.data)],
-    );
-
-    response.json({ ok: true, status: 'assigned' });
+    const result = await assignRequest(deps, authOf(response), request.params.id, request.body);
+    if (!result.ok) return fail(response, result.status, result.code, result.message);
+    response.json({ ok: true, status: result.status });
   });
 
   app.post('/internal/requests/:id/close', async (request, response) => {
-    const parsed = closeSchema.safeParse(request.body);
-    if (!parsed.success) {
-      fail(response, 400, 'invalid_body', 'completionNote is required (min 5 characters)');
-      return;
-    }
-    const row = await deps.db.query<{ id: string; status: RequestStatus }>(
-      'SELECT id, status FROM s1_requests WHERE tenant_id = $1 AND id = $2',
-      [tenantId, request.params.id],
-    );
-    const current = row[0];
-    if (!current) {
-      fail(response, 404, 'not_found', 'request not found');
-      return;
-    }
-    if (current.status !== 'resolved' && current.status !== 'in_progress' && current.status !== 'assigned') {
-      fail(response, 409, 'invalid_state', `cannot close from status ${current.status}`);
-      return;
-    }
-    const operator = authOf(response).actorId;
-    if (authOf(response).role === 'property_manager') {
-      fail(response, 403, 'forbidden', 'property_manager cannot close work');
-      return;
-    }
-    // Phase 1a has no endpoint for `in_progress`; the coordinator closes an
-    // assigned request directly, and the timeline still shows `resolved` first.
-    if (current.status === 'in_progress' || current.status === 'assigned') {
-      await changeRequestStatus(deps.db, {
-        tenantId,
-        requestId: current.id,
-        from: current.status,
-        to: 'resolved',
-        actorType: 'human',
-        actorId: operator,
-        reason: 'close:resolved',
-      });
-    }
-    await changeRequestStatus(deps.db, {
-      tenantId,
-      requestId: current.id,
-      from: 'resolved',
-      to: 'closed',
-      actorType: 'human',
-      actorId: operator,
-      reason: 'close',
-    });
-    await deps.db.query(
-      `UPDATE s1_work_orders
-          SET status = 'completed', completed_at = now(), completion_note = $3, updated_at = now()
-        WHERE tenant_id = $1 AND request_id = $2`,
-      [tenantId, current.id, parsed.data.completionNote],
-    );
-    await deps.db.query(
-      `INSERT INTO s1_request_events (id, tenant_id, request_id, event_type, actor_type, actor_id, reason, payload)
-       VALUES ($1,$2,$3,'closed','human',$4,'close',$5)`,
-      [newId('s1evt'), tenantId, current.id, operator, JSON.stringify({ completion_note: parsed.data.completionNote })],
-    );
-
-    response.json({ ok: true, status: 'closed' });
+    const result = await closeRequest(deps, authOf(response), request.params.id, request.body);
+    if (!result.ok) return fail(response, result.status, result.code, result.message);
+    response.json({ ok: true, status: result.status });
   });
 
   app.get('/internal/hitl', async (_request, response) => {
@@ -266,41 +96,9 @@ export function registerS1Routes(app: express.Express, deps: ServerDeps): void {
   });
 
   app.post('/internal/hitl/:id/decision', async (request, response) => {
-    const parsed = decisionSchema.safeParse(request.body);
-    if (!parsed.success) {
-      fail(
-        response,
-        400,
-        'invalid_body',
-        parsed.error.issues.map((issue) => `${issue.path.join('.') || 'body'}: ${issue.message}`).join('; '),
-      );
-      return;
-    }
-    try {
-      if (authOf(response).role === 'property_manager') {
-        fail(response, 403, 'forbidden', 'property_manager cannot decide exceptions');
-        return;
-      }
-      const problem = await decisionProblem(deps, tenantId, request.params.id, parsed.data.payload);
-      if (problem) {
-        fail(response, 400, 'invalid_body', problem);
-        return;
-      }
-      const result = await decideTask(deps.db, {
-        tenantId,
-        taskId: request.params.id,
-        decision: parsed.data.decision,
-        payload: parsed.data.payload,
-        decidedBy: authOf(response).actorId,
-      });
-      response.json({ ok: true, resumed: result.resumed });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      if (/not found/.test(message)) fail(response, 404, 'not_found', message);
-      else if (/expired/.test(message)) fail(response, 409, 'expired', message);
-      else if (/already decided/.test(message)) fail(response, 409, 'already_decided', message);
-      else fail(response, 500, 'internal_error', message);
-    }
+    const result = await decideHitl(deps, authOf(response), request.params.id, request.body);
+    if (!result.ok) return fail(response, result.status, result.code, result.message);
+    response.json({ ok: true, resumed: result.resumed });
   });
 
   app.get('/internal/kpi', async (request, response) => {

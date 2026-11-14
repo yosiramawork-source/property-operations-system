@@ -1,6 +1,6 @@
 # ADR-0005 — Kanal HITL fase 1a: HTTP internal + curl
 
-- **Status:** Diterima
+- **Status:** Diterima — bagian "tanpa UI" digantikan oleh ADR-0008 (14 November 2026)
 - **Tanggal:** 28 Oktober 2026
 - **Menyelesaikan:** D3 di `context/design.md` §12
 

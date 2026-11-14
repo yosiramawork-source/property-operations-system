@@ -8,9 +8,10 @@ Catatan keputusan arsitektur untuk Operator Platform. Satu keputusan material, s
 | [0002](0002-tenant-isolation-sejak-awal.md) | Isolasi tenant sejak awal, deployment single-tenant | Diterima |
 | [0003](0003-email-only-fase-1a-imap.md) | Fase 1a hanya email, masuk lewat polling IMAP | Diterima |
 | [0004](0004-orkestrasi-outbox-worker.md) | Orkestrasi: outbox + worker di PostgreSQL | Diterima |
-| [0005](0005-kanal-hitl-fase-1a.md) | Kanal HITL fase 1a: HTTP internal + curl | Diterima |
+| [0005](0005-kanal-hitl-fase-1a.md) | Kanal HITL fase 1a: HTTP internal + curl | Sebagian digantikan oleh 0008 |
 | [0006](0006-pilot-berbasis-volume-dan-vps-di-akhir.md) | Pilot berbasis volume, sistem berikutnya boleh dibangun selama pilot, VPS di akhir sistem | Diterima |
 | [0007](0007-model-llm-s1-deepseek-flash.md) | Model LLM untuk S1: DeepSeek-V4.1-Flash lewat gateway lokal | Diterima (pengembangan; ditinjau sebelum pilot) |
+| [0008](0008-halaman-operator-hitl.md) | Halaman operator untuk HITL (menggantikan bagian "tanpa UI" ADR-0005) | Diterima |
 
 ADR tidak diubah setelah diterima. Jika keputusan berubah, buat ADR baru yang menggantikan yang lama, dan tandai yang lama sebagai `Digantikan oleh NNNN`.
 

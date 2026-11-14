@@ -1,0 +1,263 @@
+import assert from 'node:assert/strict';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { afterEach, beforeEach, test } from 'node:test';
+import { resetDb, seedTenant, testDb } from '../../../platform/state/__tests__/test-db.ts';
+import { FakeLlmProvider } from '../../../platform/llm/types.ts';
+import type { Db } from '../../../platform/state/db.ts';
+import { createServer } from '../../../platform/http/server.ts';
+import { issueToken } from '../../../platform/http/auth.ts';
+import { registerS1Routes } from '../http/routes.ts';
+import { registerS1Ui } from '../http/ui.ts';
+import { ingestEmail } from '../steps/ingest-email.ts';
+import { extractionJson, harness, loadEmail, seedProperty, testConfig, type Harness } from './harness.ts';
+
+const TENANT = 'tnt_ui';
+let db: Db;
+let server: Server;
+let baseUrl: string;
+let origin: string;
+
+beforeEach(async () => {
+  db = await testDb();
+  await resetDb(db);
+  await seedTenant(db, { id: TENANT, inboundAddresses: ['maintenance@example.com'] });
+  await seedProperty(db, TENANT, { id: 's1prp_1', label: 'Harbour View Apartments', unit: '4B', address: '12 Harbour Street' });
+
+  const config = { ...testConfig(), tenantId: TENANT };
+  const app = createServer({ db, config }, (instance, deps) => {
+    registerS1Routes(instance, deps);
+    registerS1Ui(instance, deps);
+  });
+  server = app.listen(0);
+  await new Promise<void>((resolve) => server.once('listening', () => resolve()));
+  const port = (server.address() as AddressInfo).port;
+  baseUrl = `http://127.0.0.1:${port}`;
+  origin = baseUrl;
+});
+
+afterEach(async () => {
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  await db.close();
+});
+
+/** Low category confidence sends the request to a person (design §6). */
+function needsHumanHarness(text?: { subject?: string; description?: string }): Harness {
+  const config = { ...testConfig(), tenantId: TENANT };
+  return harness(db, config, {
+    llm: new FakeLlmProvider([
+      extractionJson({
+        confidence: { issue_category: 0.4, property_reference: 0.96 },
+        ...(text?.description ? { description_normalized: text.description } : {}),
+      }),
+    ]),
+  });
+}
+
+async function ingestOne(h: Harness, edit?: (email: Awaited<ReturnType<typeof loadEmail>>) => void): Promise<string> {
+  const email = await loadEmail('01-plain.eml');
+  edit?.(email);
+  await ingestEmail({ db, config: h.config }, email);
+  await h.drain();
+  const rows = await db.query<{ id: string }>('SELECT id FROM s1_requests WHERE tenant_id = $1', [TENANT]);
+  return rows[0]!.id;
+}
+
+async function login(role: 'coordinator' | 'property_manager' = 'coordinator', label = 'Andi'): Promise<string> {
+  const { token } = await issueToken(db, { tenantId: TENANT, label, role });
+  const response = await fetch(`${baseUrl}/ui/login`, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin },
+    body: new URLSearchParams({ token }),
+  });
+  assert.equal(response.status, 303);
+  const cookie = response.headers.get('set-cookie') ?? '';
+  return cookie.split(';')[0]!;
+}
+
+function get(path: string, cookie: string): Promise<Response> {
+  return fetch(`${baseUrl}${path}`, { headers: { cookie }, redirect: 'manual' });
+}
+
+function post(path: string, cookie: string, form: Record<string, string>, from: string | null = origin): Promise<Response> {
+  return fetch(`${baseUrl}${path}`, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: { cookie, 'content-type': 'application/x-www-form-urlencoded', ...(from ? { origin: from } : {}) },
+    body: new URLSearchParams(form),
+  });
+}
+
+test('ui: without a session every page sends you to sign in', async () => {
+  const response = await fetch(`${baseUrl}/ui`, { redirect: 'manual' });
+  assert.equal(response.status, 303);
+  assert.equal(response.headers.get('location'), '/ui/login');
+  const page = await fetch(`${baseUrl}/ui/login`);
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /Operator token/);
+});
+
+test('ui: a valid personal token signs in with a locked-down cookie; bad and shared tokens do not', async () => {
+  const { token } = await issueToken(db, { tenantId: TENANT, label: 'Andi', role: 'coordinator' });
+  const ok = await fetch(`${baseUrl}/ui/login`, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin },
+    body: new URLSearchParams({ token }),
+  });
+  assert.equal(ok.status, 303);
+  const cookie = ok.headers.get('set-cookie') ?? '';
+  for (const attribute of ['HttpOnly', 'Secure', 'SameSite=Strict', 'Path=/ui']) assert.ok(cookie.includes(attribute), attribute);
+
+  for (const bad of ['nope', 'test-token']) {
+    const refused = await fetch(`${baseUrl}/ui/login`, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', origin },
+      body: new URLSearchParams({ token: bad }),
+    });
+    assert.equal(refused.status, 401, `token ${bad}`);
+    assert.equal(refused.headers.get('set-cookie'), null);
+  }
+});
+
+test('ui: the session cookie never opens the JSON API', async () => {
+  const cookie = await login();
+  const response = await fetch(`${baseUrl}/internal/requests`, { headers: { cookie } });
+  assert.equal(response.status, 401);
+});
+
+test('ui: the full path from queue to closed works through the pages, with the operator on record', async () => {
+  const h = needsHumanHarness();
+  const requestId = await ingestOne(h);
+  const cookie = await login('coordinator', 'Andi');
+
+  // 1. The queue shows the task waiting for a person.
+  const queue = await get('/ui', cookie);
+  assert.equal(queue.status, 200);
+  const queueHtml = await queue.text();
+  assert.match(queueHtml, /Needs a decision \(1\)/);
+  assert.match(queueHtml, /low_confidence/);
+  const task = await db.query<{ id: string }>('SELECT id FROM hitl_tasks WHERE tenant_id = $1', [TENANT]);
+
+  // 2. Approve from the detail page.
+  const detail = await get(`/ui/requests/${requestId}`, cookie);
+  assert.match(await detail.text(), new RegExp(`action="/ui/hitl/${task[0]!.id}/decision"`));
+  const decided = await post(`/ui/hitl/${task[0]!.id}/decision`, cookie, { decision: 'approve', note: 'checked the photo' });
+  assert.equal(decided.status, 303);
+  assert.equal(decided.headers.get('location'), `/ui/requests/${requestId}?notice=decided`);
+  await h.drain();
+
+  // 3. Assign, then 4. close.
+  const assigned = await post(`/ui/requests/${requestId}/assign`, cookie, { assigneeType: 'vendor', assigneeRef: 'Budi Plumbing' });
+  assert.equal(assigned.status, 303);
+  const closed = await post(`/ui/requests/${requestId}/close`, cookie, { completionNote: 'Washer replaced, no more drip.' });
+  assert.equal(closed.status, 303);
+
+  const status = await db.query<{ status: string }>('SELECT status FROM s1_requests WHERE id = $1', [requestId]);
+  assert.equal(status[0]!.status, 'closed');
+  const decision = await db.query<{ decision: string; decided_by: string; decision_payload: { note?: string } }>(
+    'SELECT decision, decided_by, decision_payload FROM hitl_tasks WHERE id = $1',
+    [task[0]!.id],
+  );
+  assert.equal(decision[0]!.decision, 'approve');
+  assert.match(decision[0]!.decided_by, /^Andi \(tok_/);
+  assert.equal(decision[0]!.decision_payload.note, 'checked the photo');
+  const actors = await db.query<{ actor_id: string }>(
+    `SELECT DISTINCT actor_id FROM s1_request_events WHERE request_id = $1 AND actor_type = 'human'`,
+    [requestId],
+  );
+  assert.ok(actors.length > 0 && actors.every((row) => /^Andi \(tok_/.test(row.actor_id)));
+
+  const final = await (await get(`/ui/requests/${requestId}?notice=closed`, cookie)).text();
+  assert.match(final, /Request closed\./);
+  assert.match(final, /Washer replaced, no more drip\./);
+});
+
+test('ui: "approve" ignores edit fields; only "edit" applies them', async () => {
+  const h = needsHumanHarness();
+  const requestId = await ingestOne(h);
+  const cookie = await login();
+  const task = await db.query<{ id: string }>('SELECT id FROM hitl_tasks WHERE tenant_id = $1', [TENANT]);
+
+  await post(`/ui/hitl/${task[0]!.id}/decision`, cookie, { decision: 'approve', urgency: 'emergency', issue_category: 'pest' });
+  await h.drain();
+  const row = await db.query<{ urgency: string; issue_category: string }>('SELECT urgency, issue_category FROM s1_requests WHERE id = $1', [requestId]);
+  assert.notEqual(row[0]!.urgency, 'emergency');
+  assert.equal(row[0]!.issue_category, 'plumbing');
+});
+
+test('ui: an invalid action is shown on the page, not reflected through the URL', async () => {
+  const h = needsHumanHarness();
+  const requestId = await ingestOne(h);
+  const cookie = await login();
+
+  const response = await post(`/ui/requests/${requestId}/close`, cookie, { completionNote: 'x' });
+  assert.equal(response.status, 400);
+  assert.match(await response.text(), /completionNote is required/);
+
+  const spoofed = await (await get(`/ui/requests/${requestId}?notice=<b>SPOOFED-NOTICE</b>&error=SPOOFED-ERROR`, cookie)).text();
+  assert.doesNotMatch(spoofed, /SPOOFED-NOTICE|SPOOFED-ERROR/);
+});
+
+test('ui: email text is escaped and the pages forbid scripts', async () => {
+  const h = needsHumanHarness();
+  const requestId = await ingestOne(h, (email) => {
+    email.subject = '<script>alert(1)</script> Leaking tap at Harbour View Apartments unit 4B';
+    email.text = 'Hi <img src=x onerror=alert(2)> the tap in unit 4B at Harbour View Apartments drips.';
+  });
+  const cookie = await login();
+
+  const response = await get(`/ui/requests/${requestId}`, cookie);
+  const body = await response.text();
+  assert.doesNotMatch(body, /<img src=x/);
+  assert.match(body, /&lt;img src=x onerror=alert\(2\)&gt;/);
+  assert.match(response.headers.get('content-security-policy') ?? '', /default-src 'none'/);
+  assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+});
+
+test('ui: a form posted from another site, or with no origin at all, is refused', async () => {
+  const h = needsHumanHarness();
+  const requestId = await ingestOne(h);
+  const cookie = await login();
+  const task = await db.query<{ id: string }>('SELECT id FROM hitl_tasks WHERE tenant_id = $1', [TENANT]);
+
+  for (const from of ['https://evil.example', null]) {
+    const response = await post(`/ui/hitl/${task[0]!.id}/decision`, cookie, { decision: 'reject' }, from);
+    assert.equal(response.status, 403, `origin ${from}`);
+  }
+  const still = await db.query<{ decision: string | null }>('SELECT decision FROM hitl_tasks WHERE id = $1', [task[0]!.id]);
+  assert.equal(still[0]!.decision, null);
+  const request = await db.query<{ status: string }>('SELECT status FROM s1_requests WHERE id = $1', [requestId]);
+  assert.notEqual(request[0]!.status, 'rejected');
+});
+
+test('ui: a property manager can read but every action is refused', async () => {
+  const h = needsHumanHarness();
+  const requestId = await ingestOne(h);
+  const cookie = await login('property_manager', 'Sari');
+  const task = await db.query<{ id: string }>('SELECT id FROM hitl_tasks WHERE tenant_id = $1', [TENANT]);
+
+  const detail = await (await get(`/ui/requests/${requestId}`, cookie)).text();
+  assert.match(detail, /can view this request but not decide it/);
+  assert.doesNotMatch(detail, /action="\/ui\/hitl\//);
+
+  const refused = await post(`/ui/hitl/${task[0]!.id}/decision`, cookie, { decision: 'approve' });
+  assert.equal(refused.status, 403);
+  const open = await db.query<{ decision: string | null }>('SELECT decision FROM hitl_tasks WHERE id = $1', [task[0]!.id]);
+  assert.equal(open[0]!.decision, null);
+});
+
+test('ui: a revoked token ends the session; logging out clears the cookie', async () => {
+  const cookie = await login('coordinator', 'Andi');
+  await db.query(`UPDATE api_tokens SET revoked_at = now() WHERE label = 'Andi'`);
+  const after = await get('/ui', cookie);
+  assert.equal(after.status, 303);
+  assert.equal(after.headers.get('location'), '/ui/login');
+
+  const fresh = await login('coordinator', 'Budi');
+  const out = await post('/ui/logout', fresh, {});
+  assert.equal(out.status, 303);
+  assert.match(out.headers.get('set-cookie') ?? '', /op_session=; Path=\/ui; Max-Age=0/);
+});

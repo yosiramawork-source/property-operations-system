@@ -1,6 +1,6 @@
 # Decision Summary
 
-Seven decisions shaped the current implementation and how it reaches a client. Each has a full record in [`adr/`](adr/), written in Indonesian. This page is the English door into them: what was decided, why, and what it cost.
+Eight decisions shaped the current implementation and how it reaches a client. Each has a full record in [`adr/`](adr/), written in Indonesian. This page is the English door into them: what was decided, why, and what it cost.
 
 ---
 
@@ -85,3 +85,15 @@ Seven decisions shaped the current implementation and how it reaches a client. E
 **Rejected.** The reasoning combo (systematic timeouts). A lower-effort variant of the same model (still 13–22 seconds). gpt-oss-120b (slower, missed property names, and once lowered an urgent case to routine). Three other models were unavailable upstream.
 
 **Cost.** Category accuracy still varies between runs (0.80–0.90) until categories are defined and temperature is fixed. Cost figures in the ledger are wrong until the price settings match this model. The gateway exists only on the laptop, so deployment needs either the gateway on the VPS or a direct provider API. The provider's terms (business use, no training on client data, data location) have not been checked and must be before any client email is processed.
+
+---
+
+## ADR-0008 — Operator pages for HITL (replaces the "no UI" part of ADR-0005)
+
+**Decision.** Coordinators work in server-rendered pages under `/ui`: a queue of decisions and requests, a request detail with the message, extraction, work order and timeline, and forms to approve, edit, reject, assign and close. No framework and no JavaScript. Every form calls the same `actions.ts` functions as the JSON API. Sign-in uses the operator's personal token in an HttpOnly, Secure, SameSite=Strict cookie scoped to `/ui`; the shared bootstrap token is refused there. Every cookie-authenticated POST must carry a same-host Origin or Referer. All values are escaped and the pages send a `default-src 'none'` content security policy.
+
+**Why.** ADR-0005 named its own trigger: a coordinator will not work through `curl`. The pilot requires a client coordinator to take a request from the queue to closed without the owner's help, and per-operator tokens now exist, so pages can record who decided what.
+
+**Rejected.** Staying with `curl` (fails the pilot criterion). A single-page app (build step, browser JavaScript, larger attack surface for a few forms). Slack or WhatsApp approvals (ADR-0005's reasons stand). A session table (tokens already give identity, role and revocation). Letting the cookie drive the JSON API (cross-site exposure for no need).
+
+**Cost.** The pages need HTTPS outside localhost (T-C3). A personal token sits in a browser cookie for eight hours. Times are shown in UTC. No search, attachments or paging beyond 100 requests yet.

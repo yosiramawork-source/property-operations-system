@@ -37,7 +37,29 @@ SELECT status, count(*) FROM s1_requests GROUP BY status ORDER BY 1;
 SELECT count(*) FROM hitl_tasks WHERE decision IS NULL AND decided_at IS NULL;
 ```
 
-## 3. Coordinator tasks (curl recipes)
+## 3. Coordinator tasks
+
+### 3.0 The pages (normal way of working, ADR-0008)
+
+Open `https://<host>/ui` (locally `http://localhost:8787/ui`) and sign in with your
+**personal** operator token (`npm run token`, below). The shared bootstrap token is
+refused on the pages.
+
+- **Queue** shows decisions waiting for a person (emergencies first) and the latest
+  requests, with a status filter.
+- **A request** shows the message, what the model extracted, the work order, the
+  timeline and every message sent. The forms on that page approve, edit or reject a
+  decision, assign the work, and close it.
+- "Approve as proposed" ignores the edit fields. "Apply my changes" sends only the
+  fields you set. "Reject" ends the request.
+- A `property_manager` token can read everything and change nothing.
+- The session lasts 8 hours. Log out on a shared computer. Revoking a token ends
+  its session immediately.
+- The pages need HTTPS outside `localhost`, because the cookie is `Secure`.
+
+The `curl` recipes below remain for scripts and for when the pages are unavailable.
+
+### 3.1 curl recipes
 
 Two kinds of credential exist:
 
