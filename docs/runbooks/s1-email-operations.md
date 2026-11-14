@@ -286,6 +286,34 @@ Columns (header row required, any order): `label` and `address` are required,
   the actor and the counts. The client file itself is client data: keep it out
   of this repository (`context/rules.md` §5.6).
 
+### 5.4 Backups and restore
+
+`scripts/backup.sh` (daily from cron, §7.4) writes a `pg_dump`, an attachments
+archive and a checksum file into `backups/`, and deletes sets older than 14 days.
+**Copy `backups/` off the server** (another machine or object storage): a backup
+on the same disk does not survive that disk.
+
+`scripts/restore-check.sh` (weekly from cron) restores the newest dump into a
+scratch database `restore_check`, compares the row counts of 12 core tables with
+the live database, checks the attachment archive, and drops the scratch database.
+It exits 1 on a checksum mismatch, a restore error, or a table that lost rows.
+
+Full recovery after losing the database:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file .env.production stop api worker poller
+docker compose -f docker-compose.prod.yml --env-file .env.production exec -T db \
+  psql -U operator -d postgres -c 'DROP DATABASE operator_platform' -c 'CREATE DATABASE operator_platform'
+docker compose -f docker-compose.prod.yml --env-file .env.production exec -T db \
+  pg_restore -U operator -d operator_platform --no-owner < backups/db-<stamp>.dump
+docker compose -f docker-compose.prod.yml --env-file .env.production run --rm --no-deps -T api \
+  sh -c 'rm -rf /data/attachments/* && tar -xzf - -C /data' < backups/attachments-<stamp>.tar.gz
+docker compose -f docker-compose.prod.yml --env-file .env.production up -d
+```
+
+Messages that arrived after the backup are still in the mailbox; the poller
+ingests them again and `Message-ID` deduplication keeps that safe.
+
 ## 6. Weekly checks
 
 
