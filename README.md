@@ -56,7 +56,7 @@ npm run db:migrate
 node scripts/seed-dev.ts      # dev tenant + six units, no client data
 
 node scripts/demo.ts          # replays fixtures/email through the real pipeline
-npm run verify                # typecheck + 172 tests against a real PostgreSQL instance
+npm run verify                # typecheck + 194 tests against a real PostgreSQL instance
 ```
 
 Operator access is per person, not one shared secret:
@@ -99,13 +99,13 @@ systems/
 src/
   platform/                   Ingress, tenancy, orchestration, adapters, HITL, HTTP, observability
   systems/s1-maintenance/     Domain rules, pipeline steps, routes, state helpers
-migrations/                   Forward-only SQL migrations (001–007)
+migrations/                   Forward-only SQL migrations (001–008)
 fixtures/
   email/                      Synthetic .eml files used by tests and the demo
   golden/                     20 extraction cases for prompt evaluation
 scripts/                      migrate, poller, worker, serve, seed, demo, eval, alerts
 docs/
-  adr/                        Architecture decision records 0001–0007
+  adr/                        Architecture decision records 0001–0008
   plans/                      The phase 1a implementation plan
   reports/                    What was built, what was verified, what is missing
   runbooks/                   Operational procedures (English)
@@ -129,7 +129,7 @@ The career profile is kept **outside** this repository on purpose: it is persona
 |---|---|
 | [`docs/README.md`](docs/README.md) | Entry point: status, reading order, language policy |
 | [`docs/architecture-overview.md`](docs/architecture-overview.md) | The architecture in one page (English) |
-| [`docs/decisions-summary.md`](docs/decisions-summary.md) | The seven decisions and what was rejected (English) |
+| [`docs/decisions-summary.md`](docs/decisions-summary.md) | The eight decisions and what was rejected (English) |
 | [`context/prd.md`](context/prd.md) | Why the platform exists, for whom, scope, roadmap, success criteria |
 | [`context/architecture.md`](context/architecture.md) | Layers, shared components, stack and the reasons behind it |
 | [`context/design.md`](context/design.md) | Event envelope, state machine, error taxonomy, HITL, testing strategy |

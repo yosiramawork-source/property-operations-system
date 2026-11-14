@@ -9,9 +9,9 @@ Entry point for anyone reading this repository — recruiter, reviewer, or futur
 | Check | Result |
 |---|---|
 | Typecheck (`tsc --noEmit`) | clean |
-| Tests (`npm test`) | 172 passing, 0 failing, against real PostgreSQL 16 |
-| Migrations | 7, forward-only |
-| Code | 89 TypeScript files, ~9,500 lines in `src/` |
+| Tests (`npm test`) | 194 passing, 0 failing, against real PostgreSQL 16 |
+| Migrations | 8, forward-only |
+| Code | 101 TypeScript files, ~11,000 lines in `src/` |
 | Commits | Full history in git; no batch is waiting in a script |
 
 ## Start here
@@ -45,6 +45,6 @@ The Indonesian documents are the source of truth for detail. The English documen
 - **History is complete.** Phase 1a, the hardening batch (identity, retention, erasure, heartbeat) and two rounds of fixes from a repository review (13 November 2026) are all committed on `main`.
 - **No CI.** Tests must be run manually; a push cannot be verified automatically.
 - **No license.** Until one is added, all rights are reserved.
-- **No deployment.** Hosting, backups, and production migrations are undecided.
+- **No server deployment yet.** The production stack (`docker-compose.prod.yml`), HTTPS, backups, alerts and the weekly report are built and were rehearsed on a laptop; the go-live checklist lists what only a server can prove.
 
 These are listed here rather than hidden because a repository is judged by what it admits, not by what it claims.

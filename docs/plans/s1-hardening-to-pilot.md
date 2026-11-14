@@ -237,13 +237,14 @@ Diperbarui 13 November 2026. "Selesai" berarti kode + tes + dokumen ada dan `npm
 | B1 | Selesai — gerbang **tidak lulus** (kategori 0,90 ✅, urgensi 0,65 ❌, emergency 6/6 ✅) | `docs/reports/eval-extract-v1.md` |
 | B2 | Selesai — `extract-v3` + DeepSeek-V4.1-Flash (ADR-0007) + golden v2: gerbang **lulus** 2/2 putaran (urgensi 1,00, kategori 0,85 tepat di batas, emergency 6/6, 0 timeout). Temuan celah email dua properti (laporan v3 §4.3) sudah diperbaiki dengan aturan deterministik + 11 tes | `docs/reports/eval-extract-v2.md`, `docs/reports/eval-extract-v3.md` |
 | B3 | Selesai — ambang kategori 0,70 dan properti 0,85 tetap, dikonfirmasi data 20 kasus (`temperature 0`, kategori 0,90 stabil). Ambang duplikat belum teruji; tinjauan wajib tetap setelah 100 permintaan nyata | `docs/reports/eval-extract-v3.md` §6–§7, `design.md` §6 |
-| C1–C4, C6 | Menunggu E1/E3 (mailbox, host, DNS) | — |
+| C1–C4, C6 | Selesai lokal — compose produksi (db, migrate, api, worker, poller, caddy), rotasi log, HTTPS + `ALLOWED_IPS`, backup + uji restore, alert email dengan status di `ops_alert_state`; semua dibuktikan dengan gladi bersih di Docker Desktop. Bukti di server menunggu VPS/DNS/SMTP (checklist go-live) | `docs/reports/s1-stage2-pilot-readiness.md` §3–§7 |
 | C5 | Selesai | tes `worker_stale` |
 | D1–D4 | Selesai | tes auth, retensi, hapus tenant |
 | E1 | Selesai — halaman `/ui` tanpa JavaScript: antrean, detail, approve/edit/reject, assign, close; login token pribadi via cookie `HttpOnly`/`Secure`/`SameSite=Strict`; aksi berbagi `actions.ts` dengan API JSON (ADR-0008) | `src/systems/s1-maintenance/__tests__/ui.test.ts` (10 tes, termasuk alur penuh antrean → closed, escape, CSRF, peran read-only) |
 | E2 | Selesai — `npm run properties` (dry run bawaan, `--apply --actor`), upsert per (tenant, label, unit), baris rusak dilaporkan per nomor baris, audit per impor. 50 baris dengan 5 rusak → 45 masuk, 5 dilaporkan; impor ulang → 0 baru, 0 berubah | `src/systems/s1-maintenance/__tests__/property-import.test.ts` (7 tes), `src/shared/__tests__/csv.test.ts` (4 tes), runbook §5.3 |
-| E3 | Belum | — |
-| F1–F3 | Belum | — |
+| E3 | Selesai lokal — `scripts/weekly-report.ts`, angka PRD §8 tanpa narasi; diterima di Mailpit. Bukti di inbox sungguhan menunggu SMTP | `docs/reports/s1-stage2-pilot-readiness.md` §7, `weekly-report.test.ts` (3 tes) |
+| F1 | Disusun — `docs/runbooks/s1-go-live-checklist.md`; kolom "di server" dan tanda tangan masih kosong | — |
+| F2–F3 | Belum (tahap 3: pilot) | — |
 
 Laporan batch ini: `docs/reports/s1-hardening-identitas-data-heartbeat.md`.
 

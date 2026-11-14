@@ -335,3 +335,81 @@ budget is enforced against it. The defaults are gpt-4o-mini prices: when `LLM_MO
 both, or the spend recorded here (and the budget) will be wrong.
 
 Report the six metrics in `systems/s1-maintenance/context/prd.md` §7. Numbers, not narrative.
+
+## 7. Deployment (T-C1 to T-C6, ADR-0006)
+
+One host runs everything for one tenant: `db`, `migrate` (runs once per start),
+`api`, `worker`, `poller`, and `caddy` (the only service with open ports).
+
+### 7.1 First install on a new server
+
+1. Install Docker Engine with the compose plugin. Point the DNS name for
+   `SITE_ADDRESS` at the server; open ports 80 and 443 only.
+2. Put the repository in `/opt/operator-platform` and create the env file:
+   ```bash
+   cp .env.production.example .env.production && chmod 600 .env.production
+   ```
+   Fill every value. Generate `POSTGRES_PASSWORD` and `INTERNAL_API_TOKEN`
+   (`openssl rand -base64 32`). Never reuse a value from an example file.
+3. Start, then check that every service is up and `api` is healthy:
+   ```bash
+   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+   docker compose -f docker-compose.prod.yml --env-file .env.production ps
+   curl -s https://<SITE_ADDRESS>/healthz      # from an allowed IP: {"ok":true}
+   ```
+4. Create the tenant, load the property master, issue operator tokens:
+   ```bash
+   DC="docker compose -f docker-compose.prod.yml --env-file .env.production"
+   $DC run --rm --no-deps -T api node scripts/create-tenant.ts --name "Client Pty Ltd" --slug client \
+     --timezone Australia/Sydney --queue-url https://<SITE_ADDRESS>/ui --actor you@example.com
+   $DC run --rm --no-deps -T -v "$PWD/import:/app/import:ro" api \
+     node scripts/import-properties.ts import/units.csv --apply --actor you@example.com
+   $DC run --rm --no-deps -T api node scripts/create-token.ts --label "Andi" --role coordinator
+   ```
+   Keep the client's CSV in `import/` on the server only, and delete it after the import.
+5. Install the schedule and log rotation (§7.4), then work through
+   `docs/runbooks/s1-go-live-checklist.md`.
+
+### 7.2 Updating
+
+```bash
+git pull
+docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+```
+
+`migrate` applies new migrations before the app services start. Migrations are
+forward-only: to roll back code, check out the previous commit and rebuild; never
+roll back a migration by hand. Take a backup (`./scripts/backup.sh`) before an
+update that adds a migration.
+
+### 7.3 Reaching the pages and the API
+
+Only Caddy listens publicly. It serves HTTPS for `SITE_ADDRESS` (certificate
+obtained automatically) and answers 403 to any address outside `ALLOWED_IPS`.
+Coordinators open `https://<SITE_ADDRESS>/ui`. To check the API from the server
+itself: `docker compose ... exec -T api wget -qO- http://127.0.0.1:8787/healthz`.
+
+### 7.4 Scheduled jobs
+
+`deploy/crontab.example` holds the schedule: alerts every 15 minutes (with
+email), backup daily, retention daily, restore check weekly, weekly report on
+Monday. Install it with `crontab deploy/crontab.example`, and the log rotation
+with `sudo cp deploy/logrotate.conf /etc/logrotate.d/operator-platform`.
+Container logs are rotated by Docker (5 x 10 MB per container).
+
+What the alert job cannot see: the host itself being down, or the database
+being unreachable (the job fails instead of emailing). Watch
+`https://<SITE_ADDRESS>/healthz` from an external uptime monitor that emails you.
+
+### 7.5 Rehearsing on a laptop
+
+```bash
+docker compose -f docker-compose.prod.yml -f docker-compose.local.yml --env-file <local env file> up -d --build
+```
+
+`docker-compose.local.yml` adds Mailpit (every email lands at
+http://localhost:8025 instead of reaching anyone), publishes the API on
+127.0.0.1:18787, and feeds the poller the fixture emails. Use
+`SITE_ADDRESS=localhost`, `ALLOWED_IPS=private_ranges`, `HTTP_PORT=8080`,
+`HTTPS_PORT=8443`, `MAIL_MODE=fixture`, `SMTP_HOST=mailpit`, `SMTP_PORT=1025`,
+and `LLM_BASE_URL=http://host.docker.internal:20128/v1` for a gateway on the laptop.
