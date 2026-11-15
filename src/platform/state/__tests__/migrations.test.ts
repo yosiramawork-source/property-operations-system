@@ -19,6 +19,7 @@ test('migrations: applies the repository migrations once, then skips them', asyn
       '006_platform_security_data.sql',
       '007_hitl_step_scope_erasure.sql',
       '008_ops_alert_state.sql',
+      '009_s1_run_requests_view.sql',
     ]);
 
     const tables = await db.query<{ table_name: string }>(

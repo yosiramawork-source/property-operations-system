@@ -54,7 +54,9 @@ async function renderQueue(deps: ServerDeps, request: Request, response: Respons
     `SELECT h.id, h.reason, h.summary, h.created_at, h.expires_at,
             r.id AS request_id, r.reference_code, r.urgency
        FROM hitl_tasks h
-       LEFT JOIN s1_requests r ON r.tenant_id = h.tenant_id AND r.run_id = h.run_id
+       -- A task can belong to the request's first run or to a reply's run (migration 009).
+       LEFT JOIN s1_run_requests rr ON rr.tenant_id = h.tenant_id AND rr.run_id = h.run_id
+       LEFT JOIN s1_requests r ON r.tenant_id = h.tenant_id AND r.id = rr.request_id
       WHERE h.tenant_id = $1 AND h.decision IS NULL AND h.decided_at IS NULL
       ORDER BY (r.urgency = 'emergency') DESC NULLS LAST, h.created_at`,
     [tenantId],
@@ -168,13 +170,13 @@ async function renderDetail(
         WHERE tenant_id = $1 AND request_id = $2`,
       [tenantId, req.id],
     ),
-    req.run_id
-      ? deps.db.query<{ id: string; reason: string; summary: string; expires_at: Date; proposed: { duplicates?: { requestId: string; score: number }[] } | null }>(
-          `SELECT id, reason, summary, expires_at, proposed FROM hitl_tasks
-            WHERE tenant_id = $1 AND run_id = $2 AND decision IS NULL AND decided_at IS NULL`,
-          [tenantId, req.run_id],
-        )
-      : Promise.resolve([]),
+    deps.db.query<{ id: string; reason: string; summary: string; expires_at: Date; proposed: { duplicates?: { requestId: string; score: number }[] } | null }>(
+      `SELECT h.id, h.reason, h.summary, h.expires_at, h.proposed FROM hitl_tasks h
+         JOIN s1_run_requests rr ON rr.tenant_id = h.tenant_id AND rr.run_id = h.run_id
+        WHERE h.tenant_id = $1 AND rr.request_id = $2 AND h.decision IS NULL AND h.decided_at IS NULL
+        ORDER BY h.created_at`,
+      [tenantId, req.id],
+    ),
     deps.db.query<{ id: string; label: string; unit_reference: string | null }>(
       `SELECT id, label, unit_reference FROM s1_properties
         WHERE tenant_id = $1 AND is_active = true ORDER BY label, unit_reference`,
@@ -321,7 +323,8 @@ export function registerS1Ui(app: express.Express, deps: ServerDeps): void {
   app.post('/ui/hitl/:id/decision', async (request, response) => {
     const body = (request.body ?? {}) as Record<string, unknown>;
     const owner = await deps.db.query<{ id: string }>(
-      `SELECT r.id FROM hitl_tasks h JOIN s1_requests r ON r.tenant_id = h.tenant_id AND r.run_id = h.run_id
+      `SELECT rr.request_id AS id FROM hitl_tasks h
+         JOIN s1_run_requests rr ON rr.tenant_id = h.tenant_id AND rr.run_id = h.run_id
         WHERE h.tenant_id = $1 AND h.id = $2`,
       [tenantId, request.params.id],
     );

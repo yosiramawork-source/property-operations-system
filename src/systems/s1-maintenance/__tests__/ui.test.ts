@@ -261,3 +261,55 @@ test('ui: a revoked token ends the session; logging out clears the cookie', asyn
   assert.equal(out.status, 303);
   assert.match(out.headers.get('set-cookie') ?? '', /op_session=; Path=\/ui; Max-Age=0/);
 });
+
+test('ui: a decision raised by a reply is linked to its request and can be decided there', async () => {
+  // Found in the first real-mailbox test: the task belonged to the reply's
+  // run, not the request's first run, so the queue showed "no request" and
+  // the request page had no decision form.
+  const config = { ...testConfig(), tenantId: TENANT };
+  const h = harness(db, config, {
+    llm: new FakeLlmProvider([
+      extractionJson({ property_reference: null, unit_reference: '12A', issue_category: 'hvac',
+        description_normalized: 'Air conditioner not cooling since Monday', confidence: { issue_category: 0.9, property_reference: 0 } }),
+      extractionJson({ property_reference: 'Harbour View Apartments', unit_reference: '4B', issue_category: 'hvac',
+        description_normalized: 'Air conditioner not cooling, unit 4B Harbour View Apartments', confidence: { issue_category: 0.92, property_reference: 0.95 } }),
+    ]),
+  });
+  await ingestEmail({ db, config }, await loadEmail('02-html-only.eml'));
+  await h.drain();
+  const sent = await db.query<{ provider_message_id: string }>(
+    `SELECT provider_message_id FROM s1_notifications WHERE tenant_id = $1 AND template_key = 'needs_info'`,
+    [TENANT],
+  );
+  const reply = await loadEmail('04-reply-quoted.eml');
+  reply.inReplyTo = sent[0]!.provider_message_id.replace(/[<>]/g, '');
+  reply.references = [reply.inReplyTo];
+  reply.text = 'The air conditioner is in unit 4B at Harbour View Apartments.';
+  await ingestEmail({ db, config }, reply);
+  await h.drain();
+
+  const request = await db.query<{ id: string; run_id: string }>('SELECT id, run_id FROM s1_requests WHERE tenant_id = $1', [TENANT]);
+  const task = await db.query<{ id: string; run_id: string }>('SELECT id, run_id FROM hitl_tasks WHERE tenant_id = $1 AND decision IS NULL', [TENANT]);
+  assert.equal(task.length, 1);
+  assert.notEqual(task[0]!.run_id, request[0]!.run_id, 'the task belongs to the reply run');
+
+  const cookie = await login();
+  const queue = await (await get('/ui', cookie)).text();
+  assert.match(queue, new RegExp(`<a href="/ui/requests/${request[0]!.id}">MR-`));
+  assert.doesNotMatch(queue, /no request/);
+
+  const api = await fetch(`${baseUrl}/internal/hitl`, { headers: { authorization: 'Bearer test-token' } });
+  const listed = (await api.json()) as { tasks: { id: string; reference_code: string | null }[] };
+  assert.match(listed.tasks[0]!.reference_code ?? '', /^MR-/);
+
+  const detail = await (await get(`/ui/requests/${request[0]!.id}`, cookie)).text();
+  assert.match(detail, new RegExp(`action="/ui/hitl/${task[0]!.id}/decision"`));
+
+  const decided = await post(`/ui/hitl/${task[0]!.id}/decision`, cookie, { decision: 'edit', property_id: 's1prp_1', unit_reference: '4B' });
+  assert.equal(decided.status, 303);
+  assert.equal(decided.headers.get('location'), `/ui/requests/${request[0]!.id}?notice=decided`);
+  await h.drain();
+  const after = await db.query<{ status: string; property_id: string }>('SELECT status, property_id FROM s1_requests WHERE id = $1', [request[0]!.id]);
+  assert.equal(after[0]!.status, 'triage_ready');
+  assert.equal(after[0]!.property_id, 's1prp_1');
+});
