@@ -246,6 +246,8 @@ Diperbarui 13 November 2026. "Selesai" berarti kode + tes + dokumen ada dan `npm
 | F1 | Disusun — `docs/runbooks/s1-go-live-checklist.md`; kolom "di server" dan tanda tangan masih kosong | — |
 | F2–F3 | Belum (tahap 3: pilot) | — |
 
+Uji mailbox sungguhan 15 November 2026 (laptop, akun Gmail uji): alur email nyata bekerja; dua bug ditemukan dan diperbaiki (migrasi 009; keputusan tanpa properti ditolak). Bukti: `docs/reports/s1-real-mailbox-test.md`.
+
 Laporan batch ini: `docs/reports/s1-hardening-identitas-data-heartbeat.md`.
 
 Di luar task di atas: dua putaran perbaikan dari review repo (13 November 2026, commit `4818c24` dan `3ec80bb`) beserta migrasi `007_hitl_step_scope_erasure.sql`. Setelah itu `npm run verify` hijau dengan 148 tes lulus. Rinciannya ada di pesan kedua commit tersebut.

@@ -52,6 +52,11 @@ refused on the pages.
   decision, assign the work, and close it.
 - "Approve as proposed" ignores the edit fields. "Apply my changes" sends only the
   fields you set. "Reject" ends the request.
+- A request without a property cannot be approved or changed until you choose the
+  property: the page answers "choose a property first", because the next step is a
+  work order and it needs a location. Rejecting is always possible.
+- A decision can also come from the reporter's reply (the reply run). The queue
+  links it to its request like any other.
 - A `property_manager` token can read everything and change nothing.
 - The session lasts 8 hours. Log out on a shared computer. Revoking a token ends
   its session immediately.

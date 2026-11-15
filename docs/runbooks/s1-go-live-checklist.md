@@ -29,10 +29,10 @@ the client, or you.
 
 | # | Item | How to verify | Rehearsed locally | On the server (evidence) |
 |---|---|---|---|---|
-| B1 | Mailbox credentials work (IMAP app password) | poller log: `email.ingested`, no `poller.tick_failed` | ❌ fixture mail only | |
+| B1 | Mailbox credentials work (IMAP app password); the mailbox is dedicated to the system and nobody reads it in Gmail (the poller takes unread mail only) | poller log: `email.ingested`, no `poller.tick_failed` | ✅ real Gmail test account, 15 Nov (`reports/s1-real-mailbox-test.md`) | |
 | B2 | SPF, DKIM and DMARC pass for `SMTP_FROM` | headers of a received reply: `spf=pass dkim=pass dmarc=pass` | ❌ | |
-| B3 | A real test email gets its acknowledgement within 120 s | send from a phone; compare timestamps | ✅ 4/4 within 120 s (p95 6 s), fixture mail | |
-| B4 | A reply to the acknowledgement attaches to the same request | reply from the phone; one request, two messages | ✅ (tests) | |
+| B3 | A real test email gets its acknowledgement within 120 s | send from a phone; compare timestamps | ✅ real Gmail: reply 5 s after ingest, 15 Nov | |
+| B4 | A reply to the acknowledgement attaches to the same request | reply from the phone; one request, two messages | ✅ real Gmail reply threaded to MR-2026-0006, 15 Nov | |
 | B5 | Auto-replies and bounces are ignored | send an out-of-office | ✅ fixture `05-auto-reply` skipped | |
 
 ## C. LLM (ADR-0007)
@@ -70,7 +70,7 @@ the client, or you.
 | # | Item | How to verify | Rehearsed locally | On the server (evidence) |
 |---|---|---|---|---|
 | F1 | Cron schedule and log rotation installed | `crontab -l`; `/etc/logrotate.d/operator-platform` | ⚠️ commands proven by hand | |
-| F2 | A deliberate alert reaches your real inbox, and its "resolved" email too | deactivate the property master for one run, then reactivate | ✅ into Mailpit | |
+| F2 | A deliberate alert reaches your real inbox, and its "resolved" email too | deactivate the property master for one run, then reactivate | ✅ real Gmail: CRITICAL and resolved after a real LLM outage, 15 Nov | |
 | F3 | The weekly report reaches your real inbox | `weekly-report.ts` without `--dry-run` | ✅ into Mailpit | |
 | F4 | Someone other than you has read the runbook and could follow §4 and §7 | their name below | ❌ | |
 
