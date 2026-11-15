@@ -185,6 +185,16 @@ export const resolveDecisionStep: Step = {
       }
     }
 
+    // Second line of defence behind actions.ts: whatever path the decision came
+    // through, a request without a property must not become a work order. The
+    // business-rule error sends the run back to a person with a new task.
+    const decided = await loadRequest(ctx.db, ctx.tenant.tenantId, request.id);
+    if (!decided.property_id) {
+      throw new BusinessRuleError(
+        'the decision left the request without a property; choose the property (a work order needs a location) or reject it',
+      );
+    }
+
     await advanceTo(ctx, request.id, 'triage_ready', `hitl:${task.decision}`);
     return {
       kind: 'continue',

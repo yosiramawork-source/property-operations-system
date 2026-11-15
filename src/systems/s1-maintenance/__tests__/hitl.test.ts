@@ -48,8 +48,37 @@ test('HITL: an ambiguous request waits for a human and creates no work order', a
   assert.equal(orders.length, 0);
 });
 
+/** The model is unsure of the category; the property itself is clear. */
+async function parkUnsureCategory(): Promise<{ runId: string; taskId: string }> {
+  await seedProperty(db, TENANT, { id: 's1prp_3', label: 'Riverside Flats', unit: '7', address: '99 River Road' });
+  const config = testConfig();
+  const llm = new FakeLlmProvider([
+    extractionJson({
+      property_reference: 'Riverside Flats',
+      unit_reference: '7',
+      confidence: { issue_category: 0.4, property_reference: 0.95 },
+    }),
+  ]);
+  const h = harness(db, config, { llm });
+  const email = await loadEmail('01-plain.eml');
+  // The fixture subject names unit 4B; a second unit would be a two-location request.
+  email.subject = 'Problem in unit 7';
+  email.text = 'Something broke in unit 7 at Riverside Flats.';
+  await ingestEmail({ db, config }, email);
+  await h.drain();
+
+  const task = await db.query<{ id: string; run_id: string; reason: string }>(
+    'SELECT id, run_id, reason FROM hitl_tasks WHERE tenant_id = $1',
+    [TENANT],
+  );
+  assert.equal(task[0]!.reason, 'low_confidence');
+  return { runId: task[0]!.run_id, taskId: task[0]!.id };
+}
+
 test('HITL: approving resumes the same run and creates the work order', async () => {
-  const { runId, taskId } = await parkAmbiguous();
+  // Approving as proposed needs a request that already has a property; the
+  // ambiguous-property case is covered by the next test.
+  const { runId, taskId } = await parkUnsureCategory();
   await decideTask(db, { tenantId: TENANT, taskId, decision: 'approve', decidedBy: 'coordinator@example.com' });
 
   const resumed = await db.query<{ status: string }>('SELECT status FROM workflow_runs WHERE id = $1', [runId]);
@@ -66,6 +95,43 @@ test('HITL: approving resumes the same run and creates the work order', async ()
   assert.equal(request[0]!.status, 'triage_ready');
   const orders = await db.query('SELECT id FROM s1_work_orders WHERE tenant_id = $1', [TENANT]);
   assert.equal(orders.length, 1);
+});
+
+test('HITL: approving an ambiguous property without choosing one goes back to a person, not to a work order', async () => {
+  // decideTask directly, bypassing the HTTP check: this is the pipeline's own guard.
+  const { runId, taskId } = await parkAmbiguous();
+  await decideTask(db, { tenantId: TENANT, taskId, decision: 'approve', decidedBy: 'coordinator@example.com' });
+
+  const config = testConfig();
+  const h = harness(db, config, { llm: new FakeLlmProvider([extractionJson()]) });
+  await h.drain();
+
+  const run = await db.query<{ status: string }>('SELECT status FROM workflow_runs WHERE id = $1', [runId]);
+  assert.equal(run[0]!.status, 'NEEDS_HUMAN');
+  const request = await db.query<{ status: string; property_id: string | null }>(
+    'SELECT status, property_id FROM s1_requests WHERE tenant_id = $1',
+    [TENANT],
+  );
+  assert.notEqual(request[0]!.status, 'triage_ready');
+  assert.equal(request[0]!.property_id, null);
+  assert.equal((await db.query('SELECT id FROM s1_work_orders WHERE tenant_id = $1', [TENANT])).length, 0);
+
+  const open = await db.query<{ id: string; reason: string; summary: string }>(
+    'SELECT id, reason, summary FROM hitl_tasks WHERE tenant_id = $1 AND decision IS NULL AND decided_at IS NULL',
+    [TENANT],
+  );
+  assert.equal(open.length, 1);
+  assert.notEqual(open[0]!.id, taskId);
+  assert.equal(open[0]!.reason, 'rule_conflict');
+  assert.match(open[0]!.summary, /without a property/);
+
+  // The second decision chooses the building, and the work goes ahead.
+  await decideTask(db, { tenantId: TENANT, taskId: open[0]!.id, decision: 'edit', payload: { property_id: 's1prp_1' }, decidedBy: 'coordinator@example.com' });
+  await h.drain();
+  const done = await db.query<{ status: string; property_id: string }>('SELECT status, property_id FROM s1_requests WHERE tenant_id = $1', [TENANT]);
+  assert.equal(done[0]!.status, 'triage_ready');
+  assert.equal(done[0]!.property_id, 's1prp_1');
+  assert.equal((await db.query('SELECT id FROM s1_work_orders WHERE tenant_id = $1', [TENANT])).length, 1);
 });
 
 test('HITL: an edit replaces the property before work is created', async () => {

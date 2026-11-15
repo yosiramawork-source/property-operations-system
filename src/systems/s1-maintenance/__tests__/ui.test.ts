@@ -313,3 +313,61 @@ test('ui: a decision raised by a reply is linked to its request and can be decid
   assert.equal(after[0]!.status, 'triage_ready');
   assert.equal(after[0]!.property_id, 's1prp_1');
 });
+
+/** The real case from 15 November: a misspelt building and a unit that does not exist. */
+async function parkWithoutProperty(): Promise<{ requestId: string; taskId: string }> {
+  const config = { ...testConfig(), tenantId: TENANT };
+  const h = harness(db, config, {
+    llm: new FakeLlmProvider([
+      extractionJson({ property_reference: 'harbor view apartement', unit_reference: '48', issue_category: 'pest',
+        description_normalized: 'ada tikus di bawah kasur', confidence: { issue_category: 0.9, property_reference: 0.6 } }),
+    ]),
+  });
+  await ingestOne(h, (email) => {
+    email.subject = null;
+    email.text = 'ada tikus di bawah kasur. harbor view apartement unit 48';
+  });
+  const request = await db.query<{ id: string; property_id: string | null }>('SELECT id, property_id FROM s1_requests WHERE tenant_id = $1', [TENANT]);
+  assert.equal(request[0]!.property_id, null);
+  const task = await db.query<{ id: string }>('SELECT id FROM hitl_tasks WHERE tenant_id = $1 AND decision IS NULL', [TENANT]);
+  assert.equal(task.length, 1);
+  return { requestId: request[0]!.id, taskId: task[0]!.id };
+}
+
+test('ui: approving or editing without choosing a property is refused on the page; choosing one works', async () => {
+  const { requestId, taskId } = await parkWithoutProperty();
+  const cookie = await login();
+
+  const forms: Record<string, string>[] = [
+    { decision: 'approve' },
+    // What was sent on 15 November: category and urgency changed, no property.
+    { decision: 'edit', issue_category: 'other', urgency: 'urgent', unit_reference: '4b' },
+  ];
+  for (const form of forms) {
+    const refused = await post(`/ui/hitl/${taskId}/decision`, cookie, form);
+    assert.equal(refused.status, 400, form.decision);
+    assert.match(await refused.text(), /choose a property first/);
+  }
+  const open = await db.query<{ decision: string | null }>('SELECT decision FROM hitl_tasks WHERE id = $1', [taskId]);
+  assert.equal(open[0]!.decision, null);
+  assert.equal((await db.query('SELECT id FROM s1_work_orders WHERE tenant_id = $1', [TENANT])).length, 0);
+
+  const chosen = await post(`/ui/hitl/${taskId}/decision`, cookie, { decision: 'edit', property_id: 's1prp_1', unit_reference: '4B' });
+  assert.equal(chosen.status, 303);
+  const config = { ...testConfig(), tenantId: TENANT };
+  await harness(db, config).drain();
+  const after = await db.query<{ status: string; property_id: string }>('SELECT status, property_id FROM s1_requests WHERE id = $1', [requestId]);
+  assert.equal(after[0]!.status, 'triage_ready');
+  assert.equal(after[0]!.property_id, 's1prp_1');
+});
+
+test('ui: rejecting needs no property', async () => {
+  const { requestId, taskId } = await parkWithoutProperty();
+  const cookie = await login();
+  const rejected = await post(`/ui/hitl/${taskId}/decision`, cookie, { decision: 'reject', note: 'not ours' });
+  assert.equal(rejected.status, 303);
+  const config = { ...testConfig(), tenantId: TENANT };
+  await harness(db, config).drain();
+  const after = await db.query<{ status: string }>('SELECT status FROM s1_requests WHERE id = $1', [requestId]);
+  assert.equal(after[0]!.status, 'rejected');
+});

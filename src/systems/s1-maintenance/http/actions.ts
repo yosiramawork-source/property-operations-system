@@ -70,6 +70,35 @@ async function decisionProblem(
   return null;
 }
 
+/**
+ * A decision that lets the request go on must leave it with a property: the
+ * next step is a work order, and a work order without a location sends a
+ * technician nowhere. Found in the first real-mailbox test (15 November 2026),
+ * where "Apply my changes" without a property created exactly that.
+ * Rejecting needs no property, and merging into a duplicate creates no work
+ * order of its own.
+ */
+async function missingPropertyProblem(
+  deps: ServerDeps,
+  tenantId: string,
+  taskId: string,
+  decision: 'approve' | 'edit' | 'reject',
+  payload: DecisionPayload | undefined,
+): Promise<string | null> {
+  if (decision === 'reject' || payload?.merge_into) return null;
+  if (decision === 'edit' && payload?.property_id) return null;
+  const rows = await deps.db.query<{ property_id: string | null }>(
+    `SELECT r.property_id FROM hitl_tasks h
+       JOIN s1_run_requests rr ON rr.tenant_id = h.tenant_id AND rr.run_id = h.run_id
+       JOIN s1_requests r ON r.tenant_id = h.tenant_id AND r.id = rr.request_id
+      WHERE h.tenant_id = $1 AND h.id = $2`,
+    [tenantId, taskId],
+  );
+  // An unknown task is reported as 404 by decideTask.
+  if (!rows[0] || rows[0].property_id) return null;
+  return 'choose a property first: the next step is a work order, and it needs a location (or reject the request)';
+}
+
 export async function assignRequest(
   deps: ServerDeps,
   auth: AuthContext,
@@ -222,6 +251,8 @@ export async function decideHitl(
     }
     const problem = await decisionProblem(deps, tenantId, taskId, parsed.data.payload);
     if (problem) return refuse(400, 'invalid_body', problem);
+    const noProperty = await missingPropertyProblem(deps, tenantId, taskId, parsed.data.decision, parsed.data.payload);
+    if (noProperty) return refuse(400, 'property_required', noProperty);
     const result = await decideTask(deps.db, {
       tenantId,
       taskId,

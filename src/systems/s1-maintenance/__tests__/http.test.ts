@@ -212,9 +212,18 @@ test('HTTP: the HITL queue lists the task and a decision resumes the run', async
   const tasks = (await queue.json()) as { tasks: { id: string; summary: string }[] };
   assert.equal(tasks.tasks.length, 1);
 
-  const decided = await request(`/internal/hitl/${tasks.tasks[0]!.id}/decision`, {
+  // Two buildings have a unit 4B, so the request has no property yet:
+  // approving it as it stands would create a work order with no location.
+  const refused = await request(`/internal/hitl/${tasks.tasks[0]!.id}/decision`, {
     method: 'POST',
     body: JSON.stringify({ decision: 'approve' }),
+  });
+  assert.equal(refused.status, 400);
+  assert.equal(((await refused.json()) as { code: string }).code, 'property_required');
+
+  const decided = await request(`/internal/hitl/${tasks.tasks[0]!.id}/decision`, {
+    method: 'POST',
+    body: JSON.stringify({ decision: 'edit', payload: { property_id: 's1prp_1' } }),
   });
   assert.equal(decided.status, 200);
 
