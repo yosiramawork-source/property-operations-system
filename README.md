@@ -56,7 +56,7 @@ npm run db:migrate
 node scripts/seed-dev.ts      # dev tenant + six units, no client data
 
 node scripts/demo.ts          # replays fixtures/email through the real pipeline
-npm run verify                # typecheck + 198 tests against a real PostgreSQL instance
+npm run verify                # typecheck + 210 tests against a real PostgreSQL instance
 ```
 
 Operator access is per person, not one shared secret:

@@ -418,3 +418,58 @@ http://localhost:8025 instead of reaching anyone), publishes the API on
 `SITE_ADDRESS=localhost`, `ALLOWED_IPS=private_ranges`, `HTTP_PORT=8080`,
 `HTTPS_PORT=8443`, `MAIL_MODE=fixture`, `SMTP_HOST=mailpit`, `SMTP_PORT=1025`,
 and `LLM_BASE_URL=http://host.docker.internal:20128/v1` for a gateway on the laptop.
+
+## 8. Laptop pilot simulation (ADR-0009)
+
+While there is no real user, each system is proven with a simulated pilot on the
+laptop: 100 requests, 14 days of sessions, one disruption drill a week, the weekly
+report, and a written milestone decision. Everything it produces is labelled as
+simulation, never as client use.
+
+### 8.1 One session (about two hours)
+
+```bash
+npm run session                         # Docker, database, migrations, checks, then poller + worker + pages
+npm run simulate -- send --count 6      # in a second terminal: six tenant emails, 20 s apart
+npm run simulate -- reply               # later: tenants answer "A few details we still need"
+npm run simulate -- report              # expected vs actual, and the count towards 100
+```
+
+Then work the queue at http://localhost:8787/ui as the coordinator: decide, assign,
+close. Write at least one email by hand each session as well: the simulator is a
+guess at tenant behaviour, and hand-written mail is where it is wrong. Stop the
+session with Ctrl+C.
+
+- Tenants write from a second test Gmail account (`SIM_TENANT_EMAIL`,
+  `SIM_TENANT_PASSWORD`), never from a personal or client address.
+- If the operator mailbox is an older account that also gets other mail, set
+  `INBOUND_SENDER_ALLOWLIST` to the tenant account (and your own address for
+  hand-written mail). Every other sender is skipped (`sender_not_allowed` in the
+  poller log) and never stored, sent to the LLM or answered. Mark old unread mail
+  as read first: the poller only fetches unread mail, and an allowlist keeps the
+  rest out but does not tidy the inbox. `npm run session` prints the list it uses.
+- `logs/simulation.jsonl` records every simulated email with what was expected;
+  `--seed` replays the same batch.
+- The report's "Disagreements" list is the work: for each line decide whether the
+  system or the expectation is wrong, and fix the one that is.
+
+### 8.2 Weekly disruption drill (pick one)
+
+| Drill | How | Expected |
+|---|---|---|
+| LLM down | stop the gateway, send 2 emails, wait 5 minutes, start it, replay the DLQ (§4.6) | retries, DLQ, a CRITICAL alert email, nothing lost |
+| Worker killed mid-run | Ctrl+C the session while emails are arriving, start it again | runs resume; no step is repeated; no duplicate replies |
+| Database restart | `docker restart operator-platform-db` during a session | poller and worker log errors, then carry on |
+| Mailbox read by a person | open a new tenant email in Gmail before the poller sees it | it is missed: confirms why the mailbox must be dedicated |
+
+### 8.3 Continuous run (once per system)
+
+Turn sleep off and leave `npm run session` running for 24 to 72 hours with a few
+emails a day. The session checks alerts every 15 minutes and emails
+`OPS_ALERT_EMAILS`, like the server's cron. This is the only way the 24-hour HITL
+expiry, reminders for alerts that stay active, and alerts while nobody watches get
+exercised before a server exists.
+
+Backups and retention are not scheduled by the session: they run against the
+production stack. Drill them in the production rehearsal (§7.5) with
+`scripts/backup.sh` and `scripts/restore-check.sh`.
