@@ -165,6 +165,7 @@ Tanpa E1–E4, hanya workstream A, D, dan E yang bisa dikerjakan.
 - Estimasi: 0,5 hari. Bergantung: C1–C6, D1–D4.
 
 **T-F2 — Operasikan sampai volume cukup dan ukur**
+- Selama belum ada pengguna nyata, T-F2 dijalankan sebagai **pilot simulasi** di laptop (ADR-0009): 100 permintaan dari `npm run simulate` dan email manual, 14 hari dengan sesi uji, satu uji gangguan per minggu, satu run kontinu 24–72 jam. Hasilnya diberi label simulasi.
 - Selesai bila: minimal 100 permintaan nyata **dan** minimal 14 hari kalender. Bila setelah 30 hari volume masih < 100, review tetap dilakukan dan kekurangan volume dicatat sebagai batasan (ADR-0006).
 - Hasil: data nyata dari satu mailbox: jumlah email, AC-5 (p95 dan rasio ≤ 120 s), rasio auto-triage, `needs_info`, HITL, duplikat dicegah, biaya LLM.
 - Berkas: `docs/reports/pilot-30d.md` (diisi dari SQL, bukan kesan).

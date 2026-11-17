@@ -75,7 +75,7 @@ Profil perusahaan target (dari dokumen riset, diperlakukan sebagai **filter awal
 | S3 | Inbound Lead / Work-Order Intake & Triage | Kandidat, belum disepakati | Tumpang tindih parsial dengan S1; jangan dibangun sebelum batasnya jelas |
 | S4 | Vendor & Procurement (RFQ/PO) | Kandidat jangka panjang | Kompleksitas negosiasi dan dokumen tinggi |
 
-Aturan: **satu sistem pada satu waktu untuk klien**. Sistem berikutnya boleh mulai dibangun selama pilot sistem sebelumnya berjalan, tetapi tidak dipilot, dijual, atau di-deploy ke klien sebelum sesi pembelajaran sistem sebelumnya selesai dan milestone-nya disetujui. Pilot selesai berdasarkan volume (minimal 100 permintaan nyata dan 14 hari), bukan kalender. Lihat ADR-0006.
+Aturan: **satu sistem pada satu waktu untuk klien**. Sistem berikutnya boleh mulai dibangun selama pilot sistem sebelumnya berjalan, tetapi tidak dipilot, dijual, atau di-deploy ke klien sebelum sesi pembelajaran sistem sebelumnya selesai dan milestone-nya disetujui. Pilot selesai berdasarkan volume (minimal 100 permintaan nyata dan 14 hari), bukan kalender. Lihat ADR-0006. Selama belum ada pengguna nyata, pilot nyata diganti **pilot simulasi** di laptop (100 permintaan dari penyewa simulasi dan email manual, 14 hari dengan sesi uji, uji gangguan mingguan), dan VPS baru disewa setelah semua sistem disimulasikan atau ada pengguna nyata. Lihat ADR-0009.
 
 ## 8. Kriteria Keberhasilan
 

@@ -1,6 +1,6 @@
 # Decision Summary
 
-Eight decisions shaped the current implementation and how it reaches a client. Each has a full record in [`adr/`](adr/), written in Indonesian. This page is the English door into them: what was decided, why, and what it cost.
+Nine decisions shaped the current implementation and how it reaches a client. Each has a full record in [`adr/`](adr/), written in Indonesian. This page is the English door into them: what was decided, why, and what it cost.
 
 ---
 
@@ -97,3 +97,15 @@ Eight decisions shaped the current implementation and how it reaches a client. E
 **Rejected.** Staying with `curl` (fails the pilot criterion). A single-page app (build step, browser JavaScript, larger attack surface for a few forms). Slack or WhatsApp approvals (ADR-0005's reasons stand). A session table (tokens already give identity, role and revocation). Letting the cookie drive the JSON API (cross-site exposure for no need).
 
 **Cost.** The pages need HTTPS outside localhost (T-C3). A personal token sits in a browser cookie for eight hours. Times are shown in UTC. No search, attachments or paging beyond 100 requests yet.
+
+---
+
+## ADR-0009 — Simulated pilot on a laptop; VPS after every system is simulated
+
+**Decision.** While there is no real user, a system counts as done after a simulated pilot on a laptop: at least 100 requests from the tenant simulator (`npm run simulate`) plus hand-written emails, spread over at least 14 days of test sessions, one disruption drill a week, the weekly report, and a written milestone decision. The VPS is rented when every planned system has finished its simulated pilot, or when a real user appears, whichever comes first. Each finished system also gets a production-compose rehearsal and one continuous 24–72 hour run on the laptop. One system at a time still holds. ADR-0006's real-volume pilot returns as soon as there is a real user.
+
+**Why.** The owner chose not to look for clients yet, judging that none would trust a system without a track record, and tests one to two hours a day. The first real-mailbox test on a laptop still found two bugs that 194 tests had missed, and the laptop can run the full production stack.
+
+**Rejected.** Looking for clients now. Renting a VPS now for 24-hour testing (monthly cost, no users). Testing without targets (no evidence). Rehearsing deployment only once at the very end (every server problem at once).
+
+**Cost.** The evidence is simulated: any claim must say so. The simulator is a guess at tenant behaviour, so hand-written emails stay mandatory. The laptop LLM gateway stays a dependency until the final rehearsal, and server-only behaviour (public certificates, sender reputation, weeks of uptime) is untested until the VPS.

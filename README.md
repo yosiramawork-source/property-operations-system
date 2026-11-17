@@ -105,7 +105,7 @@ fixtures/
   golden/                     20 extraction cases for prompt evaluation
 scripts/                      migrate, poller, worker, serve, seed, demo, eval, alerts
 docs/
-  adr/                        Architecture decision records 0001–0008
+  adr/                        Architecture decision records 0001–0009
   plans/                      The phase 1a implementation plan
   reports/                    What was built, what was verified, what is missing
   runbooks/                   Operational procedures (English)
@@ -129,7 +129,7 @@ The career profile is kept **outside** this repository on purpose: it is persona
 |---|---|
 | [`docs/README.md`](docs/README.md) | Entry point: status, reading order, language policy |
 | [`docs/architecture-overview.md`](docs/architecture-overview.md) | The architecture in one page (English) |
-| [`docs/decisions-summary.md`](docs/decisions-summary.md) | The eight decisions and what was rejected (English) |
+| [`docs/decisions-summary.md`](docs/decisions-summary.md) | The nine decisions and what was rejected (English) |
 | [`context/prd.md`](context/prd.md) | Why the platform exists, for whom, scope, roadmap, success criteria |
 | [`context/architecture.md`](context/architecture.md) | Layers, shared components, stack and the reasons behind it |
 | [`context/design.md`](context/design.md) | Event envelope, state machine, error taxonomy, HITL, testing strategy |
@@ -153,7 +153,7 @@ Documentation is treated as part of the engineering: if a document and the code 
 | S3 | Inbound lead / work-order intake | Candidate, unspecified |
 | S4 | Vendor & procurement (RFQ/PO) | Candidate, unspecified |
 
-One system at a time in front of a client. The next system may be built while the previous one is in pilot, but it is not piloted, sold, or deployed until the previous one has handled enough real volume to prove it is reliable (at least 100 real requests and 14 days — [ADR-0006](docs/adr/0006-pilot-berbasis-volume-dan-vps-di-akhir.md)).
+One system at a time in front of a client. The next system may be built while the previous one is in pilot, but it is not piloted, sold, or deployed until the previous one has handled enough real volume to prove it is reliable (at least 100 real requests and 14 days — [ADR-0006](docs/adr/0006-pilot-berbasis-volume-dan-vps-di-akhir.md)). Until there is a real user, each system runs a simulated pilot on a laptop instead, with generated tenant emails, and is labelled as such ([ADR-0009](docs/adr/0009-pilot-simulasi-di-laptop.md)).
 
 ## Guiding decisions
 
