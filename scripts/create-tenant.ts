@@ -49,6 +49,7 @@ try {
       queueUrl,
       coordinatorEmails: config.mail.coordinatorEmails,
       propertyManagerEmails: (arg('pm-emails') ?? '').split(',').map((v) => v.trim().toLowerCase()).filter(Boolean),
+      selfAddresses: config.mail.selfAddresses,
       actor,
     });
     return { tenant, s1 };

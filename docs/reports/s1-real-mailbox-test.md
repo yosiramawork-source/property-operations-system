@@ -45,6 +45,8 @@ MR-2026-0006 sendiri diputuskan **sebelum** perbaikan 2, jadi ia tetap `triage_r
 | Notifikasi otomatis dari Google/penyedia ke alamat masuk akan diperlakukan sebagai permintaan | Balasan otomatis ke alamat `no-reply` | Pertimbangkan filter L1 untuk pengirim `no-reply` |
 | Gateway LLM di laptop menjadi titik gagal tunggal | Terbukti mati di tengah uji | Sudah tercatat di ADR-0007: di server, gateway ikut dipasang atau API provider dipakai langsung |
 
+**Ditemukan 16 November oleh alert sendiri:** `coordinator_emails` diarahkan ke alamat sistem (keputusan setup §1, supaya tidak ada email ke orang lain). Notifier menolak mengirim ke alamatnya sendiri (pencegah loop), sehingga langkah `notify` MR-2026-0006 gagal permanen dan masuk DLQ setelah email konfirmasi terkirim. Sesi berikutnya langsung melaporkan `dlq_unresolved` lewat email. Diperbaiki dengan alias `+coordinator` pada akun uji yang sama lalu run diproses ulang: COMPLETED, konfirmasi tidak terkirim dua kali. Ditambahkan pemeriksaan di awal: `npm run tenant` menolak coordinator yang sama dengan `SELF_ADDRESSES`, dan `npm run session` memperingatkannya.
+
 ## 5. Dampak pada checklist go-live
 
 Diperbarui di `docs/runbooks/s1-go-live-checklist.md`: B1, B3, B4, dan F2 sekarang punya bukti dari mailbox Gmail sungguhan (akun uji, di laptop). Kolom "di server" tetap kosong sampai VPS ada.

@@ -75,5 +75,9 @@ test('onboarding: missing addresses, a bad slug, timezone or link are refused', 
   await assert.rejects(createTenant(db, { ...tenant, timezone: 'Mars/Olympus' }), /unknown timezone/);
   await createTenant(db, tenant);
   await assert.rejects(enableS1(db, { ...s1, coordinatorEmails: [] }), /coordinator email is required/);
+  await assert.rejects(
+    enableS1(db, { ...s1, coordinatorEmails: ['Maintenance@Client.example'], selfAddresses: ['maintenance@client.example'] }),
+    /system's own address/,
+  );
   await assert.rejects(db.tx((tx) => enableS1(tx, { ...s1, queueUrl: 'not a url' })), /invalid s1-maintenance config/);
 });

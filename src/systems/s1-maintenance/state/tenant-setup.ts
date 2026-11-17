@@ -15,11 +15,21 @@ export async function enableS1(
     queueUrl: string;
     coordinatorEmails: string[];
     propertyManagerEmails: string[];
+    /** The system's own addresses (SELF_ADDRESSES); alerts can never be sent there. */
+    selfAddresses?: string[];
     actor: string;
   },
 ): Promise<'created' | 'exists'> {
   if (input.coordinatorEmails.length === 0) {
     throw new Error('at least one coordinator email is required (COORDINATOR_EMAILS): HITL alerts must reach a person');
+  }
+  // The notifier refuses to mail its own address (no mail loops), so such a
+  // coordinator would only be discovered when a run lands in the DLQ. Found in
+  // the first real-mailbox test, 15 November 2026.
+  const own = new Set((input.selfAddresses ?? []).map((address) => address.toLowerCase()));
+  const loops = [...input.coordinatorEmails, ...input.propertyManagerEmails].filter((address) => own.has(address.toLowerCase()));
+  if (loops.length > 0) {
+    throw new Error(`${loops.join(', ')} is the system's own address (SELF_ADDRESSES): alerts cannot be sent there; use another address or a +alias`);
   }
   const config = {
     thresholds: DEFAULT_THRESHOLDS,
