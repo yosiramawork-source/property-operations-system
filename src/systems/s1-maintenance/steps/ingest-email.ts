@@ -82,6 +82,7 @@ export async function ingestEmail(
   const decision = classifyInbound(email, {
     addresses: deps.config.mail.selfAddresses,
     maxAttachmentBytes: deps.config.mail.maxAttachmentBytes,
+    allowedSenders: deps.config.mail.senderAllowlist,
   });
   if (!decision.accept) return { kind: 'skipped', reason: decision.reason };
 

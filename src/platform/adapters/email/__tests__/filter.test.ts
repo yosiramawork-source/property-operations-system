@@ -59,3 +59,28 @@ test('filter: drops oversize attachments', async () => {
   const decision = classifyInbound(email, { addresses: [], maxAttachmentBytes: 10 });
   assert.equal(decision.accept ? null : decision.reason, 'oversize');
 });
+
+test('filter: an empty sender allowlist accepts every sender', async () => {
+  const email = await load('01-plain.eml');
+  email.from = { address: 'anyone@example.org', name: null };
+  assert.deepEqual(classifyInbound(email, { ...SELF, allowedSenders: [] }), { accept: true });
+});
+
+test('filter: a sender allowlist drops everyone else, case-insensitively', async () => {
+  const options = { ...SELF, allowedSenders: [' Tenant@Example.org '] };
+  const email = await load('01-plain.eml');
+  email.from = { address: 'tenant@example.org', name: null };
+  assert.deepEqual(classifyInbound(email, options), { accept: true });
+
+  email.from = { address: 'no-reply@accounts.example.net', name: null };
+  const decision = classifyInbound(email, options);
+  assert.equal(decision.accept, false);
+  assert.equal(decision.accept ? null : decision.reason, 'sender_not_allowed');
+});
+
+test('filter: our own address is still "self" even when it is on the allowlist', async () => {
+  const email = await load('01-plain.eml');
+  email.from = { address: 'maintenance@example.com', name: null };
+  const decision = classifyInbound(email, { ...SELF, allowedSenders: ['maintenance@example.com'] });
+  assert.equal(decision.accept ? null : decision.reason, 'self');
+});

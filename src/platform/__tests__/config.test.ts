@@ -57,6 +57,7 @@ test('config: defaults are the documented ones', () => {
   assert.equal(config.internalApiPort, 8787);
   assert.equal(config.llm.mode, 'fake');
   assert.deepEqual(config.mail.selfAddresses, []);
+  assert.deepEqual(config.mail.senderAllowlist, [], 'no allowlist: every sender is accepted');
 });
 
 test('config: address lists are trimmed and lowercased', () => {
@@ -65,6 +66,11 @@ test('config: address lists are trimmed and lowercased', () => {
     SELF_ADDRESSES: ' Maintenance@Example.com ,, ops@example.com ',
   });
   assert.deepEqual(config.mail.selfAddresses, ['maintenance@example.com', 'ops@example.com']);
+});
+
+test('config: INBOUND_SENDER_ALLOWLIST is read as a trimmed, lowercased list', () => {
+  const config = loadConfig({ ...base, INBOUND_SENDER_ALLOWLIST: ' Tenant@Example.org, ,ops@example.com' });
+  assert.deepEqual(config.mail.senderAllowlist, ['tenant@example.org', 'ops@example.com']);
 });
 
 test('config: openai llm mode requires base url and key', () => {

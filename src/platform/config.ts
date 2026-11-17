@@ -25,6 +25,8 @@ export type MailConfig = {
   selfAddresses: string[];
   coordinatorEmails: string[];
   maxAttachmentBytes: number;
+  /** INBOUND_SENDER_ALLOWLIST: empty accepts every sender (see adapters/email/filter.ts). */
+  senderAllowlist: string[];
 };
 export type LlmConfig = {
   mode: 'fake' | 'openai';
@@ -76,6 +78,7 @@ const EnvSchema = z.object({
   SELF_ADDRESSES: z.string().default(''),
   COORDINATOR_EMAILS: z.string().default(''),
   OPS_ALERT_EMAILS: z.string().default(''),
+  INBOUND_SENDER_ALLOWLIST: z.string().default(''),
   LLM_MODE: z.enum(['fake', 'openai']).default('fake'),
   LLM_BASE_URL: z.string().optional(),
   LLM_API_KEY: z.string().optional(),
@@ -184,6 +187,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       selfAddresses: splitList(e.SELF_ADDRESSES),
       coordinatorEmails: splitList(e.COORDINATOR_EMAILS),
       maxAttachmentBytes: e.MAX_ATTACHMENT_BYTES,
+      senderAllowlist: splitList(e.INBOUND_SENDER_ALLOWLIST),
     },
     llm: {
       mode: e.LLM_MODE,

@@ -7,13 +7,22 @@ export type SkipReason =
   | 'no_message_id'
   | 'list'
   | 'bounce'
-  | 'oversize';
+  | 'oversize'
+  | 'sender_not_allowed';
 
 export type FilterDecision = { accept: true } | { accept: false; reason: SkipReason; detail?: string };
 
 export type FilterOptions = {
   addresses: string[];
   maxAttachmentBytes?: number;
+  /**
+   * INBOUND_SENDER_ALLOWLIST. Empty: every sender is accepted (normal
+   * operation). Not empty: only these senders become work; anyone else is
+   * dropped before anything is stored or answered. For a mailbox that also
+   * receives other mail (a simulated pilot on an older account, ADR-0009), or
+   * to open a pilot to a few tenants first.
+   */
+  allowedSenders?: string[];
 };
 
 const BOUNCE_SENDERS = ['mailer-daemon@', 'postmaster@'];
@@ -29,6 +38,11 @@ export function classifyInbound(email: InboundEmail, options: FilterOptions): Fi
   const selfAddresses = new Set(options.addresses.map((value) => value.trim().toLowerCase()));
   if (email.from.address && selfAddresses.has(email.from.address)) {
     return { accept: false, reason: 'self', detail: email.from.address };
+  }
+
+  const allowed = new Set((options.allowedSenders ?? []).map((value) => value.trim().toLowerCase()).filter(Boolean));
+  if (allowed.size > 0 && !allowed.has(email.from.address.toLowerCase())) {
+    return { accept: false, reason: 'sender_not_allowed', detail: email.from.address };
   }
 
   const autoSubmitted = (email.autoSubmitted ?? '').toLowerCase().trim();
