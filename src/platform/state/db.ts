@@ -4,6 +4,7 @@
  * (context/rules.md §3.2, migrations hold `FOR UPDATE SKIP LOCKED` claims).
  */
 import pg from 'pg';
+import { log } from '../observability/logger.ts';
 
 const { Pool } = pg;
 
@@ -41,6 +42,16 @@ export function createDb(connectionString: string): Db {
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 10_000,
     options: '-c statement_timeout=30000',
+  });
+
+  // An idle pooled connection that the server closes (a database restart, a
+  // network drop) is reported as an 'error' event on the pool. Unhandled, that
+  // event kills the process: in the chaos tests of 18 November 2026 a
+  // `docker restart` of the database took the worker and the poller down with
+  // it. The pool already drops the dead client; the next query opens a new one,
+  // and a query that was in flight fails and is retried like any other.
+  pool.on('error', (error: Error & { code?: string }) => {
+    log('warn', 'db.idle_connection_lost', { code: error.code ?? null, error: error.message });
   });
 
   return {
