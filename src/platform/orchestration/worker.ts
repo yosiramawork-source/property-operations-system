@@ -235,3 +235,14 @@ export async function runOnce(
 }
 
 export type { RunStatus };
+
+/**
+ * How long the worker waits before its next tick. After a failed tick (the
+ * database is down, for instance) the wait doubles up to `maxMs`, instead of
+ * retrying, and logging, every two seconds: chaos test C4 (18 November 2026)
+ * produced 136 identical error lines in a five-minute outage.
+ */
+export function nextTickDelayMs(consecutiveFailures: number, baseMs: number, maxMs: number = 60_000): number {
+  if (consecutiveFailures <= 0) return baseMs;
+  return Math.min(baseMs * 2 ** consecutiveFailures, maxMs);
+}

@@ -3,7 +3,8 @@ import { afterEach, beforeEach, test } from 'node:test';
 import { resetDb, seedTenant, testDb } from '../../../platform/state/__tests__/test-db.ts';
 import type { Db } from '../../../platform/state/db.ts';
 import type { Pipeline, StepContext } from '../../../platform/orchestration/types.ts';
-import { runOnce } from '../../../platform/orchestration/worker.ts';
+import { nextTickDelayMs, runOnce } from '../../../platform/orchestration/worker.ts';
+import { closeDlq, listOpenDlq, replayDlq, settleReplayed } from '../../../platform/orchestration/dlq.ts';
 import { getTenantContext } from '../../../platform/tenancy/tenant-context.ts';
 import { ingestEmail } from '../steps/ingest-email.ts';
 import { mergeFollowupStep } from '../steps/merge-followup.ts';
@@ -211,4 +212,55 @@ test('worker: once told to stop, it finishes the run in hand and claims no more'
     [TENANT],
   );
   assert.equal(waiting.length, 1);
+});
+
+test('dlq: a failed run is listed, replayed after the fix, and closed once it finishes', async () => {
+  const config = testConfig();
+  const h = harness(db, config);
+  await ingestEmail({ db, config }, await loadEmail('01-plain.eml'));
+  const deps = { db, config, llm: h.llm, mail: h.mail };
+  const step = (fail: boolean): Pipeline => ({
+    systemKey: 's1-maintenance',
+    eventType: 'maintenance.request.received',
+    steps: [{ name: 'prepare', async run() { if (fail) throw new Error('cannot read properties of undefined'); return { kind: 'done', output: {} }; } }],
+  });
+
+  await runOnce(deps, [step(true)], { limit: 1 });
+  const open = await listOpenDlq(db);
+  assert.equal(open.length, 1);
+
+  assert.deepEqual(await replayDlq(db, { target: 'all', actor: 'ops@example.com' }), [open[0]!.runId]);
+  assert.equal((await listOpenDlq(db)).length, 0, 'a replayed item no longer needs a person');
+  assert.equal(await settleReplayed(db), 0, 'not closed while the run is still waiting to run');
+
+  const outcomes = await runOnce(deps, [step(false)], { limit: 1 });
+  assert.equal(outcomes[0]!.status, 'COMPLETED');
+  assert.equal(await settleReplayed(db), 1);
+
+  const audit = await db.query<{ action: string; actor_id: string }>('SELECT action, actor_id FROM audit_log WHERE action LIKE $1', ['dlq.%']);
+  assert.deepEqual(audit, [{ action: 'dlq.replay', actor_id: 'ops@example.com' }]);
+});
+
+test('dlq: a run that should not run again is closed with a reason, not replayed', async () => {
+  const config = testConfig();
+  const h = harness(db, config);
+  await ingestEmail({ db, config }, await loadEmail('01-plain.eml'));
+  const broken: Pipeline = {
+    systemKey: 's1-maintenance',
+    eventType: 'maintenance.request.received',
+    steps: [{ name: 'prepare', async run() { throw new Error('cannot read properties of undefined'); } }],
+  };
+  await runOnce({ db, config, llm: h.llm, mail: h.mail }, [broken], { limit: 1 });
+  const [entry] = await listOpenDlq(db);
+
+  assert.deepEqual(await replayDlq(db, { target: 'run_does_not_exist', actor: 'ops@example.com' }), []);
+  assert.equal(await closeDlq(db, { runId: entry!.runId!, actor: 'ops@example.com', reason: 'test email, not a request' }), 1);
+  assert.equal((await listOpenDlq(db)).length, 0);
+  const run = await db.query<{ status: string }>('SELECT status FROM workflow_runs WHERE id = $1', [entry!.runId]);
+  assert.equal(run[0]!.status, 'FAILED_TERMINAL', 'closing does not run it again');
+});
+
+test('worker: after failed ticks the wait doubles up to a minute, and resets on success', () => {
+  assert.equal(nextTickDelayMs(0, 2_000), 2_000);
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map((n) => nextTickDelayMs(n, 2_000)), [4_000, 8_000, 16_000, 32_000, 60_000, 60_000, 60_000]);
 });

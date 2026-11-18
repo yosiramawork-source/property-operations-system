@@ -22,6 +22,7 @@
     "session": "node scripts/dev-session.ts",
     "simulate": "node scripts/simulate-tenants.ts",
     "push": "node scripts/push.ts",
+    "dlq": "node scripts/dlq.ts",
     "worker": "node scripts/worker.ts",
     "poller": "node scripts/poll-email.ts",
     "serve": "node scripts/serve.ts",

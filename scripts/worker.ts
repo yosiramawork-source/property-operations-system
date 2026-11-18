@@ -2,7 +2,7 @@ import { loadConfig } from '../src/platform/config.ts';
 import { createDb } from '../src/platform/state/db.ts';
 import { createProvider } from '../src/platform/llm/index.ts';
 import { createSmtpSender } from '../src/platform/adapters/email/smtp-sender.ts';
-import { runOnce } from '../src/platform/orchestration/worker.ts';
+import { nextTickDelayMs, runOnce } from '../src/platform/orchestration/worker.ts';
 import { PIPELINES } from '../src/systems/s1-maintenance/steps/pipeline.ts';
 import { log } from '../src/platform/observability/logger.ts';
 import { errorMessage } from '../src/shared/errors.ts';
@@ -27,6 +27,7 @@ const mail = createSmtpSender(config.mail.smtp ?? {
 
 const intervalMs = Number(process.env.WORKER_INTERVAL_MS ?? 2_000);
 let stopping = false;
+let failures = 0;
 
 process.on('SIGTERM', () => {
   stopping = true;
@@ -47,12 +48,16 @@ while (!stopping) {
         steps: outcome.stepsRun.join(','),
       });
     }
+    if (failures > 0) log('info', 'worker.recovered', { after_failed_ticks: failures });
+    failures = 0;
   } catch (error) {
+    failures += 1;
     log('error', 'worker.tick_failed', {
       error: errorMessage(error),
+      next_try_in_ms: nextTickDelayMs(failures, intervalMs),
     });
   }
-  await new Promise((resolve) => setTimeout(resolve, intervalMs));
+  await new Promise((resolve) => setTimeout(resolve, nextTickDelayMs(failures, intervalMs)));
 }
 
 await db.close();

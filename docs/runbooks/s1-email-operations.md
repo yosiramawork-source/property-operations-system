@@ -191,6 +191,15 @@ Symptom: runs in `RETRY_SCHEDULED`, `workflow_steps.error_class = 'transient'`.
 - After the third failure the run becomes `FAILED_TERMINAL` and a row lands in `dlq_items`.
 - Replay after recovery:
 
+```bash
+npm run dlq                                                   # what still needs a person
+npm run dlq -- replay <run_id|all> --actor you@example.com    # run it again after the fix
+npm run dlq -- close <run_id> --actor you@example.com --reason "why"   # never run it again
+```
+
+Each replay and close is written to `audit_log` with the actor, and `npm run dlq` closes
+the items of replayed runs that have finished. The same by hand, if the script cannot run:
+
 ```sql
 UPDATE workflow_runs SET status = 'READY', failure_class = NULL, failure_reason = NULL,
        next_retry_at = NULL WHERE id = 'run_...';
@@ -198,7 +207,8 @@ UPDATE dlq_items SET replayed_at = now(), replay_count = replay_count + 1 WHERE 
 ```
 
 While a row sits in `dlq_items` with neither `replayed_at` nor `resolved_at`, `scripts/alerts.ts`
-reports `dlq_unresolved` as critical. If the run should not be replayed, close the item instead:
+reports `dlq_unresolved` as critical. If the run should not be replayed, close the item instead
+(`npm run dlq -- close`, or by hand):
 
 ```sql
 UPDATE dlq_items SET resolved_at = now() WHERE run_id = 'run_...';
