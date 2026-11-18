@@ -36,7 +36,7 @@ Nine decisions shaped the current implementation and how it reaches a client. Ea
 
 **Rejected.** Provider webhooks (Mailgun/Postmark/SendGrid) — they require DNS control the client does not grant yet. Gmail API + OAuth2 — more code and a consent flow for the same one mailbox. Waiting for WhatsApp — that would defer all learning until a business number exists.
 
-**Cost.** Up to 30 seconds of intake latency, which eats into the 2-minute response target. Messages are re-fetched on every poll; idempotency is what prevents duplicates, and ignored messages will be re-read until volume makes it worth optimising. Messages are deliberately **not** marked `\Seen` before ingest succeeds.
+**Cost.** Up to 30 seconds of intake latency, which eats into the 2-minute response target. Idempotency on `Message-ID` is what prevents duplicates when a message is fetched twice. A message is marked `\Seen` only after ingest has settled it, never before (since 18 November 2026: until then nothing was ever marked, and the chaos tests showed every poller restart re-downloading the whole unread backlog).
 
 ---
 

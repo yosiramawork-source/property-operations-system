@@ -12,7 +12,7 @@ contractors and clients (`docs/working-agreements.md` §6).
 
 | Process | Command | Job |
 |---|---|---|
-| Poller | `node scripts/poll-email.ts` | Pulls unseen mail, filters, writes `events` + `workflow_runs` |
+| Poller | `node scripts/poll-email.ts` | Pulls unseen mail, filters, writes `events` + `workflow_runs`, then marks settled mail `\Seen` |
 | Worker | `node scripts/worker.ts` | Claims runs, executes steps, retries, quarantines |
 | HTTP | `node scripts/serve.ts` | Internal coordinator API on `INTERNAL_API_PORT` |
 | Alerts | `node scripts/alerts.ts` | One-shot check; cron/Task Scheduler runs it |
@@ -154,7 +154,7 @@ If one message cannot be ingested, the poller logs `email.ingest_failed` with it
 Symptom: poller logs `poller.tick_failed` with `AUTH`/`authentication`.
 1. Confirm the app password / OAuth token on the host.
 2. Update `.env`, restart the poller.
-3. No data is lost: unseen mail stays unseen (we never mark `\Seen`).
+3. No data is lost: the poller marks mail `\Seen` only after ingest, so whatever arrived during the outage is still unseen and is picked up after the restart.
 
 ### 4.2 Mailbox grows without being processed
 Symptom: `events` count flat, mailbox count rising.

@@ -20,7 +20,7 @@ Dua kenyataan mengubah itu:
 - **Fase 1a = email saja.** WhatsApp dipindahkan ke Fase 1b, tidak dibangun, tidak diklaim.
 - **Transport masuk: polling IMAP** ke satu mailbox khusus (mis. `maintenance@klien`), interval 30 detik, kredensial di `.env` host.
 - **Transport keluar: SMTP** dengan `Message-ID` yang kita buat sendiri, disimpan di `s1_notifications.provider_message_id`.
-- **Pesan tidak ditandai `\Seen`.** Ingest mendeduplikasi berdasarkan `Message-ID`; menandai seen sebelum ingest berhasil berisiko menghilangkan permintaan.
+- **Pesan ditandai `\Seen` hanya setelah ingest selesai** (tersimpan, terdeteksi duplikat, atau sengaja dilewati), tidak pernah sebelumnya. Ingest mendeduplikasi berdasarkan `Message-ID`; menandai seen sebelum ingest berhasil berisiko menghilangkan permintaan. *(Diubah 18 November 2026; sebelumnya: pesan tidak pernah ditandai `\Seen`. Lihat pembaruan di Konsekuensi.)*
 - **Bentuk data tidak dikhususkan untuk email**: `events.source`, `s1_requests.channel`, dan `MailSource` adalah antarmuka. Menambah WhatsApp berarti menambah adapter + filter, bukan menulis ulang pipeline.
 
 ## Alternatif yang ditolak
@@ -39,4 +39,5 @@ Dua kenyataan mengubah itu:
 - Kredensial mailbox adalah kredensial klien: hanya di secret host, tidak pernah di repo (`rules.md` §5.1).
 - Pesan yang sengaja diabaikan (auto-reply, bulk) akan diambil ulang setiap poll. Untuk volume fase 1a ini dapat diterima; ditinjau bila mailbox melewati beberapa ribu pesan.
   - *Pembaruan 13 November 2026:* poller kini mengingat, di memori proses saja, pesan yang sudah selesai ditangani (ter-ingest, duplikat, atau sengaja dilewati) dan tidak mengunduhnya lagi sampai proses di-restart. Mailbox tetap tidak diubah dan `\Seen` tetap tidak disetel, jadi keputusan di atas tidak berubah; setelah restart semua pesan unseen ditawarkan sekali lagi dan ingest mendeduplikasinya. Pesan yang gagal di-ingest tidak lagi menghentikan pesan di belakangnya.
+  - *Pembaruan 18 November 2026 (uji chaos C3, ADR-0009):* dengan sekitar 150 pesan belum dibaca, poll pertama setelah restart butuh 100 detik untuk mengunduh ulang semuanya, dan permintaan baru menunggu di belakangnya. Jumlah itu hanya bisa bertambah, karena tidak ada yang pernah ditandai dibaca. Sekarang poller menandai `\Seen` di awal poll berikutnya untuk pesan yang sudah diakui setelah ingest. Pesan yang gagal di-ingest atau ditujukan ke alamat tak dikenal tetap belum dibaca dan ditawarkan lagi. Crash di antara ingest dan penandaan hanya membuat pesan ditawarkan sekali lagi, lalu dideduplikasi. Mailbox tetap harus khusus: pesan yang dibuka orang sebelum poller melihatnya tetap terlewat.
 - Pemicu peninjauan: klien memberi kendali DNS atau nomor WhatsApp bisnis.
