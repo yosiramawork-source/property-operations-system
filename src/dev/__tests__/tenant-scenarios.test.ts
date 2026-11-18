@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { normalizeAddress, similarity } from '../../shared/text.ts';
+import { normalizeAddress } from '../../shared/text.ts';
+import { DUPLICATE_THRESHOLD, descriptionSimilarity } from '../../systems/s1-maintenance/domain/duplicate.ts';
 import { findLocationMentions } from '../../systems/s1-maintenance/domain/location-mentions.ts';
 import type { PropertyRow } from '../../systems/s1-maintenance/domain/property-match.ts';
 import { decideUrgency } from '../../systems/s1-maintenance/domain/urgency.ts';
@@ -82,6 +83,7 @@ test('scenarios: a duplicate repeats an earlier request closely enough for dupli
   for (const dup of of('duplicate')) {
     const original = batch.find((s) => s !== dup && s.kind !== 'duplicate' && dup.text.endsWith(s.text));
     assert.ok(original, dup.text);
-    assert.ok(similarity(dup.text, original.text) >= 0.72, `${similarity(dup.text, original.text)} ${dup.text}`);
+    const score = descriptionSimilarity(dup.text, original.text);
+    assert.ok(score >= DUPLICATE_THRESHOLD, `${score} ${dup.text}`);
   }
 });
