@@ -1,5 +1,6 @@
 import type { Db } from '../state/db.ts';
 import { lastBeat } from '../orchestration/heartbeat.ts';
+import { MAILBOX_UNREACHABLE_MINUTES, POLLER_STALE_MINUTES, pollerStatus } from './poller-status.ts';
 
 export type Kpi = {
   received: number;
@@ -184,6 +185,27 @@ export async function checkAlerts(db: Db, now: Date = new Date()): Promise<Alert
           heartbeat === null
             ? `${pendingCount} run(s) waiting and no worker heartbeat has ever been recorded`
             : `${pendingCount} run(s) waiting; last heartbeat ${Math.round(heartbeat.age_seconds)}s ago`,
+      });
+    }
+  }
+
+  // Layer 0: is the mailbox read at all? Everything above is computed from what
+  // reached the database, so a mailbox that cannot be read looks like a quiet
+  // day (chaos test C6, 18 November 2026). Only mailboxes a poller has ever
+  // reported on are checked.
+  for (const status of await pollerStatus(db, now)) {
+    if (status.attempt_age_minutes > POLLER_STALE_MINUTES) {
+      alerts.push({
+        code: 'poller_stale',
+        severity: 'critical',
+        detail: `nothing has tried to read ${status.mailbox} for ${Math.round(status.attempt_age_minutes)} min: the poller is not running`,
+      });
+    } else if (status.success_age_minutes === null || status.success_age_minutes > MAILBOX_UNREACHABLE_MINUTES) {
+      const since = status.success_age_minutes === null ? 'ever' : `${Math.round(status.success_age_minutes)} min`;
+      alerts.push({
+        code: 'mailbox_unreachable',
+        severity: 'critical',
+        detail: `${status.mailbox} could not be read for ${since}; last error: ${status.last_error ?? 'unknown'}`,
       });
     }
   }

@@ -31,7 +31,7 @@ export async function testDb(): Promise<Db> {
 export async function resetDb(db: Db): Promise<void> {
   // erasure_log, worker_heartbeats and ops_alert_state have no tenant FK on
   // purpose, so they are not reached by the cascade and must be truncated explicitly.
-  await db.query('TRUNCATE tenants, erasure_log, worker_heartbeats, ops_alert_state CASCADE');
+  await db.query('TRUNCATE tenants, erasure_log, worker_heartbeats, ops_alert_state, mail_poller_status CASCADE');
 }
 
 export type TenantSeed = {

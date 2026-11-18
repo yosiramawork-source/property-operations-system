@@ -141,3 +141,30 @@ test('alerts: a run in the DLQ is critical until it is replayed or resolved', as
   await db.query(`UPDATE dlq_items SET resolved_at = now() WHERE id = 'dlq_probe'`);
   assert.equal((await checkAlerts(db)).some((candidate) => candidate.code === 'dlq_unresolved'), false);
 });
+
+test('alerts: a mailbox that keeps failing is critical, a quiet one is not', async () => {
+  const now = new Date('2026-11-18T10:00:00Z');
+  await db.query(
+    `INSERT INTO mail_poller_status (mailbox, last_attempt_at, last_success_at, last_error) VALUES
+       ('imap:ok@example.com',     $1::timestamptz - interval '20 seconds', $1::timestamptz - interval '20 seconds', NULL),
+       ('imap:broken@example.com', $1::timestamptz - interval '30 seconds', $1::timestamptz - interval '25 minutes', 'Command failed: Invalid credentials (Failure)'),
+       ('imap:never@example.com',  $1::timestamptz - interval '30 seconds', NULL, 'Command failed')`,
+    [now],
+  );
+  const alerts = (await checkAlerts(db, now)).filter((a) => a.code === 'mailbox_unreachable');
+  assert.equal(alerts.length, 2);
+  assert.match(alerts[0]!.detail, /broken@example.com could not be read for 25 min; last error: Command failed: Invalid credentials/);
+  assert.match(alerts[1]!.detail, /never@example.com could not be read for ever/);
+  assert.equal(alerts[0]!.severity, 'critical');
+});
+
+test('alerts: a mailbox nobody has tried to read for ten minutes means the poller is gone', async () => {
+  const now = new Date('2026-11-18T10:00:00Z');
+  await db.query(
+    `INSERT INTO mail_poller_status (mailbox, last_attempt_at, last_success_at) VALUES ('imap:ok@example.com', $1::timestamptz - interval '12 minutes', $1::timestamptz - interval '12 minutes')`,
+    [now],
+  );
+  const codes = (await checkAlerts(db, now)).map((a) => a.code);
+  assert.ok(codes.includes('poller_stale'));
+  assert.ok(!codes.includes('mailbox_unreachable'), 'one alert per cause');
+});

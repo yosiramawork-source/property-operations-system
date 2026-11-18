@@ -3,7 +3,7 @@ import { afterEach, beforeEach, test } from 'node:test';
 import { FakeMailSender } from '../../adapters/email/smtp-sender.ts';
 import { resetDb, testDb } from '../../state/__tests__/test-db.ts';
 import type { Db } from '../../state/db.ts';
-import { notifyAlerts } from '../alert-notify.ts';
+import { notifyAlertCheckFailed, notifyAlerts } from '../alert-notify.ts';
 import type { Alert } from '../metrics.ts';
 
 let db: Db;
@@ -76,4 +76,18 @@ test('alert email: no recipients is a configuration error, not silence', async (
     notifyAlerts(db, new FakeMailSender(), { alerts: [dlq], recipients: [], deployment: 'tnt_x', now: t0 }),
     /OPS_ALERT_EMAILS is empty/,
   );
+});
+
+test('alert email: a check that cannot read the database still reaches the operator', async () => {
+  const mail = new FakeMailSender();
+  const result = await notifyAlertCheckFailed(mail, {
+    error: new Error('connect ECONNREFUSED 127.0.0.1:5433'),
+    recipients,
+    deployment: 'tnt_x',
+    now: t0,
+  });
+  assert.deepEqual(result, { code: 'database_unreachable', emailed: true });
+  assert.deepEqual(mail.sent.map((m) => m.to), recipients);
+  assert.equal(mail.sent[0]!.subject, '[tnt_x] CRITICAL: database_unreachable');
+  assert.match(mail.sent[0]!.text, /CRITICAL {2}database_unreachable: .*ECONNREFUSED/);
 });

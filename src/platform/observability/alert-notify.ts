@@ -1,6 +1,7 @@
 import type { MailSender } from '../adapters/email/smtp-sender.ts';
 import type { Db } from '../state/db.ts';
 import type { Alert } from './metrics.ts';
+import { errorMessage } from '../../shared/errors.ts';
 
 /**
  * T-C6: turns the alert list into email for the operator, without repeating
@@ -112,4 +113,46 @@ export async function notifyAlerts(
     }
   });
   return result;
+}
+
+/**
+ * The alert check itself could not read the database. Every other alert lives
+ * in the database, so without this an outage of the database is the one
+ * failure nobody hears about: in the chaos tests of 18 November 2026 the check
+ * simply crashed while the database was down.
+ *
+ * There is no state to deduplicate against (it lives in the database that is
+ * down), so this email goes out on every check, every 15 minutes, until the
+ * database answers again. The next normal check then reports whatever the
+ * outage left behind (waiting runs, a stale worker).
+ */
+export async function notifyAlertCheckFailed(
+  mail: MailSender,
+  input: { error: unknown; recipients: string[]; deployment: string; now?: Date },
+): Promise<{ code: 'database_unreachable'; emailed: boolean }> {
+  if (input.recipients.length === 0) {
+    throw new Error('OPS_ALERT_EMAILS is empty: an alert nobody receives is not an alert');
+  }
+  const now = input.now ?? new Date();
+  const reason = errorMessage(input.error);
+  const text = [
+    `Checked at ${now.toISOString()} on ${input.deployment}.`,
+    '',
+    'NEW',
+    `  CRITICAL  database_unreachable: the alert check could not read the database (${reason.slice(0, 200)}).`,
+    '',
+    'Nothing can be processed while the database is down; email waits in the mailbox and is picked up afterwards.',
+    'This email repeats on every check until the database answers again.',
+    '',
+    'What to do: docs/runbooks/s1-email-operations.md, section 4 (incident playbook).',
+  ].join('\n');
+  for (const to of input.recipients) {
+    await mail.send({
+      to,
+      subject: `[${input.deployment}] CRITICAL: database_unreachable`,
+      text,
+      messageId: `<ops-alert-db-${now.getTime()}-${encodeURIComponent(to)}@${input.deployment}>`,
+    });
+  }
+  return { code: 'database_unreachable', emailed: true };
 }

@@ -165,8 +165,11 @@ function startAll(): void {
     run.stderr?.on('data', (chunk: Buffer) => console.log(`[alerts] ${chunk.toString().trim()}`));
   };
   let alertTimer: NodeJS.Timeout | null = null;
+  let firstAlertTimer: NodeJS.Timeout | null = null;
   if (alertsOn) {
-    runAlerts();
+    // The first check waits two minutes: right at start the poller has not
+    // reported yet, and a check then would call it stale.
+    firstAlertTimer = setTimeout(runAlerts, 2 * 60_000);
     alertTimer = setInterval(runAlerts, 15 * 60_000);
   }
 
@@ -181,6 +184,7 @@ function startAll(): void {
     stopping = true;
     say('stopping poller, worker and pages...');
     if (alertTimer) clearInterval(alertTimer);
+    if (firstAlertTimer) clearTimeout(firstAlertTimer);
     for (const child of children) child.kill();
     setTimeout(() => process.exit(0), 2_000);
   };
