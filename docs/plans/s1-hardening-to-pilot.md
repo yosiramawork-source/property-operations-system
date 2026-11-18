@@ -246,7 +246,7 @@ Diperbarui 13 November 2026. "Selesai" berarti kode + tes + dokumen ada dan `npm
 | E3 | Selesai lokal — `scripts/weekly-report.ts`, angka PRD §8 tanpa narasi; diterima di Mailpit. Bukti di inbox sungguhan menunggu SMTP | `docs/reports/s1-stage2-pilot-readiness.md` §7, `weekly-report.test.ts` (3 tes) |
 | F1 | Disusun — `docs/runbooks/s1-go-live-checklist.md`; kolom "di server" dan tanda tangan masih kosong | — |
 | F2 | Fase laptop (ADR-0009) selesai 18 November 2026: 102+ permintaan, 13 percobaan chaos, 14 perbaikan, run kontinu dipersingkat atas keputusan pemilik. Pilot simulasi teratur di VPS belum | `docs/reports/s1-laptop-resilience.md` |
-| F3 | Keputusan milestone fase laptop: lulus dengan catatan (laporan §7). Milestone penuh setelah pilot di VPS | `docs/reports/s1-laptop-resilience.md` §7 |
+| F3 | Keputusan milestone fase laptop: lulus dengan catatan, disetujui pemilik 19 November 2026 (laporan §7). Milestone penuh setelah pilot di VPS | `docs/reports/s1-laptop-resilience.md` §7 |
 
 Uji mailbox sungguhan 15 November 2026 (laptop, akun Gmail uji): alur email nyata bekerja; dua bug ditemukan dan diperbaiki (migrasi 009; keputusan tanpa properti ditolak). Bukti: `docs/reports/s1-real-mailbox-test.md`.
 

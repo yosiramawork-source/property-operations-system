@@ -1,6 +1,6 @@
 # S1 — Uji ketahanan di laptop (beban + chaos)
 
-> **Status:** fase laptop ditutup 18 November 2026 pukul 20:41 atas keputusan pemilik (batas yang ia tetapkan: 21:30). Hasilnya **lulus dengan catatan** (§7). Semua 13 percobaan chaos dijalankan. Run kontinu dipersingkat menjadi sekitar 5 jam; uji 24 jam ke atas pindah ke fase VPS (ADR-0009, riwayat 18 November malam).
+> **Status:** fase laptop ditutup 18 November 2026 pukul 20:41 atas keputusan pemilik (batas yang ia tetapkan: 21:30). Hasilnya **lulus dengan catatan**, disetujui pemilik 19 November 2026 (§7). Semua 13 percobaan chaos dijalankan. Run kontinu dipersingkat menjadi sekitar 5 jam; uji 24 jam ke atas pindah ke fase VPS (ADR-0009, riwayat 18 November malam).
 > **Dasar:** ADR-0009 (direvisi 18 November), runbook `docs/runbooks/s1-email-operations.md` §8.
 > **Label:** semua angka di sini berasal dari **simulasi** (penyewa buatan dan akun Gmail uji), bukan pemakaian klien.
 
@@ -97,7 +97,7 @@ Yang **belum** terbukti secara langsung di laptop dan pindah ke fase VPS: uptime
 
 ## 7. Keputusan milestone fase laptop S1
 
-**Usulan: lulus dengan catatan.** Volume tercapai (116 permintaan), semua 13 percobaan chaos dijalankan dan lolos setelah perbaikan, dan setiap kegagalan yang ditemukan sudah diperbaiki dan diuji ulang atau dicatat sebagai sisa risiko. Sepanjang hari: 0 permintaan hilang, 0 work order ganda, 0 run macet. Satu-satunya email ganda adalah tanda terima pada C2 (worker dibunuh tepat saat SMTP mengirim; sisa risiko §5). Catatannya:
+**Keputusan: lulus dengan catatan.** Diusulkan 18 November, disetujui pemilik 19 November 2026. Volume tercapai (116 permintaan), semua 13 percobaan chaos dijalankan dan lolos setelah perbaikan, dan setiap kegagalan yang ditemukan sudah diperbaiki dan diuji ulang atau dicatat sebagai sisa risiko. Sepanjang hari: 0 permintaan hilang, 0 work order ganda, 0 run macet. Satu-satunya email ganda adalah tanda terima pada C2 (worker dibunuh tepat saat SMTP mengirim; sisa risiko §5). Catatannya:
 
 1. Dua keputusan kebijakan (§5: kategori kunci/pintu, kata kunci "bocor"/"asap") diambil sebelum pilot di VPS.
 2. Jadwal retry untuk putus jaringan diperpanjang sebelum fase VPS (§5, temuan C5).
