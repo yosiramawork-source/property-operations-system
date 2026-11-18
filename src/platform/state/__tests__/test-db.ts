@@ -42,10 +42,11 @@ export type TenantSeed = {
   thresholds?: Record<string, number>;
 };
 
+/** A tenant with S1 switched on; the inbound addresses belong to S1's row (ADR-0011). */
 export async function seedTenant(db: Db, seed: TenantSeed): Promise<void> {
   await db.query(
-    `INSERT INTO tenants (id, name, slug, timezone, locale, monthly_llm_cost_limit_usd, settings)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    `INSERT INTO tenants (id, name, slug, timezone, locale, monthly_llm_cost_limit_usd)
+     VALUES ($1, $2, $3, $4, $5, $6)`,
     [
       seed.id,
       `Tenant ${seed.id}`,
@@ -53,7 +54,6 @@ export async function seedTenant(db: Db, seed: TenantSeed): Promise<void> {
       'Australia/Sydney',
       seed.locale ?? 'en',
       seed.llmCostLimitUsd === undefined ? 50 : seed.llmCostLimitUsd,
-      JSON.stringify({ inbound_addresses: seed.inboundAddresses ?? ['maintenance@example.com'] }),
     ],
   );
   await db.query(
@@ -62,7 +62,10 @@ export async function seedTenant(db: Db, seed: TenantSeed): Promise<void> {
       `tns_${seed.id}`,
       seed.id,
       's1-maintenance',
-      JSON.stringify({ thresholds: seed.thresholds ?? {} }),
+      JSON.stringify({
+        inbound_addresses: seed.inboundAddresses ?? ['maintenance@example.com'],
+        thresholds: seed.thresholds ?? {},
+      }),
     ],
   );
 }

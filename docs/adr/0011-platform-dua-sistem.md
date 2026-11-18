@@ -1,6 +1,6 @@
 # ADR-0011 — Platform untuk dua sistem: alamat masuk per sistem, satu router email, kontrak baca antar sistem
 
-- **Status:** Diterima (18 November 2026), bersama ruang lingkup S2. Turunan teknis dari keputusan D1 dan D3 di ADR-0010. Belum diimplementasi (Task 1 rencana S2).
+- **Status:** Diterima (18 November 2026), bersama ruang lingkup S2. Turunan teknis dari keputusan D1 dan D3 di ADR-0010. Butir 1–4 diimplementasi 19 November 2026 (Task 1 rencana S2, migrasi 011); butir 5 dan 6 dibangun bersama S2 (Task 2 dan Task 7).
 - **Tanggal:** 18 November 2026
 - **Mengubah:** `context/architecture.md` §5–§6 (cara sistem berdiri di atas platform), `context/design.md` §3.2 (`TenantContext.systemKey` tidak lagi satu nilai), ADR-0003 (satu mailbox kini bisa melayani lebih dari satu sistem)
 
@@ -47,5 +47,5 @@ ADR-0010 D1 memilih satu mailbox dengan alamat plus untuk S2, dan D3 mengharuska
 - **Migrasi data konfigurasi:** alamat S1 pindah tempat. Migrasi harus bisa dijalankan berulang dan diuji terhadap database dev yang berisi data run 24 jam.
 - **`TenantContext.systemKey` menjadi string bebas** yang diisi dari registry, bukan satu nilai tetap di tipe (`context/design.md` §3.2 diperbarui pada pekerjaan yang sama).
 - **Aturan baru yang tertulis:** sistem tidak mengimpor kode sistem lain; data sistem lain hanya dibaca lewat view berversi.
-- **Email dengan alamat dua sistem diproses dua kali,** masing-masing oleh sistemnya. Contoh: invoice yang ditembuskan ke alamat maintenance juga menjadi permintaan S1, yang lalu bisa membalas vendor dengan pertanyaan klarifikasi. Kasus ini masuk katalog chaos S2 dan diputuskan ulang bila mengganggu.
+- **Email dengan alamat dua sistem diproses dua kali,** masing-masing oleh sistemnya. Contoh: invoice yang dikirim ke alamat invoice **dan** alamat maintenance sekaligus juga menjadi permintaan S1, yang lalu bisa membalas vendor dengan pertanyaan klarifikasi. Kasus ini masuk katalog chaos S2 dan diputuskan ulang bila mengganggu. Yang dipakai untuk memilah hanya alamat di kolom To, sama seperti S1 sebelumnya; alamat di Cc tidak membuat email masuk ke sistem mana pun (dicatat saat implementasi, 19 November 2026).
 - **Pemicu peninjauan:** sistem ketiga ditambahkan; klien nyata membutuhkan mailbox terpisah; atau view kontrak butuh versi kedua.

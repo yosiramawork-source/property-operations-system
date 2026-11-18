@@ -50,11 +50,12 @@ Aturan: sistem tidak pernah memindahkan invoice ke `exported` atau `rejected` se
 | Isi email | Yang dibuat |
 |---|---|
 | Satu atau lebih lampiran PDF | Satu event, satu run, dan satu invoice **per PDF**. `external_id = <Message-ID>#<sha256 PDF>` |
-| Tidak ada PDF | Satu invoice dari badan email (setelah kutipan balasan dibuang oleh normalisasi platform). `external_id = <Message-ID>` |
+| Tidak ada PDF | Satu invoice dari badan email (setelah kutipan balasan dibuang oleh normalisasi platform). `external_id = <Message-ID>#body` |
 | Lampiran selain PDF (gambar, Word, Excel) | Tidak dibaca. Dicatat di invoice sebagai lampiran yang tidak dibaca, supaya manusia tahu ada |
 
 Akibat aturan ini:
 
+- `external_id` S2 selalu berakhiran `#…`. S1 memakai Message-ID polos untuk event-nya, dan `events` unik per (tenant, sumber, `external_id`). Tanpa akhiran, email yang dikirim ke alamat S1 dan S2 sekaligus akan dianggap duplikat oleh sistem yang datang kedua (ditemukan saat Task 1, 19 November 2026).
 - Badan email yang menyertai PDF dianggap surat pengantar: tidak diekstrak, tetapi disimpan dan ditampilkan ke manusia. Satu-satunya pemakaiannya adalah pencarian nomor MR (§9.1).
 - PDF yang bukan invoice (syarat dan ketentuan, foto pekerjaan dalam PDF) tetap menjadi kandidat, lalu berakhir di antrean sebagai `not_an_invoice`. Lebih baik satu dokumen salah masuk antrean daripada satu invoice hilang.
 - Email ke alamat invoice yang ternyata tidak berisi invoice sama sekali tetap menjadi satu invoice `needs_review`. Tidak ada email yang dibuang diam-diam.

@@ -3,6 +3,7 @@ import { createDb } from '../src/platform/state/db.ts';
 import { newId } from '../src/shared/ids.ts';
 import { normalizeAddress } from '../src/shared/text.ts';
 import { DEFAULT_THRESHOLDS } from '../src/systems/s1-maintenance/domain/system-config.ts';
+import { S1_SYSTEM_KEY } from '../src/systems/s1-maintenance/system-key.ts';
 
 try {
   process.loadEnvFile();
@@ -24,23 +25,23 @@ const properties = [
 
 try {
   await db.query(
-    `INSERT INTO tenants (id, name, slug, timezone, locale, monthly_llm_cost_limit_usd, settings)
-     VALUES ($1, 'Development tenant', 'development', 'Australia/Sydney', 'en', 25, $2)
+    `INSERT INTO tenants (id, name, slug, timezone, locale, monthly_llm_cost_limit_usd)
+     VALUES ($1, 'Development tenant', 'development', 'Australia/Sydney', 'en', 25)
      ON CONFLICT (id) DO NOTHING`,
-    [
-      config.tenantId,
-      JSON.stringify({ inbound_addresses: config.mail.selfAddresses.length > 0 ? config.mail.selfAddresses : ['maintenance@example.com'] }),
-    ],
+    [config.tenantId],
   );
 
+  // Inbound addresses belong to the system, not the tenant (ADR-0011).
   await db.query(
     `INSERT INTO tenant_systems (id, tenant_id, system_key, config)
-     VALUES ($1, $2, 's1-maintenance', $3)
+     VALUES ($1, $2, $3, $4)
      ON CONFLICT (tenant_id, system_key) DO NOTHING`,
     [
       newId('tns'),
       config.tenantId,
+      S1_SYSTEM_KEY,
       JSON.stringify({
+        inbound_addresses: config.mail.selfAddresses.length > 0 ? config.mail.selfAddresses : ['maintenance@example.com'],
         thresholds: DEFAULT_THRESHOLDS,
         queue_url: `http://localhost:${config.internalApiPort}/internal/hitl`,
         coordinator_emails: config.mail.coordinatorEmails,

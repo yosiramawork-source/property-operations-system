@@ -3,7 +3,8 @@ import { createDb } from '../src/platform/state/db.ts';
 import { createProvider } from '../src/platform/llm/index.ts';
 import { createSmtpSender } from '../src/platform/adapters/email/smtp-sender.ts';
 import { nextTickDelayMs, runOnce } from '../src/platform/orchestration/worker.ts';
-import { PIPELINES } from '../src/systems/s1-maintenance/steps/pipeline.ts';
+import { pipelinesOf } from '../src/platform/system-module.ts';
+import { SYSTEMS } from '../src/systems/registry.ts';
 import { log } from '../src/platform/observability/logger.ts';
 import { errorMessage } from '../src/shared/errors.ts';
 
@@ -25,6 +26,8 @@ const mail = createSmtpSender(config.mail.smtp ?? {
   from: config.mail.selfAddresses[0] ?? 'maintenance@localhost',
 });
 
+// Every registered system's pipelines; a run is matched to its pipeline by event type (ADR-0011).
+const pipelines = pipelinesOf(SYSTEMS);
 const intervalMs = Number(process.env.WORKER_INTERVAL_MS ?? 2_000);
 let stopping = false;
 let failures = 0;
@@ -40,7 +43,7 @@ process.on('SIGINT', () => {
 
 while (!stopping) {
   try {
-    const outcomes = await runOnce({ db, config, llm, mail }, PIPELINES, { limit: 20, shouldStop: () => stopping });
+    const outcomes = await runOnce({ db, config, llm, mail }, pipelines, { limit: 20, shouldStop: () => stopping });
     for (const outcome of outcomes) {
       log('info', 'run.finished', {
         run_id: outcome.runId,

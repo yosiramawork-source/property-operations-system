@@ -29,14 +29,18 @@ Jika terjadi konflik antara dokumen ini dan `rules.md`, `rules.md` menang.
 │  │  ├─ adapters/           # adapter provider (quickbooks, xero, ghl, ...)
 │  │  ├─ hitl/               # pembuatan & keputusan tugas manusia
 │  │  ├─ observability/      # logger, tracer, metrik, alert
-│  │  └─ llm/                # router model, validasi output, cost ledger
+│  │  ├─ storage/            # penyimpanan lampiran di luar database (ADR-0011)
+│  │  ├─ llm/                # router model, validasi output, cost ledger
+│  │  └─ system-module.ts    # bentuk modul sistem yang dibaca worker, poller, server
 │  ├─ systems/
+│  │  ├─ registry.ts         # daftar sistem yang dijalankan deployment ini (ADR-0011)
 │  │  └─ s1-maintenance/     # kode sistem pertama
+│  │     ├─ system.ts        # modul S1: pipeline, handler email, rute
 │  │     ├─ domain/          # aturan bisnis & state machine
 │  │     ├─ steps/           # langkah orkestrasi
 │  │     └─ __tests__/
 │  └─ shared/                # tipe & util lintas, tanpa dependensi ke systems/*
-├─ migrations/               # SQL migrasi berurutan (001–009)
+├─ migrations/               # SQL migrasi berurutan (001–011)
 ├─ scripts/                  # utilitas dev & operasi (worker, poller, migrate, demo, eval)
 ├─ fixtures/                 # email contoh + golden dataset untuk evaluasi
 ├─ data/                     # artefak runtime lokal (di-ignore git)
@@ -93,12 +97,14 @@ Setiap eksekusi membawa konteks tenant yang eksplisit; tidak ada kode yang "mene
 ```ts
 type TenantContext = {
   tenantId: string;
-  systemKey: "s1-maintenance";
+  systemKey: string;              // dari tenant_systems.system_key, mis. "s1-maintenance"
   locale: string;
   timezone: string;
   limits: { monthlyLlmCostUsd: number; maxRetries: number };
 };
 ```
+
+Email masuk menemukan tenant **dan** sistemnya dari alamat tujuan (kolom To): `resolveInboundAddress` mencari satu pasangan (tenant, sistem) yang memuat alamat itu di `tenant_systems.config.inbound_addresses`. Router email platform (`src/platform/adapters/email/router.ts`) memfilter pesan sekali, lalu meneruskannya ke handler ingest setiap sistem pemilik alamat; pesan ditandai dibaca hanya bila semua sistem tujuan selesai (ADR-0011).
 
 Aturan: setiap query ke tabel yang memiliki `tenant_id` **wajib** menyertakan `tenant_id` di klausa `WHERE`. Pelanggaran ini dianggap bug kritis, bukan gaya penulisan.
 

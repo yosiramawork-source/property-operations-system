@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { Pipeline } from '../../platform/orchestration/types.ts';
+import { assertSystems, emailHandlersOf, pipelinesOf } from '../../platform/system-module.ts';
+import { SYSTEMS } from '../registry.ts';
+
+function pipeline(systemKey: string, eventType: string): Pipeline {
+  return { systemKey, eventType, steps: [] };
+}
+
+test('registry: the deployment runs S1, with its pipelines and its email handler', () => {
+  assert.deepEqual(SYSTEMS.map((system) => system.key), ['s1-maintenance']);
+  assert.deepEqual(
+    pipelinesOf(SYSTEMS).map((p) => p.eventType).sort(),
+    ['maintenance.request.followup', 'maintenance.request.received'],
+  );
+  assert.deepEqual(Object.keys(emailHandlersOf(SYSTEMS)), ['s1-maintenance']);
+});
+
+test('registry: two systems that would run each other\'s work are refused', () => {
+  assert.throws(
+    () => assertSystems([
+      { key: 'a', pipelines: [] },
+      { key: 'a', pipelines: [] },
+    ]),
+    /registered twice/,
+  );
+  assert.throws(
+    () => assertSystems([{ key: 'a', pipelines: [pipeline('b', 'x.y.received')] }]),
+    /says b but is registered by a/,
+  );
+  assert.throws(
+    () => assertSystems([
+      { key: 'a', pipelines: [pipeline('a', 'x.y.received')] },
+      { key: 'b', pipelines: [pipeline('b', 'x.y.received')] },
+    ]),
+    /registered by a and b/,
+  );
+});

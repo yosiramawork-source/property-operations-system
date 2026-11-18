@@ -5,8 +5,6 @@
  */
 import { z } from 'zod';
 
-export const SYSTEM_KEY = 's1-maintenance';
-
 export type ImapConfig = { host: string; port: number; secure: boolean; user: string; password: string };
 export type SmtpConfig = {
   host: string;

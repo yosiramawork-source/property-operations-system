@@ -71,7 +71,7 @@ Deliberately not used yet: Trigger.dev, Inngest, Temporal (see [ADR-0004](adr/00
 
 ## What exists today
 
-- Inbound email adapter (IMAP polling, fixture source for tests), MIME normalization, filters for self-sent, auto-reply, bounce, bulk, and oversize messages
+- Inbound email adapter (IMAP polling, fixture source for tests), MIME normalization, filters for self-sent, auto-reply, bounce, bulk, and oversize messages, and a router that hands each message to the system owning its recipient address, so one mailbox can serve several systems ([ADR-0011](adr/0011-platform-dua-sistem.md))
 - Extraction schema with grounding checks, deterministic urgency rules, property matching, duplicate detection, triage gate, status transitions, notification templates
 - Durable run engine: `FOR UPDATE SKIP LOCKED` claiming, step memoization, retry with jitter, dead-letter queue
 - HITL queue with 24-hour expiry, decision resolution, audit trail
@@ -80,7 +80,7 @@ Deliberately not used yet: Trigger.dev, Inngest, Temporal (see [ADR-0004](adr/00
 - Enforceable data promises: retention job for raw payloads and attachments, tenant erasure with a permanent `erasure_log`
 - Worker heartbeat and a stale-worker alert (alert layer 3)
 - Structured logs with redaction, KPI queries
-- 10 forward-only migrations, 237 tests against real PostgreSQL
+- 11 forward-only migrations, 248 tests against real PostgreSQL
 
 ## What does not exist yet
 

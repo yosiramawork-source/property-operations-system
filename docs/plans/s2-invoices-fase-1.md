@@ -26,6 +26,8 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3 (tidak ada imp
 
 ## Task 1 — Platform untuk dua sistem (ADR-0011)
 
+> **Status (19 November 2026): kode dan tes selesai; gelombang S1 di mailbox sungguhan belum.** Migrasi `011_inbound_addresses_per_system.sql`; `src/platform/adapters/email/router.ts`, `src/platform/storage/attachments.ts`, `src/platform/system-module.ts`; `src/systems/registry.ts`, `src/systems/s1-maintenance/system.ts`, `system-key.ts`; poller, worker, dan server membaca registry. `npm run verify`: typecheck bersih, 248 tes lulus, 0 gagal (237 sebelumnya + 11 baru: router 7, registry 2, migrasi 011 1, onboarding 1). Yang tersisa: migrasi database dev dan satu gelombang 10 email S1 oleh pemilik. Navigasi `/ui` antar sistem dipindah ke Task 7, saat halaman S2 ada.
+
 **Tujuan:** S1 berjalan persis seperti sebelumnya, tetapi platform tidak lagi mengenal S1 secara khusus.
 
 - Migrasi platform: `inbound_addresses` pindah ke `tenant_systems.config`; alamat S1 dipindah; satu alamat tepat milik satu (tenant, sistem).
@@ -49,7 +51,7 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3 (tidak ada imp
 
 ## Task 3 — Intake dan pembaca teks
 
-- Handler ingest S2 di router: satu event per PDF (`<Message-ID>#<sha256>`), satu event untuk badan email bila tidak ada PDF, lampiran lain dicatat tidak dibaca.
+- Handler ingest S2 di router: satu event per PDF (`<Message-ID>#<sha256>`), satu event untuk badan email bila tidak ada PDF (`<Message-ID>#body`, tidak pernah Message-ID polos yang dipakai S1), lampiran lain dicatat tidak dibaca.
 - Pilih pustaka teks PDF: bandingkan minimal dua kandidat berbasis pdf.js terhadap fixture; catat alasan, ukuran, dan lisensinya di laporan Task 3. Tidak ada data yang keluar dari mesin.
 - `text_status` lengkap (`design.md` §3), batas 20 halaman / 20.000 karakter.
 - Fixture sintetis: PDF berteks, PDF gambar saja (scan), PDF bersandi, PDF rusak, PDF 25 halaman, PDF tabel dua kolom, invoice di badan email.

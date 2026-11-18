@@ -76,8 +76,10 @@ Menentukan sistem mana yang aktif untuk tenant mana.
 | `tenant_id` | `TEXT FK → tenants` | — |
 | `system_key` | `TEXT NOT NULL` | `s1-maintenance`, … |
 | `status` | `TEXT NOT NULL` | `active` \| `paused` |
-| `config` | `JSONB NOT NULL DEFAULT '{}'` | Ambang keyakinan, pemetaan status, dsb. |
+| `config` | `JSONB NOT NULL DEFAULT '{}'` | `inbound_addresses` (dibaca platform, ADR-0011), lalu ambang keyakinan, pemetaan status, dsb. (dibaca sistemnya) |
 | — | `UNIQUE (tenant_id, system_key)` | Satu konfigurasi per sistem per tenant |
+
+`config.inbound_addresses` (sejak migrasi 011, sebelumnya di `tenants.settings`): alamat email yang suratnya menjadi pekerjaan sistem ini. Satu alamat milik tepat satu pasangan (tenant, sistem); ini dijaga saat sistem diaktifkan (`assertInboundAddressesFree`) dan saat email dipilah (lebih dari satu pemilik = error konfigurasi).
 
 ### 3.3 `integration_connections`
 

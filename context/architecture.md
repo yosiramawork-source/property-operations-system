@@ -85,6 +85,7 @@ Setiap sistem wajib:
 4. Mendefinisikan **definisi KPI bisnis** yang dilaporkan ke klien.
 5. Menambahkan tabelnya sendiri dengan prefiks sistem (`s1_`, `s2_`, …) dan tidak mengubah tabel inti platform tanpa persetujuan.
 6. Mendeklarasikan **kontrak event** yang ia konsumsi dan hasilkan.
+7. Menyediakan satu **modul sistem** (`src/systems/<key>/system.ts`: pipeline, handler email, rute) dan mendaftarkannya di `src/systems/registry.ts`. Worker, poller, dan server membaca daftar itu; platform sendiri tidak mengimpornya (ADR-0011).
 
 Sistem tidak boleh: menambahkan kolom ke tabel inti, membuat koneksi database sendiri, menyimpan kredensial di file, atau memanggil provider LLM tanpa melalui router L3.
 

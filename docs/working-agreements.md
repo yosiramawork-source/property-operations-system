@@ -90,6 +90,6 @@ Mulai dengan membaca, dalam urutan ini:
 
 Dokumen lain dibaca sesuai kebutuhan. Kode ada di `src/`, dokumen sistem di `systems/` — penjelasannya di `systems/s1-maintenance/README.md`.
 
-**Keadaan per 14 November 2026:** fase 1a terimplementasi dan terverifikasi lokal (typecheck bersih, 237 uji lulus terhadap PostgreSQL 16). Tahap 2 persiapan pilot dibangun: halaman operator, onboarding tenant, impor properti, stack produksi, HTTPS, backup, alert email, dan laporan mingguan, semuanya diuji lewat gladi bersih di laptop. Belum ada server, belum ada klien, dan belum ada CI. Sisa go-live ada di `docs/runbooks/s1-go-live-checklist.md`.
+**Keadaan per 14 November 2026:** fase 1a terimplementasi dan terverifikasi lokal (typecheck bersih, 248 uji lulus terhadap PostgreSQL 16). Tahap 2 persiapan pilot dibangun: halaman operator, onboarding tenant, impor properti, stack produksi, HTTPS, backup, alert email, dan laporan mingguan, semuanya diuji lewat gladi bersih di laptop. Belum ada server, belum ada klien, dan belum ada CI. Sisa go-live ada di `docs/runbooks/s1-go-live-checklist.md`.
 
 Jika ada pertanyaan, periksa dulu apakah jawabannya sudah tertulis di dokumen tersebut. Bertanya lebih murah daripada membangun hal yang salah — tetapi jangan bertanya tentang hal yang sudah diputuskan.

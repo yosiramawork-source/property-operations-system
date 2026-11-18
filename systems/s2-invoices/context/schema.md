@@ -71,7 +71,7 @@ Inti sistem. Satu baris = satu invoice = satu dokumen sumber = satu run.
 | `tenant_id` | `TEXT FK NOT NULL` | — |
 | `run_id` | `TEXT FK → workflow_runs NOT NULL` | — |
 | `event_id` | `TEXT FK → events` | — |
-| `source_external_id` | `TEXT NOT NULL` | `<Message-ID>#<sha256>` atau `<Message-ID>` (`design.md` §2) |
+| `source_external_id` | `TEXT NOT NULL` | `<Message-ID>#<sha256>` atau `<Message-ID>#body` (`design.md` §2) |
 | `sender_email` | `TEXT` | Huruf kecil |
 | `vendor_id` | `TEXT FK → s2_vendors` | `NULL` sampai vendor dikenali |
 | `vendor_name_raw` | `TEXT` | Seperti tertulis |

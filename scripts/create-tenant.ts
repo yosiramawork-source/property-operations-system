@@ -41,11 +41,11 @@ try {
       slug,
       timezone,
       monthlyLlmCostUsd: llmLimit,
-      inboundAddresses: config.mail.selfAddresses,
       actor,
     });
     const s1 = await enableS1(tx, {
       tenantId: config.tenantId,
+      inboundAddresses: config.mail.selfAddresses,
       queueUrl,
       coordinatorEmails: config.mail.coordinatorEmails,
       propertyManagerEmails: (arg('pm-emails') ?? '').split(',').map((v) => v.trim().toLowerCase()).filter(Boolean),

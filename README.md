@@ -56,7 +56,7 @@ npm run db:migrate
 node scripts/seed-dev.ts      # dev tenant + six units, no client data
 
 node scripts/demo.ts          # replays fixtures/email through the real pipeline
-npm run verify                # typecheck + 237 tests against a real PostgreSQL instance
+npm run verify                # typecheck + 248 tests against a real PostgreSQL instance
 npm run push                  # owner: secret check + typecheck, then the work branch goes to main on GitHub
 ```
 
@@ -150,7 +150,7 @@ Documentation is treated as part of the engineering: if a document and the code 
 |---|---|---|
 | S1 | Maintenance Request-to-Resolution | Phase 1a (email) implemented locally — not deployed |
 | S1b | WhatsApp channel | Specified as deferred (ADR-0003) |
-| S2 | Invoice / AP capture & reconciliation | Candidate, unspecified |
+| S2 | Invoice / AP capture & reconciliation | Phase 1 specified ([ADR-0010](docs/adr/0010-s2-invoice-matching-fase-1.md)); platform made ready for a second system; S2 itself not built |
 | S3 | Inbound lead / work-order intake | Candidate, unspecified |
 | S4 | Vendor & procurement (RFQ/PO) | Candidate, unspecified |
 
