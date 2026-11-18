@@ -44,6 +44,7 @@ Jangan melompati langkah. Sistem berikutnya boleh mulai dibangun selama pilot si
 - **Jangan mengubah keputusan yang sudah disepakati secara diam-diam.** Keputusan material dicatat sebagai ADR di `docs/adr/`.
 - **Jangan mengklaim berhasil tanpa bukti eksekusi.** Bedakan mock, uji lokal, dan verifikasi live.
 - **Jangan `git commit` atau `git push` atas nama pemilik proyek.**
+- **Push satu langkah.** Pekerjaan di-commit di branch kerja, bukan di `main`. Pemilik mengirimnya dengan `npm run push`: cek perubahan yang belum di-commit, cek rahasia dan email pribadi (dicocokkan dengan `.env` lokal, di setiap commit), typecheck, lalu `main` dimajukan, di-push, dan branch kerja dihapus. `npm run push -- --check` hanya memeriksa.
 
 ## 4. Format Laporan Kemajuan
 
