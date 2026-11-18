@@ -96,7 +96,23 @@ export function classifyError(error: unknown): FailureClass {
 }
 
 export function errorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message;
+  if (error instanceof Error) {
+    // IMAP says why a command failed in `responseText` ("Invalid credentials"),
+    // while the message is only "Command failed".
+    const response = (error as { responseText?: unknown }).responseText;
+    if (error.message && typeof response === 'string' && response && !error.message.includes(response)) {
+      return `${error.message}: ${response}`;
+    }
+    if (error.message) return error.message;
+    // Node reports a refused connection to several addresses (::1 and
+    // 127.0.0.1) as an AggregateError with an empty message: the chaos tests of
+    // 18 November 2026 logged `error=` and nothing else while the database was
+    // down. The useful part is in its code and its inner errors.
+    const code = (error as { code?: unknown }).code;
+    const inner = error instanceof AggregateError ? error.errors.map(errorMessage).filter(Boolean) : [];
+    const head = typeof code === 'string' ? code : error.name;
+    return inner.length > 0 ? `${head} (${inner.join('; ')})` : head;
+  }
   return String(error);
 }
 

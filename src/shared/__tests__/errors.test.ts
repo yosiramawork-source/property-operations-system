@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { classifyError, PermanentError, TransientError, ValidationError } from '../errors.ts';
+import { classifyError, errorMessage, PermanentError, TransientError, ValidationError } from '../errors.ts';
 
 function withCode(message: string, code: string): Error {
   return Object.assign(new Error(message), { code });
@@ -29,4 +29,20 @@ test('errors: a real defect is still permanent', () => {
   assert.equal(classifyError(withCode('new row violates check constraint', '23514')), 'permanent');
   assert.equal(classifyError('just a string'), 'permanent');
   assert.equal(classifyError(null), 'permanent');
+});
+
+test('errorMessage: a refused connection to several addresses still says what happened', () => {
+  const refused = (address: string) => Object.assign(new Error(`connect ECONNREFUSED ${address}:5433`), { code: 'ECONNREFUSED' });
+  const aggregate = Object.assign(new AggregateError([refused('::1'), refused('127.0.0.1')], ''), { code: 'ECONNREFUSED' });
+  assert.equal(
+    errorMessage(aggregate),
+    'ECONNREFUSED (connect ECONNREFUSED ::1:5433; connect ECONNREFUSED 127.0.0.1:5433)',
+  );
+  assert.equal(errorMessage(new Error('plain')), 'plain');
+  assert.equal(errorMessage(Object.assign(new Error(''), { code: 'ETIMEDOUT' })), 'ETIMEDOUT');
+});
+
+test('errorMessage: an IMAP failure includes the server reason', () => {
+  const imap = Object.assign(new Error('Command failed'), { responseText: 'Invalid credentials (Failure)' });
+  assert.equal(errorMessage(imap), 'Command failed: Invalid credentials (Failure)');
 });

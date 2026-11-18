@@ -5,6 +5,7 @@ import { createSmtpSender } from '../src/platform/adapters/email/smtp-sender.ts'
 import { runOnce } from '../src/platform/orchestration/worker.ts';
 import { PIPELINES } from '../src/systems/s1-maintenance/steps/pipeline.ts';
 import { log } from '../src/platform/observability/logger.ts';
+import { errorMessage } from '../src/shared/errors.ts';
 
 try {
   process.loadEnvFile();
@@ -48,7 +49,7 @@ while (!stopping) {
     }
   } catch (error) {
     log('error', 'worker.tick_failed', {
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     });
   }
   await new Promise((resolve) => setTimeout(resolve, intervalMs));
