@@ -57,4 +57,5 @@ Sesi uji 1–2 jam per hari di laptop tidak bisa meniru ritme harian sebuah serv
 ## Riwayat
 
 - **16 November 2026:** diterima. Pilot simulasi di laptop: 100 permintaan tersebar dalam minimal 14 hari kalender sesi uji, satu uji gangguan per minggu, laporan mingguan.
+- **18 November 2026 (malam), khusus S1:** pemilik memutuskan menutup fase laptop S1 malam itu (paling lambat 21:30; ditutup 20:41). Run kontinu S1 di laptop totalnya sekitar 5 jam (09:55–14:26 dan 20:15–20:41), bukan 24–72 jam, karena laptop dipakai berpindah tempat dan tidur. Bukti uptime 24 jam ke atas, kedaluwarsa antrean 24 jam secara langsung, dan alert malam hari untuk S1 dipindah ke fase VPS. Kedaluwarsa antrean tetap dibuktikan oleh tes otomatis. Sistem berikutnya tetap menjalani run kontinu sesuai butir 1, kecuali pemilik memutuskan lain secara tertulis.
 - **18 November 2026:** direvisi atas usul pemilik. Fase laptop menjadi uji ketahanan yang dipadatkan (beban + seluruh katalog chaos, tanpa syarat jumlah hari). Ritme harian 14 hari pindah ke fase VPS, saat sistem benar-benar menyala 24 jam. Belum ada sesi uji yang berjalan dengan aturan lama selain simulasi pertama (4 email, 17 November).

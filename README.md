@@ -56,7 +56,7 @@ npm run db:migrate
 node scripts/seed-dev.ts      # dev tenant + six units, no client data
 
 node scripts/demo.ts          # replays fixtures/email through the real pipeline
-npm run verify                # typecheck + 234 tests against a real PostgreSQL instance
+npm run verify                # typecheck + 237 tests against a real PostgreSQL instance
 npm run push                  # owner: secret check + typecheck, then the work branch goes to main on GitHub
 ```
 
