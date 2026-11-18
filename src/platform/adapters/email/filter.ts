@@ -7,14 +7,12 @@ export type SkipReason =
   | 'no_message_id'
   | 'list'
   | 'bounce'
-  | 'oversize'
   | 'sender_not_allowed';
 
 export type FilterDecision = { accept: true } | { accept: false; reason: SkipReason; detail?: string };
 
 export type FilterOptions = {
   addresses: string[];
-  maxAttachmentBytes?: number;
   /**
    * INBOUND_SENDER_ALLOWLIST. Empty: every sender is accepted (normal
    * operation). Not empty: only these senders become work; anyone else is
@@ -68,11 +66,9 @@ export function classifyInbound(email: InboundEmail, options: FilterOptions): Fi
     return { accept: false, reason: 'bounce' };
   }
 
-  const maxBytes = options.maxAttachmentBytes;
-  if (maxBytes !== undefined) {
-    const total = email.attachments.reduce((sum, attachment) => sum + attachment.bytes, 0);
-    if (total > maxBytes) return { accept: false, reason: 'oversize', detail: `${total} bytes` };
-  }
-
+  // Large attachments do not drop the email: the request is still a request.
+  // Intake stores attachments up to MAX_ATTACHMENT_BYTES and records the rest
+  // as not stored (chaos test C11, 18 November 2026: a tenant's 12 MB video of
+  // a leak used to make the whole email disappear without a reply).
   return { accept: true };
 }

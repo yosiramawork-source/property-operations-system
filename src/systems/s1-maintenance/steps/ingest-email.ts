@@ -27,6 +27,8 @@ export type EmailEventPayload = {
   in_reply_to: string | null;
   references: string[];
   attachments: StoredAttachment[];
+  /** Attachments over MAX_ATTACHMENT_BYTES: named here, never written to disk. */
+  attachments_not_stored?: { filename: string | null; bytes: number }[];
   request_id?: string;
 };
 
@@ -43,17 +45,29 @@ function attachmentKind(mimeType: string): StoredAttachment['kind'] {
   return 'other';
 }
 
+/**
+ * Writes attachments to disk in the order they came, until their total would
+ * pass MAX_ATTACHMENT_BYTES. The rest are only named, so the coordinator knows
+ * something was sent that the system did not keep.
+ */
 async function storeAttachments(
   config: Config,
   tenantId: string,
   email: InboundEmail,
-): Promise<StoredAttachment[]> {
-  if (email.attachments.length === 0) return [];
+): Promise<{ stored: StoredAttachment[]; notStored: { filename: string | null; bytes: number }[] }> {
+  if (email.attachments.length === 0) return { stored: [], notStored: [] };
   const dir = path.resolve(config.mail.attachmentDir, tenantId);
   await mkdir(dir, { recursive: true });
 
   const stored: StoredAttachment[] = [];
+  const notStored: { filename: string | null; bytes: number }[] = [];
+  let total = 0;
   for (const attachment of email.attachments) {
+    if (total + attachment.bytes > config.mail.maxAttachmentBytes) {
+      notStored.push({ filename: attachment.filename, bytes: attachment.bytes });
+      continue;
+    }
+    total += attachment.bytes;
     const extension = attachment.filename?.includes('.')
       ? path.extname(attachment.filename).slice(0, 10)
       : '';
@@ -68,7 +82,7 @@ async function storeAttachments(
       kind: attachmentKind(attachment.mimeType),
     });
   }
-  return stored;
+  return { stored, notStored };
 }
 
 /**
@@ -81,7 +95,6 @@ export async function ingestEmail(
 ): Promise<IngestResult> {
   const decision = classifyInbound(email, {
     addresses: deps.config.mail.selfAddresses,
-    maxAttachmentBytes: deps.config.mail.maxAttachmentBytes,
     allowedSenders: deps.config.mail.senderAllowlist,
   });
   if (!decision.accept) return { kind: 'skipped', reason: decision.reason };
@@ -109,7 +122,7 @@ export async function ingestEmail(
   if (known[0]) return { kind: 'duplicate', eventId: known[0].id };
 
   const thread = await resolveThread(deps.db, tenant.tenantId, email);
-  const attachments = await storeAttachments(deps.config, tenant.tenantId, email);
+  const { stored: attachments, notStored } = await storeAttachments(deps.config, tenant.tenantId, email);
 
   const payload: EmailEventPayload = {
     message_id: email.messageId,
@@ -121,6 +134,7 @@ export async function ingestEmail(
     in_reply_to: email.inReplyTo,
     references: email.references,
     attachments,
+    ...(notStored.length > 0 ? { attachments_not_stored: notStored } : {}),
     ...(thread ? { request_id: thread.requestId } : {}),
   };
 

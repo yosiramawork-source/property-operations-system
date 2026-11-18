@@ -54,10 +54,10 @@ test('filter: drops messages without a Message-ID', async () => {
   assert.equal(decision.accept ? null : decision.reason, 'no_message_id');
 });
 
-test('filter: drops oversize attachments', async () => {
+test('filter: an attachment, however large, never drops the email itself', async () => {
   const email = await load('06-attachment.eml');
-  const decision = classifyInbound(email, { addresses: [], maxAttachmentBytes: 10 });
-  assert.equal(decision.accept ? null : decision.reason, 'oversize');
+  email.attachments = email.attachments.map((attachment) => ({ ...attachment, bytes: 50 * 1024 * 1024 }));
+  assert.deepEqual(classifyInbound(email, { addresses: [] }), { accept: true });
 });
 
 test('filter: an empty sender allowlist accepts every sender', async () => {

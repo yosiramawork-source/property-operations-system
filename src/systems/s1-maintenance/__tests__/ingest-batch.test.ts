@@ -55,3 +55,17 @@ test('intake: a message offered again is recognised before anything is written',
   const runs = await db.query('SELECT id FROM workflow_runs WHERE tenant_id = $1', [TENANT]);
   assert.equal(runs.length, 1);
 });
+
+test('intake: an attachment over the limit is named, not stored, and the email still becomes a request', async () => {
+  const config = testConfig({ MAX_ATTACHMENT_BYTES: '10' });
+  const email = await loadEmail('06-attachment.eml');
+  const result = await ingestEmail({ db, config }, email);
+  assert.equal(result.kind, 'created');
+
+  const events = await db.query<{ payload: { attachments: unknown[]; attachments_not_stored?: { filename: string; bytes: number }[] } }>(
+    'SELECT payload FROM events WHERE tenant_id = $1',
+    [TENANT],
+  );
+  assert.equal(events[0]!.payload.attachments.length, 0);
+  assert.deepEqual(events[0]!.payload.attachments_not_stored?.map((a) => a.filename), ['heater.png']);
+});

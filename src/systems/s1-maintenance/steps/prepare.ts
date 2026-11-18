@@ -6,6 +6,26 @@ import { nextReferenceCode } from '../domain/status.ts';
 import { addTimelineEvent } from '../domain/status.ts';
 
 /**
+ * The text a request starts from. An email can carry only a photo, or nothing
+ * usable at all: chaos test C11 (18 November 2026) sent a photo with no text
+ * and no subject, and the run failed for good. A tenant who sent something is
+ * still owed an answer, so the request is opened with a description that says
+ * what arrived; the extraction then has nothing to go on and the tenant is
+ * asked for the details.
+ */
+export function describeEmail(payload: Pick<EmailEventPayload, 'text' | 'subject' | 'attachments' | 'attachments_not_stored'>): string {
+  const text = payload.text?.trim() || payload.subject?.trim() || '';
+  if (text) return text;
+  const names = [
+    ...payload.attachments.map((attachment) => attachment.filename ?? 'unnamed'),
+    ...(payload.attachments_not_stored ?? []).map((attachment) => attachment.filename ?? 'unnamed'),
+  ];
+  return names.length > 0
+    ? `(No text in the email. Attachments: ${names.join(', ')}.)`
+    : '(Empty email: no subject and no text.)';
+}
+
+/**
  * Creates the domain row as *baseline* data only: reference code, raw text and
  * attachments. Category, urgency and property are decided by later steps, so
  * the audit trail can show exactly when each value was learned.
@@ -33,10 +53,7 @@ export const prepareStep: Step = {
       };
     }
 
-    const descriptionRaw = (payload.text ?? payload.subject ?? '').trim();
-    if (descriptionRaw.length === 0) {
-      throw new Error('inbound email has no usable text');
-    }
+    const descriptionRaw = describeEmail(payload);
 
     const requestId = newId('s1req');
     const referenceCode = await ctx.db.tx(async (tx) => {
@@ -71,6 +88,9 @@ export const prepareStep: Step = {
           from: payload.from.address,
           subject: payload.subject,
           attachments: payload.attachments.length,
+          ...(payload.attachments_not_stored?.length
+            ? { attachments_not_stored: payload.attachments_not_stored.map((a) => `${a.filename ?? 'unnamed'} (${Math.round(a.bytes / 1024 / 1024)} MB)`) }
+            : {}),
         },
       });
 
