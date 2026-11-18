@@ -88,6 +88,8 @@ Setiap sistem wajib:
 
 Sistem tidak boleh: menambahkan kolom ke tabel inti, membuat koneksi database sendiri, menyimpan kredensial di file, atau memanggil provider LLM tanpa melalui router L3.
 
+Hubungan antar sistem (ADR-0011): sistem tidak mengimpor kode sistem lain dan tidak menulis ke tabel sistem lain. Data sistem lain hanya dibaca lewat view berversi milik sistem penyedia (`<sistem>_<nama>_v<n>`), selalu dengan `tenant_id`, tanpa foreign key ke tabel sistem lain. Yang dibutuhkan dua sistem naik ke platform.
+
 ## 7. Stack dan Alasan Pemilihan
 
 | Kebutuhan | Pilihan | Alasan | Alternatif yang ditolak | Kapan ditinjau ulang |

@@ -71,7 +71,7 @@ Profil perusahaan target (dari dokumen riset, diperlakukan sebagai **filter awal
 | # | Sistem | Status | Catatan |
 |---|---|---|---|
 | **S1** | Maintenance Request-to-Resolution | **Fase 1a (email) terimplementasi & terverifikasi lokal — belum ada deployment klien** | Spesifikasi: [`systems/s1-maintenance/context/`](../systems/s1-maintenance/context/). Lingkup dipersempit ke email saja oleh [ADR-0003](../docs/adr/0003-email-only-fase-1a-imap.md). Bukti & celah: [`docs/reports/s1-email-fase-1a.md`](../docs/reports/s1-email-fase-1a.md) |
-| S2 | Invoice / AP Capture & Reconciliation | Kandidat, belum disepakati | Bergantung pada hasil S1 dan kebutuhan klien pertama |
+| S2 | Invoice / AP Capture & Reconciliation | **Spesifikasi fase 1 disetujui (18 Nov 2026), belum diimplementasi** | Fase 1 = invoice email dicocokkan ke work order S1, berhenti di "siap dibayar" + ekspor CSV. Spesifikasi: [`systems/s2-invoices/context/`](../systems/s2-invoices/context/). Keputusan: [ADR-0010](../docs/adr/0010-s2-invoice-matching-fase-1.md), [ADR-0011](../docs/adr/0011-platform-dua-sistem.md) |
 | S3 | Inbound Lead / Work-Order Intake & Triage | Kandidat, belum disepakati | Tumpang tindih parsial dengan S1; jangan dibangun sebelum batasnya jelas |
 | S4 | Vendor & Procurement (RFQ/PO) | Kandidat jangka panjang | Kompleksitas negosiasi dan dokumen tinggi |
 

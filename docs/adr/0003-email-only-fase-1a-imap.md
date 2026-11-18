@@ -1,6 +1,6 @@
 # ADR-0003 — Fase 1a hanya email, masuk lewat polling IMAP
 
-- **Status:** Diterima
+- **Status:** Diterima — diperluas oleh ADR-0011 (18 November 2026): mailbox yang sama boleh melayani beberapa sistem, dipilah dari alamat tujuan
 - **Tanggal:** 28 Oktober 2026
 - **Mengubah:** `systems/s1-maintenance/context/prd.md` §4, `architecture.md` §5
 

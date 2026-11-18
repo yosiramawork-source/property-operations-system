@@ -1,6 +1,6 @@
 # Decision Summary
 
-Nine decisions shaped the current implementation and how it reaches a client. Each has a full record in [`adr/`](adr/), written in Indonesian. This page is the English door into them: what was decided, why, and what it cost.
+Nine decisions shaped the current implementation and how it reaches a client; two more, accepted on 18 November 2026 but not built yet, define the second system. Each has a full record in [`adr/`](adr/), written in Indonesian. This page is the English door into them: what was decided, why, and what it cost.
 
 ---
 
@@ -109,3 +109,29 @@ Nine decisions shaped the current implementation and how it reaches a client. Ea
 **Rejected.** Looking for clients now. Renting a VPS now for 24-hour testing (monthly cost, no users). A steady 14-day pilot on the laptop for every system (the first version of this decision, 16 November: sessions do not imitate a server's rhythm, little is learned after the first days, and it is slow across many systems). A steady pilot with no load or chaos testing. Testing without targets. Rehearsing deployment only once at the very end.
 
 **Cost.** The evidence is simulated: any claim must say so. The simulator is a guess at tenant behaviour, so hand-written emails stay mandatory. Chaos experiments are expected to find gaps (there is no alert yet for a poller that cannot read the mailbox); each is fixed, or deferred in writing, before the VPS phase. The laptop LLM gateway stays a dependency until the final rehearsal, and server-only or long-running behaviour (public certificates, sender reputation, weeks of uptime, daily rhythm) is untested until the VPS.
+
+---
+
+## Accepted, not yet built
+
+The owner accepted these two records on 18 November 2026. No code implements them yet.
+
+### ADR-0010 — The second system is Invoice Capture & Work-Order Matching
+
+**Decision.** S2 reads vendor invoices that arrive by email (text PDFs, or the email body when there is no PDF) and matches each to an S1 work order. It matches automatically only when the invoice names exactly one S1 reference (`MR-YYYY-NNNN`) that the code finds in the document, the work order is completed, and the vendor is the one assigned. Everything else goes to a human review queue with every failed check listed. Phase 1 stops at "ready to pay" plus a CSV export: no payment, no accounting write-back, no email to vendors. The owner chose the four scope decisions (intake address, format, matching rule, end point) on 18 November 2026.
+
+**Why.** Without real users, ADR-0009 asks for the next system to be chosen by learning value. S2 adds what S1 does not exercise: money stored and checked as integers, documents instead of free text, the first data contract between two systems, and a real second user of the platform. Phase 1 needs no accounting write access, which was ADR-0001's reason for not building it first.
+
+**Rejected.** S3 (overlaps S1) and S4 (too complex for a second system). A separate mailbox, manual upload, OCR, guessing a single candidate, adding approved costs to S1 first, a pay-approval button, vendor receipts, and writing to an accounting sandbox.
+
+**Cost.** S1 work orders store no price, so S2 cannot catch an overcharge that adds up correctly. Matching depends on coordinators closing work orders and typing vendor names that exist in the vendor master. Bank-detail fraud is not checked. The evidence will be simulated.
+
+### ADR-0011 — The platform serves two systems
+
+**Decision.** Inbound addresses belong to a (tenant, system) pair instead of a tenant. One poller routes each email to the system that owns its recipient address. The worker, server and operator pages load every registered system instead of importing S1. Attachment storage moves into the platform. One system reads another only through a versioned view (`s1_work_order_lookup_v1`), without foreign keys, writes, or code imports.
+
+**Why.** The current code still names S1 in the platform config, the poller, the worker and the server, and stores inbound addresses per tenant, so an S1 address would also resolve to S2. The rules forbid shared abstractions before a second user and forbid copying one system's code into another; S2 is that second user.
+
+**Rejected.** A second mailbox and poller, S2 reading S1 tables directly, importing S1 code, foreign keys into S1 tables, copying the attachment code, one worker process per system, and an event bus between systems.
+
+**Cost.** S1 code changes after most of its resilience testing, so every S1 test and a short S1 email wave must pass again, and the change waits until S1's 24-hour run has finished. An email addressed to both systems is processed by both.
