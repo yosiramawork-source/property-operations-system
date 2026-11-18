@@ -206,16 +206,26 @@ async function processRun(deps: WorkerDeps, run: RunRow, pipelines: Pipeline[]):
   return { runId: run.id, status: 'COMPLETED', stepsRun };
 }
 
-/** Processes every runnable run, at most `limit` of them. */
+/**
+ * Processes every runnable run, at most `limit` of them.
+ *
+ * `shouldStop` is asked before each new run is claimed. A worker told to stop
+ * finishes the run in hand and claims nothing more, so a stop (Ctrl+C, a
+ * deploy, `docker stop`) waits for one run, not a batch of twenty, and is not
+ * cut off by a hard kill halfway through sending an email. A hard kill inside
+ * an SMTP send can still deliver that email twice (with the same Message-ID):
+ * found by the chaos tests of 18 November 2026.
+ */
 export async function runOnce(
   deps: WorkerDeps,
   pipelines: Pipeline[],
-  options: { limit?: number; workerId?: string } = {},
+  options: { limit?: number; workerId?: string; shouldStop?: () => boolean } = {},
 ): Promise<RunOutcome[]> {
   const limit = options.limit ?? 10;
   const outcomes: RunOutcome[] = [];
   await beat(deps.db, options.workerId ?? workerIdentity());
   for (let index = 0; index < limit; index += 1) {
+    if (options.shouldStop?.()) break;
     const run = await claimRun(deps.db);
     if (!run) break;
     outcomes.push(await processRun(deps, run, pipelines));

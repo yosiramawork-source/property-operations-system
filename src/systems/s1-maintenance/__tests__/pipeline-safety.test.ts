@@ -180,3 +180,35 @@ test('llm: the configured timeout reaches the provider', async () => {
   assert.ok(h.llm.requests.length > 0);
   assert.equal(h.llm.requests[0]!.timeoutMs, 1234);
 });
+
+test('worker: once told to stop, it finishes the run in hand and claims no more', async () => {
+  const config = testConfig();
+  const h = harness(db, config);
+  const first = await loadEmail('01-plain.eml');
+  const second = await loadEmail('01-plain.eml');
+  second.messageId = '<second-request@example.com>';
+  await ingestEmail({ db, config }, first);
+  await ingestEmail({ db, config }, second);
+
+  const quick: Pipeline = {
+    systemKey: 's1-maintenance',
+    eventType: 'maintenance.request.received',
+    steps: [{ name: 'prepare', async run() { return { kind: 'done', output: {} }; } }],
+  };
+  let stopping = false;
+  const outcomes = await runOnce({ db, config, llm: h.llm, mail: h.mail }, [quick], {
+    limit: 20,
+    shouldStop: () => {
+      const answer = stopping;
+      stopping = true; // a stop signal arrives while the first run is being processed
+      return answer;
+    },
+  });
+
+  assert.equal(outcomes.length, 1, 'the second run waits for the next worker');
+  const waiting = await db.query<{ status: string }>(
+    "SELECT status FROM workflow_runs WHERE tenant_id = $1 AND status = 'RECEIVED'",
+    [TENANT],
+  );
+  assert.equal(waiting.length, 1);
+});

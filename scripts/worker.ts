@@ -38,7 +38,7 @@ process.on('SIGINT', () => {
 
 while (!stopping) {
   try {
-    const outcomes = await runOnce({ db, config, llm, mail }, PIPELINES, { limit: 20 });
+    const outcomes = await runOnce({ db, config, llm, mail }, PIPELINES, { limit: 20, shouldStop: () => stopping });
     for (const outcome of outcomes) {
       log('info', 'run.finished', {
         run_id: outcome.runId,

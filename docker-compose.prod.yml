@@ -74,6 +74,9 @@ services:
   worker:
     <<: *app
     command: ["node", "scripts/worker.ts"]
+    # On a stop the worker finishes the run in hand (LLM call, emails) and then
+    # exits. Docker's default 10 s can cut that off mid-send; see runOnce.
+    stop_grace_period: 60s
 
   poller:
     <<: *app
