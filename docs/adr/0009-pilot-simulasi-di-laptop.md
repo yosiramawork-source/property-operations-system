@@ -1,6 +1,6 @@
-# ADR-0009 — Pilot simulasi di laptop; VPS setelah semua sistem disimulasikan
+# ADR-0009 — Uji ketahanan di laptop, pilot simulasi teratur di VPS
 
-- **Status:** Diterima
+- **Status:** Diterima (16 November 2026), direvisi 18 November 2026 (lihat Riwayat)
 - **Tanggal:** 16 November 2026
 - **Mengubah:** ADR-0006 butir 2 (pilot berbasis volume **nyata**) dan butir 3 (kapan VPS disewa). Butir lain ADR-0006 tetap berlaku.
 
@@ -12,34 +12,49 @@ Pemilik memutuskan **tidak mencari klien untuk saat ini**, dengan alasan belum a
 
 Uji mailbox sungguhan pada 15 November (`docs/reports/s1-real-mailbox-test.md`) menunjukkan bahwa uji di laptop dengan email asli tetap menemukan bug yang tidak tertangkap 194 tes. Laptop juga sudah bisa menjalankan stack produksi lengkap (`docker-compose.prod.yml` + `docker-compose.local.yml`).
 
+Sesi uji 1–2 jam per hari di laptop tidak bisa meniru ritme harian sebuah server yang menyala 24 jam. Yang bisa dilakukan laptop dengan baik adalah menekan sistem: banyak email dalam waktu singkat, dan komponen yang sengaja dirusak di tengah jalan. Kegagalan seperti itu lebih murah ditemukan sekarang daripada setelah semua sistem pindah ke server.
+
 ## Keputusan
 
-1. **Pilot simulasi menggantikan pilot nyata** selama belum ada pengguna nyata. Sebuah sistem dianggap selesai setelah:
-   - minimal **100 permintaan** diproses: dari generator penyewa simulasi (`npm run simulate`) ditambah email yang ditulis manual;
-   - tersebar dalam minimal **14 hari kalender** dengan sesi uji (tidak harus menyala terus);
-   - **satu uji gangguan per minggu** (gateway, worker, atau database dimatikan di tengah jalan; tidak ada email yang hilang);
-   - **laporan mingguan** (`weekly-report.ts`) dan keputusan milestone tertulis di akhir.
+1. **Selama belum ada pengguna nyata, setiap sistem melewati dua fase.**
+
+   **Fase laptop: uji ketahanan (beban + chaos).** Sistem selesai di laptop setelah:
+   - minimal **100 permintaan** diproses: dari generator penyewa simulasi (`npm run simulate`) dikirim dalam gelombang, ditambah email yang ditulis manual (minimal satu per sesi);
+   - **setiap percobaan di katalog chaos** (`docs/runbooks/s1-email-operations.md` §8.2) dijalankan minimal sekali. Hasilnya sesuai harapan, atau masalahnya diperbaiki lalu percobaannya diulang;
+   - **satu run kontinu 24–72 jam** (sleep dimatikan, satu email kira-kira setiap 30 menit), supaya kedaluwarsa HITL 24 jam dan alert saat tidak ada yang menonton ikut teruji;
+   - **gladi VPS** di laptop (`docker-compose.prod.yml`), termasuk backup dan uji restore;
+   - **laporan uji ketahanan** dan keputusan milestone tertulis.
+
+   Tidak ada syarat jumlah hari. Perkiraan: sekitar satu minggu per sistem.
+
+   **Fase VPS: pilot simulasi teratur.** Setelah VPS disewa (butir 3), sistem menjalani pilot simulasi dengan ritme harian yang realistis selama minimal **14 hari kalender**, dengan laporan mingguan (`weekly-report.ts`). Rinciannya (volume per hari, jadwal, siapa yang menulis email manual) ditetapkan saat VPS disewa.
 2. **Pilot nyata ditunda, bukan dihapus.** Begitu ada satu pengguna nyata, ADR-0006 berlaku lagi untuk sistem itu.
-3. **Semua sistem dijalankan di laptop dulu.** VPS disewa saat (a) semua sistem yang direncanakan selesai pilot simulasi, **atau** (b) ada pengguna nyata, mana yang lebih dulu.
-4. **Tiga syarat supaya deployment di akhir tidak menjadi "big bang":**
-   - setiap sistem yang selesai menjalani **gladi VPS** di laptop (`docker-compose.prod.yml`); ini bagian dari definisi selesai;
-   - setiap sistem menjalani minimal **satu run kontinu 24–72 jam** di laptop (sleep dimatikan), supaya kedaluwarsa HITL 24 jam, backup dan retensi terjadwal, serta alert malam ikut teruji;
-   - mailbox, penyewa simulasi, dan data properti memakai **akun dan data uji**, tidak pernah data klien.
-5. **Satu sistem pada satu waktu tetap berlaku.** Tanpa data pengguna, sistem berikutnya dipilih berdasarkan nilai belajar (`docs/working-agreements.md` §1), dan alasannya ditulis.
+3. **Semua sistem dijalankan di laptop dulu.** VPS disewa saat (a) semua sistem yang direncanakan selesai fase laptop, **atau** (b) ada pengguna nyata, mana yang lebih dulu.
+4. **Batas volume di laptop mengikuti Gmail.** Maksimal sekitar 30 email per gelombang, berjarak minimal 10 detik, dan sekitar 100 permintaan per hari. Akun operator ikut mengirim 2–3 email per permintaan (konfirmasi ke penyewa, notifikasi coordinator), dan Gmail bisa mengunci sementara akun yang pengirimannya tiba-tiba melonjak. Uji beban yang lebih besar membutuhkan server email lokal, yang baru dibuat bila dibutuhkan.
+5. **Mailbox, penyewa simulasi, dan data properti memakai akun dan data uji**, tidak pernah data klien.
+6. **Satu sistem pada satu waktu tetap berlaku.** Tanpa data pengguna, sistem berikutnya dipilih berdasarkan nilai belajar (`docs/working-agreements.md` §1), dan alasannya ditulis.
 
 ## Alternatif yang ditolak
 
 | Alternatif | Alasan ditolak |
 |---|---|
 | Mencari klien sekarang (ADR-0006 apa adanya) | Pemilik menilai belum ada calon yang akan percaya tanpa rekam jejak |
-| Menyewa VPS sekarang untuk uji 24 jam | Biaya bulanan tanpa pengguna; uji kontinu 24–72 jam di laptop mencakup sebagian besar manfaatnya |
+| Menyewa VPS sekarang untuk uji 24 jam | Biaya bulanan tanpa pengguna; run kontinu 24–72 jam di laptop mencakup sebagian besar manfaatnya |
+| Pilot teratur 14 hari di laptop untuk setiap sistem (versi 16 November) | Sesi 1–2 jam per hari tidak meniru ritme server 24 jam, dan setelah beberapa hari pertama hampir tidak ada temuan baru. Dua minggu per sistem dikali banyak sistem terlalu lama |
+| Langsung pilot teratur tanpa uji beban dan chaos | Kegagalan saat ramai atau saat komponen mati baru ketahuan setelah semua sistem ada di server, bersamaan |
 | Uji sesekali tanpa ukuran | Tidak menghasilkan bukti; tidak bisa dibandingkan dengan target ADR-0006 |
 | Gladi deployment hanya sekali di akhir semua sistem | Semua masalah server muncul bersamaan dan sulit dilacak |
 
 ## Konsekuensi
 
-- **Bukti yang dihasilkan adalah bukti simulasi.** Setiap klaim (portofolio, proposal, README) harus menyebutnya sebagai pilot simulasi dengan penyewa buatan, bukan pemakaian klien (`context/rules.md` §1.7).
+- **Bukti yang dihasilkan adalah bukti simulasi.** Setiap klaim (portofolio, proposal, README) harus menyebutnya sebagai uji ketahanan atau pilot simulasi dengan penyewa buatan, bukan pemakaian klien (`context/rules.md` §1.7).
 - **Generator adalah tebakan perilaku penyewa.** Hasil yang terlalu bagus bisa berarti generatornya terlalu rapi. Karena itu email manual tetap wajib, dan variasi generator ditambah setiap kali ada temuan.
+- **Percobaan chaos diharapkan menemukan celah.** Misalnya, belum ada alert bila poller berhenti membaca mailbox. Celah seperti itu dicatat di laporan, lalu diperbaiki atau diputuskan secara tertulis untuk ditunda, sebelum fase VPS.
 - **Ketergantungan pada gateway LLM di laptop tetap ada** sampai deployment (ADR-0007). Jalur API provider langsung diuji saat gladi VPS terakhir.
-- **Perilaku yang hanya muncul di server** (sertifikat publik, reputasi IP pengirim, uptime berminggu-minggu) baru teruji setelah VPS.
-- **Pemicu peninjauan:** ada pengguna nyata; generator berhenti menemukan masalah baru dua minggu berturut-turut; atau semua sistem yang direncanakan selesai pilot simulasi.
+- **Perilaku yang hanya muncul di server atau dalam waktu lama** (sertifikat publik, reputasi IP pengirim, uptime berminggu-minggu, ritme harian) baru teruji di fase VPS.
+- **Pemicu peninjauan:** ada pengguna nyata; batas Gmail menghalangi uji beban yang dibutuhkan; percobaan chaos berhenti menemukan masalah baru; atau semua sistem yang direncanakan selesai fase laptop.
+
+## Riwayat
+
+- **16 November 2026:** diterima. Pilot simulasi di laptop: 100 permintaan tersebar dalam minimal 14 hari kalender sesi uji, satu uji gangguan per minggu, laporan mingguan.
+- **18 November 2026:** direvisi atas usul pemilik. Fase laptop menjadi uji ketahanan yang dipadatkan (beban + seluruh katalog chaos, tanpa syarat jumlah hari). Ritme harian 14 hari pindah ke fase VPS, saat sistem benar-benar menyala 24 jam. Belum ada sesi uji yang berjalan dengan aturan lama selain simulasi pertama (4 email, 17 November).

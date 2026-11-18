@@ -419,26 +419,49 @@ http://localhost:8025 instead of reaching anyone), publishes the API on
 `HTTPS_PORT=8443`, `MAIL_MODE=fixture`, `SMTP_HOST=mailpit`, `SMTP_PORT=1025`,
 and `LLM_BASE_URL=http://host.docker.internal:20128/v1` for a gateway on the laptop.
 
-## 8. Laptop pilot simulation (ADR-0009)
+## 8. Laptop resilience testing (ADR-0009)
 
-While there is no real user, each system is proven with a simulated pilot on the
-laptop: 100 requests, 14 days of sessions, one disruption drill a week, the weekly
-report, and a written milestone decision. Everything it produces is labelled as
-simulation, never as client use.
+While there is no real user, each system is first proven on the laptop under load
+and under failure, before any VPS exists:
 
-### 8.1 One session (about two hours)
+- at least 100 requests, sent in waves (§8.1), plus at least one hand-written
+  email per session;
+- every experiment in the chaos catalogue (§8.2), at least once;
+- one continuous 24 to 72 hour run (§8.3);
+- the production rehearsal (§7.5), including backup and restore;
+- a written report, `docs/reports/<system>-laptop-resilience.md`, and a milestone
+  decision.
+
+There is no minimum number of days; expect about a week per system. The steady,
+realistic daily pilot comes later, on the VPS (§8.4). Everything these tests
+produce is labelled as simulation, never as client use.
+
+### 8.1 A session with a wave of email
 
 ```bash
-npm run session                         # Docker, database, migrations, checks, then poller + worker + pages
-npm run simulate -- send --count 6      # in a second terminal: six tenant emails, 20 s apart
-npm run simulate -- reply               # later: tenants answer "A few details we still need"
-npm run simulate -- report              # expected vs actual, and the count towards 100
+npm run session                                   # Docker, database, migrations, checks, then poller + worker + pages
+npm run simulate -- send --count 30 --delay 10    # in a second terminal: a wave of 30 tenant emails, 10 s apart
+npm run simulate -- reply                         # later: tenants answer "A few details we still need"
+npm run simulate -- report                        # expected vs actual, and the count towards 100
 ```
 
-Then work the queue at http://localhost:8787/ui as the coordinator: decide, assign,
-close. Write at least one email by hand each session as well: the simulator is a
-guess at tenant behaviour, and hand-written mail is where it is wrong. Stop the
-session with Ctrl+C.
+Work the queue at http://localhost:8787/ui as the coordinator while the wave
+arrives: decide, assign, close. About one request in five lands in the queue.
+Write at least one email by hand each session as well: the simulator is a guess
+at tenant behaviour, and hand-written mail is where it is wrong. Stop the session
+with Ctrl+C.
+
+Gmail sets the limits, not the system:
+
+- At most about **30 emails per wave**, at least **10 seconds apart**, and about
+  **100 requests a day**. The operator account also sends two or three emails per
+  request (the confirmation, the coordinator notice), and Gmail can lock an
+  account whose sending jumps suddenly.
+- Larger load tests need a local mail server instead of Gmail. It does not exist
+  yet; build it only when a test needs it.
+
+For each wave note how long it takes until the queue is empty and nothing is
+waiting in the worker, and whether the report's agreement rate holds up.
 
 - Tenants write from a second test Gmail account (`SIM_TENANT_EMAIL`,
   `SIM_TENANT_PASSWORD`), never from a personal or client address.
@@ -453,23 +476,56 @@ session with Ctrl+C.
 - The report's "Disagreements" list is the work: for each line decide whether the
   system or the expectation is wrong, and fix the one that is.
 
-### 8.2 Weekly disruption drill (pick one)
+### 8.2 Chaos catalogue (each experiment at least once per system)
 
-| Drill | How | Expected |
-|---|---|---|
-| LLM down | stop the gateway, send 2 emails, wait 5 minutes, start it, replay the DLQ (§4.6) | retries, DLQ, a CRITICAL alert email, nothing lost |
-| Worker killed mid-run | Ctrl+C the session while emails are arriving, start it again | runs resume; no step is repeated; no duplicate replies |
-| Database restart | `docker restart operator-platform-db` during a session | poller and worker log errors, then carry on |
-| Mailbox read by a person | open a new tenant email in Gmail before the poller sees it | it is missed: confirms why the mailbox must be dedicated |
+Each experiment breaks one thing on purpose while email is flowing. "Must hold" is
+the claim being tested. When it does not hold, that is a finding, not a failed
+session: write it down, fix it (or decide in writing to defer it), and run the
+experiment again.
+
+| # | Break | How | Must hold |
+|---|---|---|---|
+| C1 | LLM down | stop the gateway, send 2 emails, wait 5 minutes, start it, replay the DLQ (§4.6) | retries, DLQ, a CRITICAL alert email, nothing lost |
+| C2 | Worker stopped mid-run | Ctrl+C the session while a wave is arriving, start it again; once more by closing the terminal window instead (a hard stop) | runs resume; no step is repeated; no tenant gets a reply twice; no duplicate work order |
+| C3 | Database restart | `docker restart operator-platform-db` during a wave | poller and worker log errors, then carry on; nothing lost |
+| C4 | Database down for 5 minutes | `docker stop operator-platform-db`, wait 5 minutes, `docker start operator-platform-db` | as C3; email that arrived meanwhile is picked up afterwards |
+| C5 | Internet down | turn Wi-Fi off for 5 minutes while emails are waiting | errors while offline; afterwards everything is processed exactly once |
+| C6 | Mailbox login fails | put a wrong `IMAP_PASSWORD` in `.env`, restart the session, send 2 emails; restore it and restart | the failure is visible within 15 minutes; after the fix both emails are processed. There is no alert yet for a poller that cannot log in: expect this to be a finding |
+| C7 | Outgoing mail fails | put a wrong `SMTP_PASSWORD` in `.env`, restart, send 2 emails; restore, restart, replay the DLQ | notify retries, then the DLQ; the alert shows in the session log (it cannot be emailed while SMTP is down); after the replay each tenant has exactly one confirmation |
+| C8 | Same message again | `npm run simulate -- send --count 3 --seed <a seed from logs/simulation.jsonl>` | same Message-IDs: nothing new appears in `/ui` |
+| C9 | Same text, three emails | send one email by hand three times within a minute (copy and paste, three sends) | one request; the other two are recognised as duplicates; no three work orders |
+| C10 | Auto-reply loop | turn on the Gmail vacation responder on the tenant account, send a wave of 3, turn it off | the tenant's auto-replies are skipped (`auto_submitted`); no ping-pong |
+| C11 | Odd emails | by hand: empty body; only a photo; an attachment over 10 MB; HTML only; a long thread with quoted history; English and Indonesian mixed | every one becomes a request or a question to the tenant; an attachment over `MAX_ATTACHMENT_BYTES` is named in the timeline but not stored; nothing crashes |
+| C12 | Laptop sleeps or restarts | close the lid for 10 minutes during a wave; once, restart Windows mid-wave and run `npm run session` again | work continues where it stopped; nothing lost or repeated |
+| C13 | Mailbox read by a person | open a new tenant email in Gmail before the poller sees it | it is missed: confirms why the mailbox must be dedicated |
+
+Record each run in the report: date, what was broken, what happened, held or
+not, and the fix or decision.
 
 ### 8.3 Continuous run (once per system)
 
-Turn sleep off and leave `npm run session` running for 24 to 72 hours with a few
-emails a day. The session checks alerts every 15 minutes and emails
-`OPS_ALERT_EMAILS`, like the server's cron. This is the only way the 24-hour HITL
-expiry, reminders for alerts that stay active, and alerts while nobody watches get
-exercised before a server exists.
+Turn sleep off and leave `npm run session` running for 24 to 72 hours, with one
+email about every 30 minutes:
+
+```bash
+npm run simulate -- send --count 48 --delay 1800   # 48 emails over about 24 hours
+```
+
+Do not watch it at night: the point is what happens when nobody does. The
+session checks alerts every 15 minutes and emails `OPS_ALERT_EMAILS`, like the
+server's cron. This is the only way the 24-hour HITL expiry, reminders for alerts
+that stay active, and alerts while nobody watches get exercised before a server
+exists. Afterwards check that queue items older than 24 hours expired as designed
+and that every alert email that should have arrived did.
 
 Backups and retention are not scheduled by the session: they run against the
 production stack. Drill them in the production rehearsal (§7.5) with
 `scripts/backup.sh` and `scripts/restore-check.sh`.
+
+### 8.4 Later: the steady pilot on the VPS
+
+When every planned system has finished its laptop tests, or a real user appears,
+the VPS is rented (ADR-0009). Each system then runs a steady simulated pilot there
+for at least 14 days, with a realistic daily volume and the weekly report. Its
+details (volume per day, schedule, who writes the hand-written emails) are set
+when the VPS is rented.

@@ -38,7 +38,7 @@ Jangan melompati langkah. Sistem berikutnya boleh mulai dibangun selama pilot si
 ## 3. Batasan
 
 - **Satu sistem pada satu waktu.** Tidak ada pekerjaan paralel pada dua sistem tanpa persetujuan tertulis. Satu-satunya pengecualian tertulis saat ini: ADR-0006 (membangun sistem berikutnya selama pilot).
-- **Laptop dulu, VPS di akhir.** Selama belum ada pengguna nyata, setiap sistem diuji dengan pilot simulasi di laptop, termasuk gladi VPS dan satu run kontinu 24–72 jam. VPS disewa setelah semua sistem disimulasikan atau ada pengguna nyata, dan dipakai bersama oleh semua sistem (ADR-0006, ADR-0009).
+- **Laptop dulu, VPS di akhir.** Selama belum ada pengguna nyata, setiap sistem lebih dulu menjalani uji ketahanan di laptop: beban, seluruh katalog chaos, satu run kontinu 24–72 jam, dan gladi VPS. VPS disewa setelah semua sistem lulus fase laptop atau ada pengguna nyata, dipakai bersama oleh semua sistem, dan di sana setiap sistem menjalani pilot simulasi teratur minimal 14 hari (ADR-0006, ADR-0009).
 - **Tidak ada implementasi sebelum ruang lingkup dan kriteria penerimaan disetujui.**
 - **Periksa repository lebih dulu** sebelum mengubah apa pun.
 - **Jangan mengubah keputusan yang sudah disepakati secara diam-diam.** Keputusan material dicatat sebagai ADR di `docs/adr/`.

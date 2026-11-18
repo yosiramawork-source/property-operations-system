@@ -1,6 +1,6 @@
 # ADR-0006 — Pilot berbasis volume, sistem berikutnya boleh dibangun selama pilot, VPS di akhir sistem
 
-- **Status:** Diterima — butir 2 dan 3 diubah oleh ADR-0009 (16 November 2026) selama belum ada pengguna nyata
+- **Status:** Diterima — butir 2 dan 3 diubah oleh ADR-0009 (16 November 2026, direvisi 18 November 2026) selama belum ada pengguna nyata
 - **Tanggal:** 13 November 2026
 - **Mengubah:** `context/rules.md` §2.2, `docs/working-agreements.md` §2–§3, `context/prd.md` §7, `docs/plans/s1-hardening-to-pilot.md` T-F2
 
