@@ -1,12 +1,31 @@
-import type { Step } from '../../../platform/orchestration/types.ts';
+import type { Step, StepContext } from '../../../platform/orchestration/types.ts';
 import { findTaskForRun } from '../../../platform/hitl/service.ts';
 import { BusinessRuleError } from '../../../shared/errors.ts';
 import { newId } from '../../../shared/ids.ts';
 import { DecisionPayloadSchema, describeIssues } from '../domain/hitl-decision.ts';
 import { addTimelineEvent, changeRequestStatus, type RequestStatus } from '../domain/status.ts';
-import { loadRequest } from '../state/requests.ts';
+import { loadS1Config } from '../domain/system-config.ts';
+import { loadEventPayload, loadRequest, type RequestRow } from '../state/requests.ts';
 import type { PrepareOutput } from './prepare.ts';
 import type { GateOutput } from './gate.ts';
+import { buildTemplateData, sendTemplate } from './notify.ts';
+
+/**
+ * An emergency that has to wait for a person still gets its acknowledgement
+ * now. The coordinator and the property manager were already alerted by
+ * `alert_emergency`, but the reporter heard nothing until someone decided. The
+ * chaos tests of 18 November 2026 caught this as `emergency_unanswered`: a
+ * flood flagged as a possible duplicate of an earlier one waited in the queue
+ * with no reply to the tenant. The later `notify` send of the same template is
+ * idempotent per (request, template, recipient), so the reporter gets it once.
+ */
+async function acknowledgeEmergencyBeforeWaiting(ctx: StepContext, request: RequestRow): Promise<void> {
+  if (request.urgency !== 'emergency') return;
+  const payload = await loadEventPayload(ctx.db, ctx.eventId);
+  const config = await loadS1Config(ctx.db, ctx.tenant.tenantId);
+  const data = await buildTemplateData(ctx, request, config);
+  await sendTemplate(ctx, request, payload, data, 'request_ack', payload.from.address);
+}
 
 async function advanceTo(
   ctx: Parameters<Step['run']>[0],
@@ -55,6 +74,7 @@ export const resolveDecisionStep: Step = {
 
     const task = await findTaskForRun(ctx.db, ctx.tenant.tenantId, ctx.runId, ctx.stepName);
     if (!task) {
+      await acknowledgeEmergencyBeforeWaiting(ctx, request);
       return {
         kind: 'wait_human',
         reason: decision.reason,
