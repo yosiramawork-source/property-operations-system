@@ -1,6 +1,6 @@
 # S2 — Uji ketahanan di laptop (beban + chaos)
 
-> **Status:** fase laptop S2 selesai 20 November 2026 (01.42 WIB, setelah invoice manual pemilik). Usulan milestone: **lulus dengan catatan** (§10).
+> **Status:** fase laptop S2 selesai 20 November 2026 (01.42 WIB, setelah invoice manual pemilik). Milestone: **lulus dengan catatan**, disetujui pemilik 20 November 2026 (§10).
 > **Dasar:** ADR-0009, ADR-0010, ADR-0011, runbook `docs/runbooks/s2-invoice-operations.md` §5, rencana `docs/plans/s2-invoices-fase-1.md` Task 9–10.
 > **Label:** semua angka berasal dari **simulasi**: vendor dan invoice buatan, akun Gmail uji. Bukan pemakaian klien.
 
@@ -110,7 +110,7 @@ Pemilik mengirim satu invoice yang ditulis di badan email dari Gmail pribadinya 
 - Jalur LLM di dalam container produksi dan API provider langsung (ADR-0007): gladi VPS.
 - Invoice nyata: tata letak, scan, dan kebiasaan menulis nomor MR vendor sungguhan. Dataset dan simulator berasal dari generator yang sama.
 
-## 10. Usulan milestone
+## 10. Milestone
 
 **Lulus dengan catatan.** Bukti fase laptop untuk S2 terpenuhi: 109 invoice (target 100), seluruh katalog chaos S2 (10 percobaan) dengan pemulihan, run kontinu yang dipersingkat atas keputusan pemilik, gladi produksi termasuk backup dan restore, eval tanpa salah cocok diam-diam. Dua kesalahan aturan duplikat ditemukan dan diperbaiki dengan tes regresi; tidak ada invoice yang bisa dibayar dua kali sepanjang fase.
 
@@ -124,4 +124,4 @@ Catatan yang harus selesai sebelum atau di fase VPS:
 
 Di luar ruang lingkup S2, dicatat sebagai tindak lanjut: `npm audit` melaporkan satu kerentanan tinggi pada `nodemailer` (sudah ada sebelum S2).
 
-Keputusan milestone ada pada pemilik.
+**Disetujui pemilik 20 November 2026: lulus dengan catatan.** Catatan di atas dibawa ke fase berikutnya; tidak ada yang menghalangi sistem berikutnya dimulai (ADR-0006, ADR-0009).

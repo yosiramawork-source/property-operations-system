@@ -1,6 +1,6 @@
 # Rencana Implementasi S2 — Invoice Capture & Work-Order Matching (Fase 1)
 
-> **Status:** Task 1–10 dikerjakan 19–20 November 2026. Fase laptop selesai dengan usulan "lulus dengan catatan" (`docs/reports/s2-laptop-resilience.md`); keputusan milestone menunggu pemilik.
+> **Status:** Task 1–10 dikerjakan 19–20 November 2026. Fase laptop **lulus dengan catatan**, disetujui pemilik 20 November 2026 (`docs/reports/s2-laptop-resilience.md` §10).
 > **Tanggal:** 18 November 2026
 > **Sistem:** `s2-invoices`
 > **Untuk:** pemilik proyek (persetujuan), lalu implementer
@@ -121,7 +121,7 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3 (tidak ada imp
 
 ## Task 10 — Fase laptop (ADR-0009)
 
-> **Status:** Selesai 20 November 2026, usulan "lulus dengan catatan". 109 invoice, katalog chaos S2 10/10, run kontinu dipersingkat 2,5 jam (keputusan pemilik), gladi produksi dengan backup dan restore, ekspor 48 invoice. Dua kesalahan aturan duplikat ditemukan dan diperbaiki (`75fcdfb`). Invoice manual pemilik diproses 20 November (setelah dikeluarkan dari folder Spam Gmail).
+> **Status:** Selesai 20 November 2026; milestone disetujui pemilik: lulus dengan catatan. 109 invoice, katalog chaos S2 10/10, run kontinu dipersingkat 2,5 jam (keputusan pemilik), gladi produksi dengan backup dan restore, ekspor 48 invoice. Dua kesalahan aturan duplikat ditemukan dan diperbaiki (`75fcdfb`). Invoice manual pemilik diproses 20 November (setelah dikeluarkan dari folder Spam Gmail).
 
 - Minimal 100 invoice dari simulator dalam gelombang, ditambah invoice yang dibuat manual (minimal satu per sesi).
 - Katalog chaos S2 (perluasan katalog S1 di `docs/runbooks/s1-email-operations.md` §8.2): LLM mati, worker dibunuh saat `record_match`, database restart, view S1 hilang, master vendor kosong, PDF raksasa, PDF bersandi, email ke alamat S1 dan S2 sekaligus, email yang sama dikirim ulang, dua invoice untuk satu work order bersamaan.

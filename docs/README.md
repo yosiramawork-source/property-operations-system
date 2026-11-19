@@ -26,7 +26,7 @@ Entry point for anyone reading this repository — recruiter, reviewer, or futur
 | How to operate and recover it | [`runbooks/s1-email-operations.md`](runbooks/s1-email-operations.md) |
 | How work is done in this repo | [`working-agreements.md`](working-agreements.md) |
 | The detailed specification of S1 (Indonesian) | [`../systems/s1-maintenance/context/`](../systems/s1-maintenance/context/) |
-| The specification of S2, invoice matching (Indonesian; built, laptop resilience phase finished, proposed "passed with conditions") | [`../systems/s2-invoices/context/`](../systems/s2-invoices/context/) |
+| The specification of S2, invoice matching (Indonesian; built, laptop resilience phase passed with conditions, approved 20 Nov 2026) | [`../systems/s2-invoices/context/`](../systems/s2-invoices/context/) |
 | Platform-level specification (Indonesian) | [`../context/`](../context/) |
 
 ## Language policy
