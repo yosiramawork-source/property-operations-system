@@ -29,7 +29,9 @@
     "eval": "node scripts/eval.ts",
     "vendors": "node scripts/import-vendors.ts",
     "s2:enable": "node scripts/enable-s2.ts",
-    "hitl": "node scripts/hitl.ts"
+    "hitl": "node scripts/hitl.ts",
+    "eval:invoices": "node scripts/eval-invoices.ts",
+    "simulate:vendors": "node scripts/simulate-vendors.ts"
   },
   "dependencies": {
     "express": "^5.1.0",

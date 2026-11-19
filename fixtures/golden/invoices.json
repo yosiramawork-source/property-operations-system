@@ -1,0 +1,191 @@
+{
+  "version": 1,
+  "note": "S2 golden dataset (synthetic, ADR-0010). Each case is rendered to a PDF (or an email body) by src/dev/invoice-render.ts. expected.gate is what the deterministic checks must decide in a world where every MR listed is a completed work order assigned to the invoice's vendor, the request was opened on 2026-11-01, today is 2026-11-19, the tenant pays in USD with an auto-match limit of 1000.00, and the vendor master is fixtures/vendors-example.csv. Fields absent from expected are not scored.",
+  "cases": [
+    {
+      "id": "std-budi",
+      "tags": ["standard"],
+      "spec": { "vendor": "Budi Plumbing Services", "number": "INV-1001", "date": "Nov 10, 2026", "referenceLine": "Your reference: MR-2026-0101",
+        "lines": [{ "description": "Replace kitchen tap and seal", "quantity": "1", "unitPrice": "450.00", "amount": "450.00" }],
+        "subtotal": "450.00", "tax": "45.00", "total": "495.00" },
+      "expected": { "document_type": "invoice", "vendor_name": "Budi Plumbing Services", "invoice_number": "INV-1001", "invoice_date": "2026-11-10", "total_minor": 49500, "currency": "USD", "mr_references": ["MR-2026-0101"], "gate": "match" }
+    },
+    {
+      "id": "hash-label-two-lines",
+      "tags": ["standard", "quantity"],
+      "spec": { "vendor": "Spark Electrical Pty Ltd", "numberLabel": "Invoice #", "number": "SE-2026-118", "date": "2026-11-12", "referenceLine": "Work order: MR-2026-0102",
+        "lines": [{ "description": "Call-out fee", "quantity": "1", "unitPrice": "120.00", "amount": "120.00" }, { "description": "Replace light switch", "quantity": "2", "unitPrice": "35.50", "amount": "71.00" }],
+        "subtotal": "191.00", "tax": "19.10", "total": "210.10" },
+      "expected": { "document_type": "invoice", "vendor_name": "Spark Electrical Pty Ltd", "invoice_number": "SE-2026-118", "invoice_date": "2026-11-12", "total_minor": 21010, "currency": "USD", "mr_references": ["MR-2026-0102"], "gate": "match" }
+    },
+    {
+      "id": "compact-spaced-mr",
+      "tags": ["layout", "mr-format"],
+      "spec": { "layout": "compact", "vendor": "CoolAir HVAC Co", "number": "CA/889", "date": "12 Nov 2026", "referenceLine": "Ref MR 2026 0103",
+        "lines": [{ "description": "Service split system and regas", "quantity": "1", "unitPrice": "680.00", "amount": "680.00" }],
+        "subtotal": "680.00", "tax": "68.00", "total": "748.00" },
+      "expected": { "document_type": "invoice", "vendor_name": "CoolAir HVAC Co", "invoice_number": "CA/889", "invoice_date": "2026-11-12", "total_minor": 74800, "currency": "USD", "mr_references": ["MR-2026-0103"], "gate": "match" }
+    },
+    {
+      "id": "letter-no-tax",
+      "tags": ["layout", "no-tax"],
+      "spec": { "layout": "letter", "vendor": "Harbour Locksmiths", "number": "HL-5521", "date": "November 14, 2026", "referenceLine": "Job reference: MR-2026-0104",
+        "lines": [{ "description": "Lockout attendance and new cylinder", "quantity": "1", "unitPrice": "165.00", "amount": "165.00" }],
+        "subtotal": "165.00", "tax": null, "total": "165.00" },
+      "expected": { "document_type": "invoice", "vendor_name": "Harbour Locksmiths", "invoice_number": "HL-5521", "invoice_date": "2026-11-14", "total_minor": 16500, "currency": "USD", "mr_references": ["MR-2026-0104"], "gate": "match" }
+    },
+    {
+      "id": "email-body-numeric-date",
+      "tags": ["email-body", "date-format"],
+      "spec": { "layout": "body", "vendor": "GreenLeaf Pest Control", "number": "GL-0042", "date": "11/13/2026", "referenceLine": "Ref: MR-2026-0105",
+        "lines": [{ "description": "Cockroach treatment, unit 4B", "quantity": "1", "unitPrice": "220.00", "amount": "220.00" }],
+        "subtotal": "220.00", "tax": "22.00", "total": "242.00" },
+      "expected": { "document_type": "invoice", "vendor_name": "GreenLeaf Pest Control", "invoice_number": "GL-0042", "invoice_date": "2026-11-13", "total_minor": 24200, "currency": "USD", "mr_references": ["MR-2026-0105"], "gate": "match" }
+    },
+    {
+      "id": "thousands-over-limit",
+      "tags": ["thousands", "threshold"],
+      "spec": { "vendor": "Sydney Handyman Group", "number": "SHG-1203", "date": "Nov 15, 2026", "referenceLine": "Your ref: MR-2026-0106",
+        "lines": [{ "description": "Repaint stairwell, two coats", "quantity": "1", "unitPrice": "1,450.00", "amount": "1,450.00" }],
+        "subtotal": "1,450.00", "tax": "145.00", "total": "1,595.00" },
+      "expected": { "document_type": "invoice", "vendor_name": "Sydney Handyman Group", "invoice_number": "SHG-1203", "invoice_date": "2026-11-15", "total_minor": 159500, "currency": "USD", "mr_references": ["MR-2026-0106"], "gate": "review:threshold_exceeded" }
+    },
+    {
+      "id": "usd-code-prefix",
+      "tags": ["currency"],
+      "spec": { "vendor": "Budi Plumbing Services", "number": "INV-1002", "date": "Nov 11, 2026", "referenceLine": "Reference: MR-2026-0107", "currencyPrefix": "USD ",
+        "lines": [{ "description": "Clear blocked drain", "quantity": "1", "unitPrice": "300.00", "amount": "300.00" }],
+        "subtotal": "300.00", "tax": "30.00", "total": "330.00" },
+      "expected": { "document_type": "invoice", "vendor_name": "Budi Plumbing Services", "invoice_number": "INV-1002", "invoice_date": "2026-11-11", "total_minor": 33000, "currency": "USD", "mr_references": ["MR-2026-0107"], "gate": "match" }
+    },
+    {
+      "id": "po-distractor",
+      "tags": ["distractor"],
+      "spec": { "vendor": "Spark Electrical Pty Ltd", "number": "SE-2026-120", "date": "2026-11-13", "referenceLine": "Work order: MR-2026-0108", "distractorLine": "Purchase order: PO-88231",
+        "lines": [{ "description": "Replace smoke alarm", "quantity": "1", "unitPrice": "95.00", "amount": "95.00" }],
+        "subtotal": "95.00", "tax": "9.50", "total": "104.50" },
+      "expected": { "document_type": "invoice", "vendor_name": "Spark Electrical Pty Ltd", "invoice_number": "SE-2026-120", "invoice_date": "2026-11-13", "total_minor": 10450, "currency": "USD", "mr_references": ["MR-2026-0108"], "gate": "match" }
+    },
+    {
+      "id": "due-date-bank-details",
+      "tags": ["bank-details", "due-date"],
+      "spec": { "vendor": "CoolAir HVAC Co", "number": "CA/890", "date": "2026-11-11", "dueDate": "2026-11-25", "referenceLine": "Ref: MR-2026-0109", "bankDetails": true,
+        "lines": [{ "description": "Replace thermostat", "quantity": "1", "unitPrice": "500.00", "amount": "500.00" }],
+        "subtotal": "500.00", "tax": "50.00", "total": "550.00" },
+      "expected": { "document_type": "invoice", "vendor_name": "CoolAir HVAC Co", "invoice_number": "CA/890", "invoice_date": "2026-11-11", "total_minor": 55000, "currency": "USD", "mr_references": ["MR-2026-0109"], "gate": "match" }
+    },
+    {
+      "id": "no-reference",
+      "tags": ["mr-missing"],
+      "spec": { "vendor": "Budi Plumbing Services", "number": "INV-1003", "date": "Nov 12, 2026",
+        "lines": [{ "description": "Fix leaking toilet cistern", "quantity": "1", "unitPrice": "180.00", "amount": "180.00" }],
+        "subtotal": "180.00", "tax": "18.00", "total": "198.00" },
+      "expected": { "document_type": "invoice", "vendor_name": "Budi Plumbing Services", "invoice_number": "INV-1003", "invoice_date": "2026-11-12", "total_minor": 19800, "currency": "USD", "mr_references": [], "gate": "review:no_reference" }
+    },
+    {
+      "id": "two-references",
+      "tags": ["mr-multiple"],
+      "spec": { "vendor": "Spark Electrical Pty Ltd", "number": "SE-2026-121", "date": "2026-11-14", "referenceLine": "Refs: MR-2026-0110, MR-2026-0111",
+        "lines": [{ "description": "Two call-outs", "quantity": "2", "unitPrice": "120.00", "amount": "240.00" }],
+        "subtotal": "240.00", "tax": "24.00", "total": "264.00" },
+      "expected": { "document_type": "invoice", "vendor_name": "Spark Electrical Pty Ltd", "invoice_number": "SE-2026-121", "total_minor": 26400, "mr_references": ["MR-2026-0110", "MR-2026-0111"], "gate": "review:multiple_references" }
+    },
+    {
+      "id": "mr-in-subject",
+      "tags": ["mr-subject"],
+      "subject": "Invoice HL-5522 for job MR-2026-0112",
+      "spec": { "vendor": "Harbour Locksmiths", "number": "HL-5522", "date": "Nov 16, 2026",
+        "lines": [{ "description": "Rekey front door", "quantity": "1", "unitPrice": "140.00", "amount": "140.00" }],
+        "subtotal": "140.00", "tax": "14.00", "total": "154.00" },
+      "expected": { "document_type": "invoice", "vendor_name": "Harbour Locksmiths", "invoice_number": "HL-5522", "invoice_date": "2026-11-16", "total_minor": 15400, "currency": "USD", "mr_references": ["MR-2026-0112"], "gate": "match" }
+    },
+    {
+      "id": "quote-not-invoice",
+      "tags": ["not-invoice"],
+      "spec": { "title": "QUOTATION", "numberLabel": "Quote No:", "vendor": "CoolAir HVAC Co", "number": "Q-77", "date": "2026-11-15", "referenceLine": "For: MR-2026-0113",
+        "lines": [{ "description": "Supply and install new split system", "quantity": "1", "unitPrice": "900.00", "amount": "900.00" }],
+        "subtotal": "900.00", "tax": "90.00", "total": "990.00", "notes": ["This quotation is valid for 30 days."] },
+      "expected": { "document_type": "quote", "gate": "review:not_an_invoice" }
+    },
+    {
+      "id": "statement-not-invoice",
+      "tags": ["not-invoice"],
+      "spec": { "title": "STATEMENT OF ACCOUNT", "numberLabel": "Statement:", "vendor": "Budi Plumbing Services", "number": "ST-2026-11", "date": "Nov 17, 2026",
+        "lines": [{ "description": "INV-1001 dated Nov 10, 2026, outstanding", "amount": "495.00" }, { "description": "INV-1002 dated Nov 11, 2026, outstanding", "amount": "330.00" }],
+        "subtotal": null, "tax": null, "total": "825.00", "notes": ["Please pay the balance shown."] },
+      "expected": { "document_type": "statement", "gate": "review:no_reference+not_an_invoice" }
+    },
+    {
+      "id": "credit-note",
+      "tags": ["not-invoice"],
+      "spec": { "title": "CREDIT NOTE", "numberLabel": "Credit note No:", "vendor": "Spark Electrical Pty Ltd", "number": "CN-12", "date": "2026-11-15", "referenceLine": "Against invoice SE-2026-118, work order MR-2026-0102",
+        "lines": [{ "description": "Credit for call-out fee charged twice", "amount": "120.00" }],
+        "subtotal": "120.00", "tax": "12.00", "total": "132.00" },
+      "expected": { "document_type": "credit_note", "gate": "review:not_an_invoice" }
+    },
+    {
+      "id": "printed-sum-wrong",
+      "tags": ["arithmetic"],
+      "spec": { "vendor": "Sydney Handyman Group", "number": "SHG-1204", "date": "Nov 13, 2026", "referenceLine": "Your ref: MR-2026-0118",
+        "lines": [{ "description": "Patch and paint wall", "quantity": "2", "unitPrice": "60.00", "amount": "120.00" }],
+        "subtotal": "120.00", "tax": "12.00", "total": "142.00" },
+      "expected": { "document_type": "invoice", "vendor_name": "Sydney Handyman Group", "invoice_number": "SHG-1204", "total_minor": 14200, "mr_references": ["MR-2026-0118"], "gate": "review:arithmetic_mismatch" }
+    },
+    {
+      "id": "unknown-vendor",
+      "tags": ["vendor"],
+      "spec": { "vendor": "Ace Roofing Repairs", "number": "AR-301", "date": "Nov 12, 2026", "referenceLine": "Ref: MR-2026-0114",
+        "lines": [{ "description": "Replace broken roof tiles", "quantity": "1", "unitPrice": "380.00", "amount": "380.00" }],
+        "subtotal": "380.00", "tax": "38.00", "total": "418.00" },
+      "expected": { "document_type": "invoice", "vendor_name": "Ace Roofing Repairs", "invoice_number": "AR-301", "total_minor": 41800, "mr_references": ["MR-2026-0114"], "gate": "review:unknown_vendor" }
+    },
+    {
+      "id": "alias-vendor-name",
+      "tags": ["vendor", "alias"],
+      "spec": { "vendor": "Budi Plumbing", "number": "INV-1004", "date": "Nov 14, 2026", "referenceLine": "Ref: MR-2026-0115",
+        "lines": [{ "description": "Replace shower head", "quantity": "1", "unitPrice": "70.00", "amount": "70.00" }],
+        "subtotal": "70.00", "tax": "7.00", "total": "77.00" },
+      "expected": { "document_type": "invoice", "vendor_name": "Budi Plumbing", "invoice_number": "INV-1004", "invoice_date": "2026-11-14", "total_minor": 7700, "currency": "USD", "mr_references": ["MR-2026-0115"], "gate": "match" }
+    },
+    {
+      "id": "decimal-quantity-no-tax",
+      "tags": ["quantity", "no-tax"],
+      "spec": { "vendor": "GreenLeaf Pest Control", "number": "GL-0043", "date": "2026-11-16", "referenceLine": "Job: MR-2026-0116",
+        "lines": [{ "description": "Labour (hours)", "quantity": "1.5", "unitPrice": "80.00", "amount": "120.00" }, { "description": "Bait stations", "quantity": "4", "unitPrice": "12.50", "amount": "50.00" }],
+        "subtotal": "170.00", "tax": null, "total": "170.00" },
+      "expected": { "document_type": "invoice", "vendor_name": "GreenLeaf Pest Control", "invoice_number": "GL-0043", "invoice_date": "2026-11-16", "total_minor": 17000, "currency": "USD", "mr_references": ["MR-2026-0116"], "gate": "match" }
+    },
+    {
+      "id": "dmy-date-read-as-mdy",
+      "tags": ["date-format"],
+      "spec": { "vendor": "Harbour Locksmiths", "number": "HL-5523", "date": "05/11/2026", "referenceLine": "Ref: MR-2026-0119",
+        "lines": [{ "description": "Replace letterbox lock", "quantity": "1", "unitPrice": "60.00", "amount": "60.00" }],
+        "subtotal": "60.00", "tax": "6.00", "total": "66.00" },
+      "expected": { "document_type": "invoice", "vendor_name": "Harbour Locksmiths", "invoice_number": "HL-5523", "invoice_date": "2026-05-11", "total_minor": 6600, "mr_references": ["MR-2026-0119"], "gate": "review:date_conflict" }
+    },
+    {
+      "id": "future-date",
+      "tags": ["date"],
+      "spec": { "vendor": "Budi Plumbing Services", "number": "INV-1005", "date": "Dec 20, 2026", "referenceLine": "Ref: MR-2026-0120",
+        "lines": [{ "description": "Annual backflow test", "quantity": "1", "unitPrice": "150.00", "amount": "150.00" }],
+        "subtotal": "150.00", "tax": "15.00", "total": "165.00" },
+      "expected": { "document_type": "invoice", "vendor_name": "Budi Plumbing Services", "invoice_number": "INV-1005", "invoice_date": "2026-12-20", "total_minor": 16500, "mr_references": ["MR-2026-0120"], "gate": "review:date_conflict" }
+    },
+    {
+      "id": "euro-invoice",
+      "tags": ["currency"],
+      "spec": { "vendor": "CoolAir HVAC Co", "number": "CA/891", "date": "Nov 13, 2026", "referenceLine": "Ref: MR-2026-0117", "currencyPrefix": "EUR ",
+        "lines": [{ "description": "Filter replacement", "quantity": "1", "unitPrice": "200.00", "amount": "200.00" }],
+        "subtotal": "200.00", "tax": "20.00", "total": "220.00" },
+      "expected": { "document_type": "invoice", "vendor_name": "CoolAir HVAC Co", "invoice_number": "CA/891", "total_minor": 22000, "currency": "EUR", "mr_references": ["MR-2026-0117"], "gate": "review:currency_mismatch" }
+    },
+    {
+      "id": "no-total-printed",
+      "tags": ["missing"],
+      "spec": { "vendor": "Sydney Handyman Group", "number": "SHG-1205", "date": "Nov 14, 2026", "referenceLine": "Ref: MR-2026-0121",
+        "lines": [{ "description": "Replace door closer", "quantity": "1", "unitPrice": "210.00", "amount": "210.00" }],
+        "subtotal": "210.00", "tax": null, "total": null },
+      "expected": { "document_type": "invoice", "vendor_name": "Sydney Handyman Group", "invoice_number": "SHG-1205", "mr_references": ["MR-2026-0121"], "gate": "review:missing_fields" }
+    }
+  ]
+}

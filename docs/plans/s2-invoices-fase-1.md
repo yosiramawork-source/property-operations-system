@@ -64,7 +64,7 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3 (tidak ada imp
 
 ## Task 4 — Golden dataset dan ekstraksi
 
-> **Status:** Sebagian (19 November 2026). Skema Zod, prompt `invoice-extract-v1`, dan langkah `extract` selesai dan dites dengan LLM palsu. Golden dataset dan eval dengan model sungguhan menunggu gateway LLM laptop bisa dihubungi.
+> **Status:** Sebagian (19 November 2026). Skema Zod, prompt `invoice-extract-v1`, dan langkah `extract` selesai dan dites dengan LLM palsu. Golden dataset `fixtures/golden/invoices.json` (23 kasus sintetis, versi 1) dan `npm run eval:invoices` selesai. Mode `--offline` (salinan sempurna, tanpa model) membuktikan dataset dan cek sepakat: gerbang 23/23, 0 salah cocok diam-diam. Eval dengan model sungguhan menunggu gateway LLM laptop bisa dihubungi.
 
 - Golden dataset ≥ 20 invoice sintetis **sebelum** prompt final: variasi tata letak, pajak/tanpa pajak, nomor MR di PDF / di badan email / tidak ada / dua nomor, nama vendor dengan akhiran badan usaha, angka dengan pemisah ribuan, beberapa dokumen yang bukan invoice (quote, statement).
 - Skema Zod `InvoiceExtraction`, prompt `invoice-extract-v1`, panggilan lewat router LLM.
@@ -110,6 +110,8 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3 (tidak ada imp
 **Bukti:** tes alert; laporan mingguan dari data uji.
 
 ## Task 9 — Simulator vendor
+
+> **Status:** Kode selesai 19 November 2026: `npm run simulate:vendors -- prepare | send | report`, generator `src/dev/vendor-scenarios.ts` (13 jenis skenario, seed bisa diulang), invoice dari `src/dev/invoice-render.ts`. Tes generator: 2. Belum dijalankan ke mailbox.
 
 - `npm run simulate-vendors` (nama akhir ditentukan saat dibuat): menugaskan dan menutup work order uji lewat API S1 sebagai coordinator uji, lalu membuat PDF invoice dan mengirimnya dalam gelombang ke alamat plus S2.
 - Campuran kasus: bersih, tanpa nomor MR, dua nomor MR, nomor MR salah, work order belum selesai, vendor beda, duplikat persis, invoice koreksi, hitungan salah, di atas ambang, scan, bukan invoice.
