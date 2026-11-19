@@ -1,6 +1,6 @@
 # Rencana Implementasi S2 — Invoice Capture & Work-Order Matching (Fase 1)
 
-> **Status:** Disetujui bersama spesifikasi (18 November 2026). Belum ada kode, belum ada migrasi. Gerbang terpenuhi; Task 1 boleh dimulai.
+> **Status:** Task 1–10 dikerjakan 19–20 November 2026. Fase laptop selesai dengan usulan "lulus dengan catatan" (`docs/reports/s2-laptop-resilience.md`); keputusan milestone menunggu pemilik.
 > **Tanggal:** 18 November 2026
 > **Sistem:** `s2-invoices`
 > **Untuk:** pemilik proyek (persetujuan), lalu implementer
@@ -26,7 +26,7 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3 (tidak ada imp
 
 ## Task 1 — Platform untuk dua sistem (ADR-0011)
 
-> **Status (19 November 2026): kode dan tes selesai; gelombang S1 di mailbox sungguhan belum.** Migrasi `011_inbound_addresses_per_system.sql`; `src/platform/adapters/email/router.ts`, `src/platform/storage/attachments.ts`, `src/platform/system-module.ts`; `src/systems/registry.ts`, `src/systems/s1-maintenance/system.ts`, `system-key.ts`; poller, worker, dan server membaca registry. `npm run verify`: typecheck bersih, 248 tes lulus, 0 gagal (237 sebelumnya + 11 baru: router 7, registry 2, migrasi 011 1, onboarding 1). Yang tersisa: migrasi database dev dan satu gelombang 10 email S1 oleh pemilik. Navigasi `/ui` antar sistem dipindah ke Task 7, saat halaman S2 ada.
+> **Status (19 November 2026): selesai.** Gelombang S1 10 email di mailbox sungguhan setelah migrasi 011: 10/10 tuntas, 0 gagal. Migrasi `011_inbound_addresses_per_system.sql`; `src/platform/adapters/email/router.ts`, `src/platform/storage/attachments.ts`, `src/platform/system-module.ts`; `src/systems/registry.ts`, `src/systems/s1-maintenance/system.ts`, `system-key.ts`; poller, worker, dan server membaca registry. `npm run verify`: typecheck bersih, 248 tes lulus, 0 gagal (237 sebelumnya + 11 baru: router 7, registry 2, migrasi 011 1, onboarding 1). Database dev dimigrasi pada fase laptop. Navigasi `/ui` antar sistem dipindah ke Task 7, saat halaman S2 ada.
 
 **Tujuan:** S1 berjalan persis seperti sebelumnya, tetapi platform tidak lagi mengenal S1 secara khusus.
 
@@ -64,7 +64,7 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3 (tidak ada imp
 
 ## Task 4 — Golden dataset dan ekstraksi
 
-> **Status:** Sebagian (19 November 2026). Skema Zod, prompt `invoice-extract-v1`, dan langkah `extract` selesai dan dites dengan LLM palsu. Golden dataset `fixtures/golden/invoices.json` (23 kasus sintetis, versi 1) dan `npm run eval:invoices` selesai. Mode `--offline` (salinan sempurna, tanpa model) membuktikan dataset dan cek sepakat: gerbang 23/23, 0 salah cocok diam-diam. Eval dengan model sungguhan menunggu gateway LLM laptop bisa dihubungi.
+> **Status:** Sebagian (19 November 2026). Skema Zod, prompt `invoice-extract-v1`, dan langkah `extract` selesai dan dites dengan LLM palsu. Golden dataset `fixtures/golden/invoices.json` (23 kasus sintetis, versi 1) dan `npm run eval:invoices` selesai. Mode `--offline` (salinan sempurna, tanpa model) membuktikan dataset dan cek sepakat: gerbang 23/23, 0 salah cocok diam-diam. Eval dengan model sungguhan 19 November: akurasi per field 1,0, gerbang 22/23, 0 salah cocok diam-diam (`docs/reports/eval-s2-extract-v1.md`).
 
 - Golden dataset ≥ 20 invoice sintetis **sebelum** prompt final: variasi tata letak, pajak/tanpa pajak, nomor MR di PDF / di badan email / tidak ada / dua nomor, nama vendor dengan akhiran badan usaha, angka dengan pemisah ribuan, beberapa dokumen yang bukan invoice (quote, statement).
 - Skema Zod `InvoiceExtraction`, prompt `invoice-extract-v1`, panggilan lewat router LLM.
@@ -111,7 +111,7 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3 (tidak ada imp
 
 ## Task 9 — Simulator vendor
 
-> **Status:** Kode selesai 19 November 2026: `npm run simulate:vendors -- prepare | send | report`, generator `src/dev/vendor-scenarios.ts` (13 jenis skenario, seed bisa diulang), invoice dari `src/dev/invoice-render.ts`. Tes generator: 2. Belum dijalankan ke mailbox.
+> **Status:** Kode selesai 19 November 2026: `npm run simulate:vendors -- prepare | send | report`, generator `src/dev/vendor-scenarios.ts` (13 jenis skenario, seed bisa diulang), invoice dari `src/dev/invoice-render.ts`. Tes generator: 2. Dijalankan pada fase laptop: `prepare` (66 ditutup, 7 terbuka), tiga gelombang, `chaos` (4 percobaan berupa email).
 
 - `npm run simulate-vendors` (nama akhir ditentukan saat dibuat): menugaskan dan menutup work order uji lewat API S1 sebagai coordinator uji, lalu membuat PDF invoice dan mengirimnya dalam gelombang ke alamat plus S2.
 - Campuran kasus: bersih, tanpa nomor MR, dua nomor MR, nomor MR salah, work order belum selesai, vendor beda, duplikat persis, invoice koreksi, hitungan salah, di atas ambang, scan, bukan invoice.
@@ -120,6 +120,8 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3 (tidak ada imp
 **Bukti:** satu gelombang kecil (10 invoice) diproses dan dilaporkan.
 
 ## Task 10 — Fase laptop (ADR-0009)
+
+> **Status:** Selesai 20 November 2026, usulan "lulus dengan catatan". 109 invoice, katalog chaos S2 10/10, run kontinu dipersingkat 2,5 jam (keputusan pemilik), gladi produksi dengan backup dan restore, ekspor 48 invoice. Dua kesalahan aturan duplikat ditemukan dan diperbaiki (`75fcdfb`). Belum: satu invoice manual dari pemilik.
 
 - Minimal 100 invoice dari simulator dalam gelombang, ditambah invoice yang dibuat manual (minimal satu per sesi).
 - Katalog chaos S2 (perluasan katalog S1 di `docs/runbooks/s1-email-operations.md` §8.2): LLM mati, worker dibunuh saat `record_match`, database restart, view S1 hilang, master vendor kosong, PDF raksasa, PDF bersandi, email ke alamat S1 dan S2 sekaligus, email yang sama dikirim ulang, dua invoice untuk satu work order bersamaan.

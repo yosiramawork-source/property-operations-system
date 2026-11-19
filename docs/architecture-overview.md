@@ -81,7 +81,7 @@ Deliberately not used yet: Trigger.dev, Inngest, Temporal (see [ADR-0004](adr/00
 - Worker heartbeat and a stale-worker alert (alert layer 3)
 - Structured logs with redaction, KPI queries
 - 13 forward-only migrations, 294 tests against real PostgreSQL
-- S2 invoice matching: PDF text read locally, 16 deterministic checks, review queue and CSV export under `/ui/invoices` (not yet through its laptop resilience phase)
+- S2 invoice matching: PDF text read locally, 16 deterministic checks, review queue and CSV export under `/ui/invoices` (laptop resilience phase on simulated invoices finished: [report](reports/s2-laptop-resilience.md))
 
 ## What does not exist yet
 

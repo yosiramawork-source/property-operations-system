@@ -1,6 +1,6 @@
 # Aturan Sistem S2 — Invoice Capture & Work-Order Matching
 
-> **Status:** Disetujui (18 November 2026). Normatif untuk sistem ini. Kode dan tes otomatis selesai 19 November 2026 (Task 1–8); fase laptop (Task 9–10) belum.
+> **Status:** Disetujui (18 November 2026). Normatif untuk sistem ini. Dibangun dan diuji 19 November 2026; fase laptop selesai 20 November 2026 dengan usulan "lulus dengan catatan" (`docs/reports/s2-laptop-resilience.md`), menunggu keputusan pemilik.
 > **Tanggal:** 18 November 2026
 > **Context induk:** `context/rules.md`
 

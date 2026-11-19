@@ -2,7 +2,7 @@
 
 Reads vendor invoices that arrive by email and checks each one against the work orders S1 created: was the work ordered, is it finished, is this the vendor who did it, and has this invoice been seen before.
 
-**Status:** specification accepted by the owner on 18 November 2026 ([ADR-0010](../../docs/adr/0010-s2-invoice-matching-fase-1.md)). Code and automated tests done on 19 November 2026 (plan tasks 1–8); the laptop resilience phase (tasks 9–10) has not run yet. Runbook: [`docs/runbooks/s2-invoice-operations.md`](../../docs/runbooks/s2-invoice-operations.md).
+**Status:** specification accepted by the owner on 18 November 2026 ([ADR-0010](../../docs/adr/0010-s2-invoice-matching-fase-1.md)). Built and tested on 19 November 2026; laptop resilience phase finished on 20 November 2026 with a proposed "passed with conditions" (109 simulated invoices, the full S2 chaos catalogue, a shortened continuous run, a production-stack rehearsal with backup and restore) — [report](../../docs/reports/s2-laptop-resilience.md). The milestone decision is the owner's. Runbook: [`docs/runbooks/s2-invoice-operations.md`](../../docs/runbooks/s2-invoice-operations.md).
 
 ## Where things are
 

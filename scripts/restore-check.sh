@@ -43,7 +43,8 @@ echo "  restored into restore_check"
 status=0
 printf '  %-22s %10s %10s\n' table live restored
 for table in tenants tenant_systems s1_properties events workflow_runs s1_requests s1_work_orders \
-             s1_notifications hitl_tasks dlq_items audit_log api_tokens; do
+             s1_notifications hitl_tasks dlq_items audit_log api_tokens \
+             s2_vendors s2_invoices s2_invoice_matches s2_export_batches; do
   live=$(psql -d operator_platform -tA -c "SELECT count(*) FROM $table")
   restored=$(psql -d restore_check -tA -c "SELECT count(*) FROM $table")
   verdict=ok

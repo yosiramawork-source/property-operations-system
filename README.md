@@ -150,7 +150,7 @@ Documentation is treated as part of the engineering: if a document and the code 
 |---|---|---|
 | S1 | Maintenance Request-to-Resolution | Phase 1a (email) implemented locally — not deployed |
 | S1b | WhatsApp channel | Specified as deferred (ADR-0003) |
-| S2 | Invoice / AP capture & reconciliation | Phase 1 built and tested with real PostgreSQL and a scripted model ([ADR-0010](docs/adr/0010-s2-invoice-matching-fase-1.md)); laptop resilience phase not run; not deployed |
+| S2 | Invoice / AP capture & reconciliation | Phase 1 built; laptop resilience phase finished on simulated invoices, proposed "passed with conditions" ([report](docs/reports/s2-laptop-resilience.md)); not deployed |
 | S3 | Inbound lead / work-order intake | Candidate, unspecified |
 | S4 | Vendor & procurement (RFQ/PO) | Candidate, unspecified |
 

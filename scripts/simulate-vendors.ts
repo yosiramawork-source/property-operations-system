@@ -170,7 +170,8 @@ async function send(): Promise<void> {
       scenario.resendOf !== undefined
         ? pdfs[scenario.resendOf] ?? null
         : scenario.spec === null
-          ? buildPdf([{ rects: [{ x: 60, y: 200, width: 470, height: 560, gray: 0.85 }] }])
+          ? // A different picture each time: two scans are two files (an identical scan is, rightly, a duplicate).
+            buildPdf([{ rects: [{ x: 60, y: 200, width: 470, height: 560, gray: 0.85 }, { x: 40 + (index % 7) * 10, y: 60 + (seed % 97), width: 120 + (index % 13), height: 18, gray: 0.3 }] }])
           : rendered!.pdf;
     pdfs.push(pdf);
     const body = scenario.spec?.layout === 'body' && rendered ? rendered.text : scenario.body;
