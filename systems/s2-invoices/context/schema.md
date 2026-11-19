@@ -1,6 +1,6 @@
 # Skema Sistem S2 — Invoice Capture & Work-Order Matching
 
-> **Status:** Disetujui (18 November 2026). Desain tabel; belum ada migrasi.
+> **Status:** Disetujui (18 November 2026). Diimplementasi oleh migrasi 012 (view S1) dan 013 (tabel S2), 19 November 2026.
 > **Tanggal:** 18 November 2026
 > **Context induk:** `context/schema.md` (konvensi, prefiks, aturan integritas)
 

@@ -1,6 +1,6 @@
 # ADR-0011 — Platform untuk dua sistem: alamat masuk per sistem, satu router email, kontrak baca antar sistem
 
-- **Status:** Diterima (18 November 2026), bersama ruang lingkup S2. Turunan teknis dari keputusan D1 dan D3 di ADR-0010. Butir 1–4 diimplementasi 19 November 2026 (Task 1 rencana S2, migrasi 011); butir 5 dan 6 dibangun bersama S2 (Task 2 dan Task 7).
+- **Status:** Diterima (18 November 2026), bersama ruang lingkup S2. Turunan teknis dari keputusan D1 dan D3 di ADR-0010. Butir 1–4 diimplementasi 19 November 2026 (Task 1 rencana S2, migrasi 011); butir 5 (view `s1_work_order_lookup_v1`, migrasi 012) dan 6 (navigasi `/ui` per sistem) menyusul hari yang sama.
 - **Tanggal:** 18 November 2026
 - **Mengubah:** `context/architecture.md` §5–§6 (cara sistem berdiri di atas platform), `context/design.md` §3.2 (`TenantContext.systemKey` tidak lagi satu nilai), ADR-0003 (satu mailbox kini bisa melayani lebih dari satu sistem)
 

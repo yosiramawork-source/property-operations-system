@@ -133,7 +133,7 @@ Status minimal yang wajib dimiliki setiap unit pekerjaan:
 | `RETRY_SCHEDULED` | Menunggu percobaan ulang | `EXECUTING`, `FAILED_TERMINAL` |
 | `COMPLETED` | Selesai & terverifikasi | — (final) |
 | `REJECTED` | Ditolak oleh aturan atau manusia | — (final) |
-| `EXPIRED` | Menunggu manusia terlalu lama | `REJECTED` |
+| `EXPIRED` | Menunggu manusia terlalu lama | `REJECTED`, `NEEDS_HUMAN` (dibuka ulang operator: `npm run hitl -- reopen`, sejak 19 November 2026) |
 | `FAILED_TERMINAL` | Gagal permanen, masuk DLQ | `READY` (setelah replay manual) |
 
 Aturan:
@@ -219,6 +219,8 @@ Aturan waktu: tugas HITL kedaluwarsa setelah batas yang disepakati per tenant; s
 | 4 | Penulisan gagal padahal status "sukses" (silent failure) | Alert kritis + rekonsiliasi otomatis |
 
 Lapis 4 adalah yang paling penting dan paling sering dilupakan; keberadaannya adalah alasan utama sistem ini punya nilai.
+
+Alert platform `hitl_expired` (critical, sejak 19 November 2026): ada run `EXPIRED`, artinya tugas manusia habis waktunya dan tidak ada yang menangani. Sebelumnya run itu berhenti diam-diam. Jalan keluarnya tanpa SQL: `npm run hitl -- expired` untuk melihat, `npm run hitl -- reopen <run_id>|--all --actor <nama>` untuk membuat tugas baru dengan pertanyaan yang sama dan tenggat baru. Alert milik satu sistem disumbangkan lewat modul sistemnya (`SystemModule.checkAlerts`, ADR-0011).
 
 **Pemisahan:** log teknis (`execution`) dipisahkan dari angka bisnis (`kpi`). Dashboard klien hanya menampilkan KPI, bukan log.
 

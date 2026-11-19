@@ -27,7 +27,8 @@ const LEGAL: Record<RunStatus, readonly RunStatus[]> = {
   RETRY_SCHEDULED: ['EXECUTING', 'FAILED_TERMINAL'],
   COMPLETED: [],
   REJECTED: [],
-  EXPIRED: ['REJECTED'],
+  // NEEDS_HUMAN: an operator reopens the task (hitl/service.ts reopenExpired, 19 November 2026).
+  EXPIRED: ['REJECTED', 'NEEDS_HUMAN'],
   FAILED_TERMINAL: ['READY', 'EXECUTING'],
 };
 

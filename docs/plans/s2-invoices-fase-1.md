@@ -41,6 +41,8 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3 (tidak ada imp
 
 ## Task 2 — Skema, view kontrak, master vendor
 
+> **Status:** Selesai 19 November 2026. Migrasi 012 (view S1) dan 013 (tabel S2); `npm run vendors`; `npm run s2:enable`; `fixtures/vendors-example.csv`; tabel S2 ikut dihitung dan dihapus `eraseTenant`. Tes: `setup-contract.test.ts` (6).
+
 - Migrasi S1: view `s1_work_order_lookup_v1`; `systems/s1-maintenance/context/schema.md` ditambah bagian view ini.
 - Migrasi S2: semua tabel di `systems/s2-invoices/context/schema.md` §2–§11, dengan constraint dan indeks unik parsial.
 - Penghapusan tenant (`eraseTenant`) mencakup tabel `s2_*`.
@@ -51,6 +53,8 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3 (tidak ada imp
 
 ## Task 3 — Intake dan pembaca teks
 
+> **Status:** Selesai 19 November 2026. Pustaka: `unpdf` 2.1.0 (disetujui pemilik; `pdfjs-dist` ditolak karena ±37 MB). Fixture PDF dibuat oleh `src/dev/pdf-writer.ts`, tanpa dependensi. Tes: scan, PDF bersandi, PDF rusak, badan email, kirim ulang 5×.
+
 - Handler ingest S2 di router: satu event per PDF (`<Message-ID>#<sha256>`), satu event untuk badan email bila tidak ada PDF (`<Message-ID>#body`, tidak pernah Message-ID polos yang dipakai S1), lampiran lain dicatat tidak dibaca.
 - Pilih pustaka teks PDF: bandingkan minimal dua kandidat berbasis pdf.js terhadap fixture; catat alasan, ukuran, dan lisensinya di laporan Task 3. Tidak ada data yang keluar dari mesin.
 - `text_status` lengkap (`design.md` §3), batas 20 halaman / 20.000 karakter.
@@ -60,6 +64,8 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3 (tidak ada imp
 
 ## Task 4 — Golden dataset dan ekstraksi
 
+> **Status:** Sebagian (19 November 2026). Skema Zod, prompt `invoice-extract-v1`, dan langkah `extract` selesai dan dites dengan LLM palsu. Golden dataset dan eval dengan model sungguhan menunggu gateway LLM laptop bisa dihubungi.
+
 - Golden dataset ≥ 20 invoice sintetis **sebelum** prompt final: variasi tata letak, pajak/tanpa pajak, nomor MR di PDF / di badan email / tidak ada / dua nomor, nama vendor dengan akhiran badan usaha, angka dengan pemisah ribuan, beberapa dokumen yang bukan invoice (quote, statement).
 - Skema Zod `InvoiceExtraction`, prompt `invoice-extract-v1`, panggilan lewat router LLM.
 - `npm run eval` bisa menjalankan dataset S2.
@@ -68,12 +74,16 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3 (tidak ada imp
 
 ## Task 5 — Cek deterministik dan gerbang
 
+> **Status:** Selesai 19 November 2026. `domain/checks.ts` (16 cek + gerbang), `money.ts`, `dates.ts`, `normalize.ts`. Tes: `checks.test.ts` (8), `money-dates.test.ts` (7), termasuk model yang mengarang total dan nomor MR.
+
 - Pengurai angka, mata uang, dan tanggal; hitungan; angka harus tertulis di teks; normalisasi vendor dan nomor invoice; identifikasi vendor; duplikat persis dan mirip; pola MR; pembacaan view; kandidat; ambang; prioritas alasan.
 - Semua cek sebagai fungsi murni di `src/systems/s2-invoices/domain/`, satu tes lolos dan satu tes gagal untuk setiap baris tabel `design.md` §6.
 
 **Bukti:** tes unit; tes dengan LLM palsu yang sengaja mengarang total dan nomor MR (harus `needs_review`); eval Task 4 dijalankan ulang melewati cek: 0 salah cocok.
 
 ## Task 6 — Pipeline, HITL, keputusan
+
+> **Status:** Selesai 19 November 2026. Langkah `prepare`, `read_text`, `extract`, `check`, `resolve_decision` (pencocokan dan baca-balik ada di langkah terakhir, bukan langkah terpisah). Alert platform `hitl_expired` dan `npm run hitl -- reopen` ditambahkan atas keputusan pemilik. S1 tidak lagi menampilkan atau menerima keputusan untuk tugas S2. Tes: `pipeline.test.ts` (18), `expired.test.ts` (2).
 
 - Langkah pipeline: `prepare`, `read_text`, `extract`, `check`, `gate`, `resolve_decision`, `record_match`.
 - Keputusan `approve` / `edit` / `reject` dengan penjaga di tepi HTTP dan di `resolve_decision` (`design.md` §11); tolak dari `matched` sebelum ekspor.
@@ -83,12 +93,16 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3 (tidak ada imp
 
 ## Task 7 — Halaman `/ui` dan ekspor
 
+> **Status:** Selesai 19 November 2026. `/ui/invoices`, detail, tiga formulir keputusan, tarik kembali sebelum ekspor, batch ekspor dengan checksum. Navigasi header kini per sistem (Maintenance, Invoices). Tes: `ui-export.test.ts` (5).
+
 - `/ui/invoices`: antrean periksa (alasan, umur), daftar siap dibayar, detail (teks dokumen, ekstraksi, semua cek, kandidat, timeline), formulir keputusan.
 - Tombol buat batch ekspor; unduh CSV dengan checksum dan perlindungan injeksi formula.
 
 **Bukti:** tes halaman dan aksi (peran `property_manager` ditolak); tes batch idempoten (unduh dua kali, berkas identik); tes sel CSV berbahaya.
 
 ## Task 8 — Observability dan runbook
+
+> **Status:** Selesai 19 November 2026. Alert S2 lewat `SystemModule.checkAlerts`, bagian S2 di laporan mingguan, retensi dokumen S2 di `npm run retention -- --attachments`, runbook `docs/runbooks/s2-invoice-operations.md` dengan katalog chaos S2.
 
 - Metrik dan alert S2 (`design.md` §14), bagian S2 di laporan mingguan.
 - Runbook `docs/runbooks/s2-invoice-operations.md`: menambah vendor, membaca alasan periksa, PDF tidak terbaca menumpuk, master vendor kosong, view S1 rusak, LLM mati, ekspor gagal, antrean menumpuk, katalog chaos S2.

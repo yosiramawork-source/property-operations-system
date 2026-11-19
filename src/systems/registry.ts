@@ -5,7 +5,8 @@
  */
 import { assertSystems, type SystemModule } from '../platform/system-module.ts';
 import { s1System } from './s1-maintenance/system.ts';
+import { s2System } from './s2-invoices/system.ts';
 
-export const SYSTEMS: readonly SystemModule[] = [s1System];
+export const SYSTEMS: readonly SystemModule[] = [s1System, s2System];
 
 assertSystems(SYSTEMS);

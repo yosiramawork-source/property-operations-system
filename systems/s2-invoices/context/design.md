@@ -1,6 +1,6 @@
 # Design Sistem S2 — Invoice Capture & Work-Order Matching
 
-> **Status:** Disetujui (18 November 2026). Belum ada implementasi.
+> **Status:** Disetujui (18 November 2026). Kode dan tes otomatis selesai 19 November 2026 (Task 1–8); fase laptop (Task 9–10) belum.
 > **Tanggal:** 18 November 2026
 > **Context induk:** `context/design.md` (event envelope, state machine platform, taksonomi error, HITL)
 
@@ -239,7 +239,7 @@ Penjaga di dua lapis (tepi HTTP dan langkah `resolve_decision`):
 - Invoice `matched` boleh ditolak manusia **sebelum** diekspor (alasan wajib); pasangannya dilepas sehingga work order bisa dipasangkan dengan invoice lain. Invoice `exported` tidak bisa diubah.
 - Fase 1: `admin` dan `coordinator` boleh memutuskan, termasuk invoice di atas ambang. `property_manager` hanya membaca.
 
-Tugas HITL S2 kedaluwarsa setelah 168 jam (7 hari, `review_expiry_hours`), bukan 24 jam seperti S1: invoice boleh menunggu beberapa hari, tetapi alert antrean menyala lebih dulu (48 jam, §14). Catatan (dicek dengan membaca kode, 19 November): platform belum punya eskalasi untuk tugas yang kedaluwarsa. Run menjadi `EXPIRED`, tetapi worker tidak mengambilnya lagi dan tidak ada alert untuknya; tes S1 yang ada hanya membuktikan status `EXPIRED`. Sebelum S2 bergantung pada kedaluwarsa, celah ini diputuskan bersama pemilik (Task 1 rencana).
+Tugas HITL S2 kedaluwarsa setelah 168 jam (7 hari, `review_expiry_hours`), bukan 24 jam seperti S1: invoice boleh menunggu beberapa hari, tetapi alert antrean menyala lebih dulu (48 jam, §14). Tugas yang kedaluwarsa (diputuskan pemilik 19 November 2026): run berubah menjadi `EXPIRED` dan alert platform `hitl_expired` (critical) menyala. Operator membukanya lagi dengan `npm run hitl -- reopen`, yang membuat tugas baru dengan pertanyaan yang sama dan tenggat baru (`context/design.md` §3.4, §7). Sebelumnya run seperti itu berhenti diam-diam, di S1 juga.
 
 ## 12. Ekspor CSV
 
@@ -268,7 +268,9 @@ Fase 1 **tidak mengirim email apa pun ke vendor** dan tidak menambah template. O
 
 **Metrik minimum:** `s2_invoices_total` (per status), `s2_auto_match_ratio`, `s2_review_open`, `s2_review_oldest_hours`, `s2_duplicates_blocked`, `s2_processing_seconds`, `s2_llm_cost_usd`.
 
-**Alert S2:** (a) `s2_review_backlog`: tugas S2 terbuka tertua > 48 jam (`review_alert_hours`), warning; (b) `s2_vendor_master_empty`: S2 aktif tanpa vendor, critical; (c) view kontrak S1 tidak terbaca saat worker mulai, critical. Ditambah alert platform yang sudah ada: `dlq_unresolved`, `worker_stale`, `mailbox_unreachable`, `database_unreachable`.
+**Alert S2** (`src/systems/s2-invoices/alerts.ts`, lewat `npm run alerts`): (a) `s2_review_backlog`: tugas S2 terbuka tertua > `review_alert_hours` (48), warning; (b) `s2_vendor_master_empty`: S2 aktif tanpa vendor, critical; (c) `s2_contract_broken`: kolom view kontrak S1 hilang, critical; (d) `s2_config_invalid`: konfigurasi S2 tidak lolos validasi, critical. Ditambah alert platform: `dlq_unresolved`, `worker_stale`, `mailbox_unreachable`, `database_unreachable`, `hitl_expired`.
+
+**Laporan mingguan:** bagian S2 ditambahkan di bawah laporan platform (`src/systems/s2-invoices/report.ts`): invoice masuk, cocok tanpa manusia, cocok oleh manusia, antrean sekarang, duplikat dicegah beserta nilainya, ditolak, diekspor, p95 waktu proses, median waktu tunggu, biaya LLM per invoice, dan sebaran alasan periksa.
 
 ## 15. Pengujian
 

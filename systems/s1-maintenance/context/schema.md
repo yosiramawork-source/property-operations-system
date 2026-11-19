@@ -256,7 +256,17 @@ DO UPDATE SET last_value = s1_reference_counters.last_value + 1
 RETURNING last_value;
 ```
 
-## 13. Rujukan
+## 13. View Kontrak untuk Sistem Lain: `s1_work_order_lookup_v1`
+
+Migrasi 012 (19 November 2026, ADR-0011). Inilah satu-satunya jalan S2 (invoice) membaca data S1: nomor MR, status work order, vendor yang ditugaskan, dan properti, hanya untuk permintaan yang punya work order. Kolom dan sumbernya tercatat di `systems/s2-invoices/context/schema.md` §10.
+
+Aturan untuk S1:
+
+- Tabel S1 boleh diubah, asalkan view ini tetap memberi kolom yang sama dengan tipe yang sama.
+- Perubahan bentuk view berarti membuat `s1_work_order_lookup_v2`. Versi 1 tetap ada sampai S2 pindah.
+- Tes kontrak di S2 (`setup-contract.test.ts`) gagal bila kolomnya hilang atau tipenya berubah, dan alert `s2_contract_broken` menyala di produksi.
+
+## 14. Rujukan
 
 - Ruang lingkup: `prd.md`
 - Komponen: `architecture.md`

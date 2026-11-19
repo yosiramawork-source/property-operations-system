@@ -26,7 +26,10 @@
     "worker": "node scripts/worker.ts",
     "poller": "node scripts/poll-email.ts",
     "serve": "node scripts/serve.ts",
-    "eval": "node scripts/eval.ts"
+    "eval": "node scripts/eval.ts",
+    "vendors": "node scripts/import-vendors.ts",
+    "s2:enable": "node scripts/enable-s2.ts",
+    "hitl": "node scripts/hitl.ts"
   },
   "dependencies": {
     "express": "^5.1.0",
@@ -34,6 +37,7 @@
     "mailparser": "^3.7.4",
     "nodemailer": "^7.0.5",
     "pg": "^8.16.3",
+    "unpdf": "2.1.0",
     "zod": "^4.1.5"
   },
   "devDependencies": {

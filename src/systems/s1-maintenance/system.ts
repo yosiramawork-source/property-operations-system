@@ -18,4 +18,5 @@ export const s1System: SystemModule = {
     registerS1Routes(app, deps);
     registerS1Ui(app, deps);
   },
+  uiNav: { href: '/ui', label: 'Maintenance' },
 };

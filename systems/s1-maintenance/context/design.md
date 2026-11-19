@@ -215,7 +215,7 @@ Jika penulisan PMS gagal: work order lokal tetap sah (sumber kebenaran), kegagal
 
 Metrik minimum: `s1_requests_total` (per status), `s1_triage_auto_ratio`, `s1_hitl_open`, `s1_duplicate_candidates`, `s1_first_response_seconds` (histogram), `s1_llm_cost_usd`.
 
-Alert yang wajib: (a) master properti kosong, (b) antrean HITL > 10 dan tertua > 4 jam, (c) kegagalan notifikasi > 5% dalam 1 jam, (d) permintaan `emergency` tanpa balasan dalam 5 menit. Ditambah dua alert platform: `dlq_unresolved` (ada run gagal permanen yang belum di-replay atau diselesaikan) dan `worker_stale`.
+Alert yang wajib: (a) master properti kosong, (b) antrean HITL > 10 dan tertua > 4 jam, (c) kegagalan notifikasi > 5% dalam 1 jam, (d) permintaan `emergency` tanpa balasan dalam 5 menit. Ditambah alert platform: `dlq_unresolved` (ada run gagal permanen yang belum di-replay atau diselesaikan), `worker_stale`, dan sejak 19 November 2026 `hitl_expired` (tugas antrean kedaluwarsa 24 jam tanpa keputusan; run-nya dibuka ulang dengan `npm run hitl -- reopen`). Sebelumnya cabang `hitl_task_expired` di `resolve_decision` tidak pernah terjangkau dan tidak ada yang memberi tahu.
 
 ## 11. Pengujian
 

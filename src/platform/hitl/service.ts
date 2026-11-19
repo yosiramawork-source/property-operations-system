@@ -161,6 +161,66 @@ async function decideTaskWithin(
   return { runId: row.run_id, resumed: resumed.length > 0 };
 }
 
+/**
+ * Gives an expired run back to a person: the run returns to NEEDS_HUMAN with a
+ * new task that copies the expired one (same step, reason, summary and
+ * proposal) and a fresh deadline. Until 19 November 2026 nothing could leave
+ * EXPIRED, and nothing reported it either: the run simply stopped. The
+ * `hitl_expired` alert now reports such runs, and this is the way out that
+ * does not need SQL (`npm run hitl -- reopen`).
+ */
+export async function reopenExpired(
+  db: Db,
+  input: { runId: string; actor: string; expiresInHours?: number },
+): Promise<{ taskId: string; tenantId: string } | null> {
+  return db.tx(async (tx) => {
+    const run = await tx.query<{ id: string; tenant_id: string }>(
+      `UPDATE workflow_runs SET status = 'NEEDS_HUMAN', updated_at = now()
+        WHERE id = $1 AND status = 'EXPIRED'
+        RETURNING id, tenant_id`,
+      [input.runId],
+    );
+    if (!run[0]) return null;
+    const last = await tx.query<{ step_name: string | null; reason: string; summary: string; proposed: unknown; channel: string | null }>(
+      `SELECT step_name, reason, summary, proposed, channel FROM hitl_tasks
+        WHERE run_id = $1 ORDER BY created_at DESC LIMIT 1`,
+      [input.runId],
+    );
+    const previous = last[0];
+    if (!previous) throw new Error(`run ${input.runId} is EXPIRED but has no task to reopen`);
+    const taskId = newId('hitl');
+    await tx.query(
+      `INSERT INTO hitl_tasks (id, tenant_id, run_id, step_name, reason, summary, proposed, expires_at, channel)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+      [
+        taskId,
+        run[0].tenant_id,
+        input.runId,
+        previous.step_name,
+        previous.reason,
+        previous.summary,
+        JSON.stringify(previous.proposed ?? {}),
+        new Date(Date.now() + (input.expiresInHours ?? 24) * 3600 * 1000),
+        previous.channel ?? 'web',
+      ],
+    );
+    await tx.query(
+      `INSERT INTO audit_log (id, tenant_id, actor_type, actor_id, action, object_type, object_id, before, after, run_id)
+       VALUES ($1,$2,'human',$3,'hitl.reopened','hitl_task',$4,$5,$6,$7)`,
+      [
+        newId('aud'),
+        run[0].tenant_id,
+        input.actor,
+        taskId,
+        JSON.stringify({ status: 'EXPIRED' }),
+        JSON.stringify({ status: 'NEEDS_HUMAN', expires_in_hours: input.expiresInHours ?? 24 }),
+        input.runId,
+      ],
+    );
+    return { taskId, tenantId: run[0].tenant_id };
+  });
+}
+
 /** Expired tasks do not hang forever: the run moves to EXPIRED (design §6). */
 export async function expireOverdue(db: Db, now: Date = new Date()): Promise<number> {
   const expired = await db.query<{ run_id: string }>(

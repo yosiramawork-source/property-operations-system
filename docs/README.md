@@ -9,9 +9,9 @@ Entry point for anyone reading this repository — recruiter, reviewer, or futur
 | Check | Result |
 |---|---|
 | Typecheck (`tsc --noEmit`) | clean |
-| Tests (`npm test`) | 248 passing, 0 failing, against real PostgreSQL 16 |
-| Migrations | 11, forward-only |
-| Code | 119 TypeScript files, ~13,200 lines in `src/` |
+| Tests (`npm test`) | 294 passing, 0 failing, against real PostgreSQL 16 |
+| Migrations | 13, forward-only |
+| Code | 154 TypeScript files, ~18,300 lines in `src/` |
 | Commits | Full history in git; no batch is waiting in a script |
 
 ## Start here
@@ -26,7 +26,7 @@ Entry point for anyone reading this repository — recruiter, reviewer, or futur
 | How to operate and recover it | [`runbooks/s1-email-operations.md`](runbooks/s1-email-operations.md) |
 | How work is done in this repo | [`working-agreements.md`](working-agreements.md) |
 | The detailed specification of S1 (Indonesian) | [`../systems/s1-maintenance/context/`](../systems/s1-maintenance/context/) |
-| The specification of S2, invoice matching (Indonesian; accepted, not built) | [`../systems/s2-invoices/context/`](../systems/s2-invoices/context/) |
+| The specification of S2, invoice matching (Indonesian; built and unit/integration tested, laptop phase not run) | [`../systems/s2-invoices/context/`](../systems/s2-invoices/context/) |
 | Platform-level specification (Indonesian) | [`../context/`](../context/) |
 
 ## Language policy

@@ -6,14 +6,25 @@
  */
 import type express from 'express';
 import type { EmailHandler } from './adapters/email/router.ts';
+import { setNavLinks, type NavLink } from './http/html.ts';
 import type { ServerDeps } from './http/server.ts';
+import type { Alert } from './observability/metrics.ts';
 import type { Pipeline } from './orchestration/types.ts';
+import type { Db } from './state/db.ts';
 
 export type SystemModule = {
   key: string;
   pipelines: readonly Pipeline[];
   emailHandler?: EmailHandler;
   registerHttp?: (app: express.Express, deps: ServerDeps) => void;
+  /** The system's entry in the page header. */
+  uiNav?: NavLink;
+  /** Alerts only this system can compute; scripts/alerts.ts adds them to the platform's own. */
+  checkAlerts?: (db: Db, now: Date) => Promise<Alert[]>;
+  /** The system's part of the weekly report, as text (scripts/weekly-report.ts). */
+  weeklySection?: (db: Db, input: { tenantId: string; from: Date; to: Date }) => Promise<string>;
+  /** The system's own data retention (scripts/retention.ts --attachments). */
+  applyRetention?: (db: Db, input: { apply: boolean; attachmentDir: string; now?: Date }) => Promise<Record<string, number>>;
 };
 
 /**
@@ -53,6 +64,15 @@ export function emailHandlersOf(systems: readonly SystemModule[]): Record<string
 
 export function registerHttpOf(systems: readonly SystemModule[]): (app: express.Express, deps: ServerDeps) => void {
   return (app, deps) => {
+    setNavLinks(systems.flatMap((system) => (system.uiNav ? [system.uiNav] : [])));
     for (const system of systems) system.registerHttp?.(app, deps);
   };
+}
+
+export async function systemAlertsOf(systems: readonly SystemModule[], db: Db, now: Date): Promise<Alert[]> {
+  const alerts: Alert[] = [];
+  for (const system of systems) {
+    if (system.checkAlerts) alerts.push(...(await system.checkAlerts(db, now)));
+  }
+  return alerts;
 }

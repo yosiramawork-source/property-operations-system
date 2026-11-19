@@ -2,7 +2,7 @@
 
 Reads vendor invoices that arrive by email and checks each one against the work orders S1 created: was the work ordered, is it finished, is this the vendor who did it, and has this invoice been seen before.
 
-**Status:** specification accepted by the owner on 18 November 2026 ([ADR-0010](../../docs/adr/0010-s2-invoice-matching-fase-1.md)). Not built: no code, no migrations.
+**Status:** specification accepted by the owner on 18 November 2026 ([ADR-0010](../../docs/adr/0010-s2-invoice-matching-fase-1.md)). Code and automated tests done on 19 November 2026 (plan tasks 1–8); the laptop resilience phase (tasks 9–10) has not run yet. Runbook: [`docs/runbooks/s2-invoice-operations.md`](../../docs/runbooks/s2-invoice-operations.md).
 
 ## Where things are
 
@@ -12,7 +12,7 @@ Reads vendor invoices that arrive by email and checks each one against the work 
 | Implementation plan | [`docs/plans/s2-invoices-fase-1.md`](../../docs/plans/s2-invoices-fase-1.md) |
 | Scope decision | [`docs/adr/0010`](../../docs/adr/0010-s2-invoice-matching-fase-1.md) |
 | Platform changes for a second system | [`docs/adr/0011`](../../docs/adr/0011-platform-dua-sistem.md) |
-| Code (planned) | `src/systems/s2-invoices/` |
+| Code | [`src/systems/s2-invoices/`](../../src/systems/s2-invoices/) |
 | The system it reads from | [`../s1-maintenance/`](../s1-maintenance/) |
 
 ## Scope in one line

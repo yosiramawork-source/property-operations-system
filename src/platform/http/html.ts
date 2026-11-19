@@ -62,6 +62,19 @@ const STYLE = `
   .muted { color: #5f6b76; } .row { display: flex; gap: 16px; flex-wrap: wrap; }
 `;
 
+export type NavLink = { href: string; label: string };
+
+let navLinks: readonly NavLink[] = [{ href: '/ui', label: 'Queue' }];
+
+/**
+ * The links in the page header, one per system that has pages (ADR-0011).
+ * Set once at start-up from the system registry; the platform does not know
+ * the systems itself.
+ */
+export function setNavLinks(links: readonly NavLink[]): void {
+  if (links.length > 0) navLinks = [...links];
+}
+
 export function page(input: {
   title: string;
   body: SafeHtml;
@@ -70,7 +83,7 @@ export function page(input: {
   error?: string | null;
 }): SafeHtml {
   const nav = input.operator
-    ? html`<a href="/ui">Queue</a>
+    ? html`${navLinks.map((link) => html`<a href="${link.href}">${link.label}</a>`)}
         <span class="muted">${input.operator.actorId} · ${input.operator.role}</span>
         <form method="post" action="/ui/logout"><button type="submit">Log out</button></form>`
     : html``;
@@ -83,7 +96,7 @@ export function page(input: {
 <style>${new SafeHtml(STYLE)}</style>
 </head>
 <body>
-<header><strong>Operator Platform · S1 Maintenance</strong>${nav}</header>
+<header><strong>Operator Platform</strong>${nav}</header>
 <main>
 ${input.notice ? html`<p class="notice" role="status">${input.notice}</p>` : ''}
 ${input.error ? html`<p class="error" role="alert">${input.error}</p>` : ''}

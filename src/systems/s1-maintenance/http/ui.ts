@@ -54,6 +54,8 @@ async function renderQueue(deps: ServerDeps, request: Request, response: Respons
     `SELECT h.id, h.reason, h.summary, h.created_at, h.expires_at,
             r.id AS request_id, r.reference_code, r.urgency
        FROM hitl_tasks h
+       -- Only S1's tasks: other systems share hitl_tasks (ADR-0011).
+       JOIN workflow_runs wr ON wr.id = h.run_id AND wr.system_key = 's1-maintenance'
        -- A task can belong to the request's first run or to a reply's run (migration 009).
        LEFT JOIN s1_run_requests rr ON rr.tenant_id = h.tenant_id AND rr.run_id = h.run_id
        LEFT JOIN s1_requests r ON r.tenant_id = h.tenant_id AND r.id = rr.request_id

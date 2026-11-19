@@ -249,6 +249,15 @@ export async function decideHitl(
     if (auth.role === 'property_manager') {
       return refuse(403, 'forbidden', 'property_manager cannot decide exceptions');
     }
+    // hitl_tasks is shared by every system (ADR-0011): S1 only answers its own.
+    const own = await deps.db.query<{ system_key: string }>(
+      `SELECT wr.system_key FROM hitl_tasks h JOIN workflow_runs wr ON wr.id = h.run_id
+        WHERE h.tenant_id = $1 AND h.id = $2`,
+      [tenantId, taskId],
+    );
+    if (own[0] && own[0].system_key !== 's1-maintenance') {
+      return refuse(404, 'not_found', 'hitl task not found');
+    }
     const problem = await decisionProblem(deps, tenantId, taskId, parsed.data.payload);
     if (problem) return refuse(400, 'invalid_body', problem);
     const noProperty = await missingPropertyProblem(deps, tenantId, taskId, parsed.data.decision, parsed.data.payload);

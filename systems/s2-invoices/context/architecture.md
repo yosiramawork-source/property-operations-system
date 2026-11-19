@@ -1,6 +1,6 @@
 # Arsitektur Sistem S2 — Invoice Capture & Work-Order Matching
 
-> **Status:** Disetujui (18 November 2026). Belum ada implementasi.
+> **Status:** Disetujui (18 November 2026). Kode dan tes otomatis selesai 19 November 2026 (Task 1–8); fase laptop (Task 9–10) belum.
 > **Tanggal:** 18 November 2026
 > **Context induk:** `context/architecture.md` (lapisan, stack, komponen bersama)
 
@@ -95,11 +95,11 @@ Rinciannya di ADR-0011. Ringkasnya:
 | Dependensi | Wajib untuk fase 1? | Bila tidak tersedia |
 |---|---|---|
 | Mailbox Gmail uji yang sama dengan S1 | Ya | Tidak ada intake |
-| Pustaka teks PDF lokal (berbasis pdf.js) | Ya; dependensi baru, dipilih dan dicatat di Task 3 rencana | PDF tidak bisa dibaca; semua invoice PDF masuk antrean manusia |
+| Pustaka teks PDF lokal: `unpdf` 2.1.0 (dikunci persis; pembungkus pdf.js, MIT, ±3,2 MB, tanpa dependensi lain; disetujui pemilik 19 November 2026) | Ya. Biaya: nol. Data yang dikirim: tidak ada, berjalan di mesin sendiri. Cara keluar: satu berkas, `src/systems/s2-invoices/documents/pdf-text.ts`; ganti dengan `pdfjs-dist` tanpa mengubah bagian lain | PDF tidak bisa dibaca; semua invoice PDF masuk antrean manusia |
 | Gateway LLM laptop, DeepSeek-V4.1-Flash (ADR-0007) | Ya | Run tertunda (`RETRY_SCHEDULED`), lalu DLQ; invoice tidak hilang |
 | Data work order S1 lewat view | Ya | Semua invoice masuk antrean dengan alasan `reference_not_found` |
 | Master vendor (CSV) | Ya | Semua invoice masuk antrean dengan alasan `unknown_vendor` |
-| Pustaka penulis PDF (hanya `devDependencies`, untuk simulator vendor) | Ya, untuk fase laptop | Tidak bisa membuat 100 invoice uji |
+| Penulis PDF untuk uji dan simulator | Ya, untuk fase laptop | Ditulis sendiri tanpa dependensi (`src/dev/pdf-writer.ts`), cukup untuk invoice sintetis, scan tiruan, dan PDF bersandi |
 | Software akuntansi klien | Tidak | Ekspor CSV, dicatat manual |
 
 ## 7. Keputusan Arsitektur yang Sudah Diambil
@@ -118,7 +118,7 @@ Rinciannya di ADR-0011. Ringkasnya:
 
 | # | Pertanyaan | Bergantung pada |
 |---|---|---|
-| S2-D1 | Pustaka teks PDF yang dipakai | Uji terhadap fixture di Task 3 |
+| ~~S2-D1~~ | ~~Pustaka teks PDF yang dipakai~~ | Diputuskan 19 November 2026: `unpdf` 2.1.0 (§6). `pdfjs-dist` resmi ditolak karena ±37 MB dan lebih repot di Node |
 | S2-D2 | Apakah S1 menyimpan biaya disetujui atau memilih vendor dari daftar | Rasio `vendor_mismatch` di uji ketahanan; PRD Q4 |
 | S2-D3 | Peran `finance` dan pemisahan tugas | Pengguna nyata; PRD Q2 |
 | S2-D4 | Mailbox terpisah untuk klien nyata | Kebiasaan klien; router alamat sudah mendukungnya tanpa mengubah S2 |

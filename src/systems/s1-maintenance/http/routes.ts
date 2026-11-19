@@ -87,6 +87,8 @@ export function registerS1Routes(app: express.Express, deps: ServerDeps): void {
       `SELECT h.id, h.run_id, h.reason, h.summary, h.proposed, h.expires_at, h.created_at,
               r.reference_code, r.status AS request_status
          FROM hitl_tasks h
+         -- Only S1's tasks: other systems share hitl_tasks (ADR-0011).
+         JOIN workflow_runs wr ON wr.id = h.run_id AND wr.system_key = 's1-maintenance'
          LEFT JOIN s1_run_requests rr ON rr.tenant_id = h.tenant_id AND rr.run_id = h.run_id
          LEFT JOIN s1_requests r ON r.tenant_id = h.tenant_id AND r.id = rr.request_id
         WHERE h.tenant_id = $1 AND h.decision IS NULL AND h.decided_at IS NULL

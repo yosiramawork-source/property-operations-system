@@ -1,6 +1,6 @@
 # PRD Sistem S2 — Invoice Capture & Work-Order Matching
 
-> **Status:** Disetujui pemilik pada 18 November 2026: ruang lingkup fase 1, keputusan D1–D4, dan kriteria penerimaan AC-1 sampai AC-12. Belum diimplementasi.
+> **Status:** Disetujui pemilik pada 18 November 2026: ruang lingkup fase 1, keputusan D1–D4, dan kriteria penerimaan AC-1 sampai AC-12. Kode dan tes otomatis selesai 19 November 2026 (Task 1–8); fase laptop (Task 9–10) belum.
 > **Tanggal:** 18 November 2026
 > **Sistem:** `s2-invoices` (Sistem 2 dari roadmap platform)
 > **Context induk:** `context/prd.md` §7

@@ -166,6 +166,28 @@ export async function checkAlerts(db: Db, now: Date = new Date()): Promise<Alert
     });
   }
 
+  // A human task ran out of time: the run stops at EXPIRED and nothing picks it
+  // up again. Before 19 November 2026 this was silent (found while specifying
+  // S2, whose review tasks last seven days). Cleared by reopening the task
+  // (`npm run hitl -- reopen`) and deciding it.
+  const expired = await db.query<{ count: string; oldest_hours: string | null }>(
+    `SELECT count(*)::text AS count,
+            EXTRACT(EPOCH FROM ($1::timestamptz - min(updated_at))) / 3600 AS oldest_hours
+       FROM workflow_runs
+      WHERE status = 'EXPIRED'`,
+    [now],
+  );
+  const expiredCount = Number(expired[0]!.count);
+  if (expiredCount > 0) {
+    alerts.push({
+      code: 'hitl_expired',
+      severity: 'critical',
+      detail:
+        `${expiredCount} run(s) stopped because nobody decided in time, oldest ${Number(expired[0]!.oldest_hours ?? 0).toFixed(1)}h; ` +
+        'list them with npm run hitl -- expired, then reopen and decide',
+    });
+  }
+
   // Layer 3: work is waiting and nobody is picking it up.
   const pending = await db.query<{ count: string }>(
     `SELECT count(*)::text AS count FROM workflow_runs

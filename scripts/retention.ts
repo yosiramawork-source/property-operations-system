@@ -1,6 +1,7 @@
 import { loadConfig } from '../src/platform/config.ts';
 import { createDb } from '../src/platform/state/db.ts';
 import { applyRetention } from '../src/platform/state/retention.ts';
+import { SYSTEMS } from '../src/systems/registry.ts';
 
 try {
   process.loadEnvFile();
@@ -23,7 +24,14 @@ try {
     includeAttachments,
     apply,
   });
-  console.log(JSON.stringify(result, null, 2));
+  // Each system clears its own documents too (S2: PDFs and their text, schema §13).
+  const systems: Record<string, Record<string, number>> = {};
+  if (includeAttachments) {
+    for (const system of SYSTEMS) {
+      if (system.applyRetention) systems[system.key] = await system.applyRetention(db, { apply, attachmentDir: config.mail.attachmentDir });
+    }
+  }
+  console.log(JSON.stringify({ ...result, systems }, null, 2));
   if (!apply) {
     console.log('\ndry run: nothing was deleted. Re-run with --apply to enforce retention.');
   }
