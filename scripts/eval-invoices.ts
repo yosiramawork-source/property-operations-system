@@ -147,6 +147,9 @@ let silentWrong = 0;
 let invalid = 0;
 let servedModel: string | null = null;
 let latencyTotal = 0;
+let transientRetries = 0;
+const pacingMs = Number(process.env.EVAL_PACING_MS ?? 3_000);
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 for (const testCase of dataset.cases) {
   const spec = testCase.spec as unknown as InvoiceSpec;
@@ -168,17 +171,32 @@ for (const testCase of dataset.cases) {
   } else {
     const user = buildInvoiceUserPrompt({ subject: testCase.subject ?? 'Invoice attached', documentText: read.text, source });
     for (const prompt of [user, null]) {
-      const started = Date.now();
-      const response = await provider!.complete({
+      const request = {
         system: INVOICE_SYSTEM_PROMPT,
         user: prompt ?? `${user}\n\n${buildInvoiceRepairPrompt(errors)}`,
         model: appConfig!.llm.model,
         maxOutputTokens: 1500,
         timeoutMs: appConfig!.llm.timeoutMs,
-        responseFormat: 'json',
+        responseFormat: 'json' as const,
         temperature: 0,
-      });
-      latencyTotal += Date.now() - started;
+      };
+      // The provider behind the gateway limits requests per account (a 429 on
+      // 19 November 2026). Pace the calls and back off on a transient error,
+      // as the worker does in production, and count each retry.
+      await sleep(pacingMs);
+      let response: Awaited<ReturnType<NonNullable<typeof provider>['complete']>>;
+      for (let attempt = 1; ; attempt += 1) {
+        const started = Date.now();
+        try {
+          response = await provider!.complete(request);
+          latencyTotal += Date.now() - started;
+          break;
+        } catch (error) {
+          if ((error as { failureClass?: string }).failureClass !== 'transient' || attempt >= 6) throw error;
+          transientRetries += 1;
+          await sleep(5_000 * 2 ** (attempt - 1));
+        }
+      }
       servedModel = response.model;
       try {
         const result = validateInvoiceExtraction(parseJson(response.text));
@@ -243,6 +261,7 @@ const report = {
   gate_agreement: `${gateAgreement}/${dataset.cases.length}`,
   silent_wrong_matches: silentWrong,
   mean_latency_ms: offline ? null : Math.round(latencyTotal / dataset.cases.length),
+  transient_errors_retried: transientRetries,
   per_case: perCase,
 };
 console.log(JSON.stringify(report, null, 2));

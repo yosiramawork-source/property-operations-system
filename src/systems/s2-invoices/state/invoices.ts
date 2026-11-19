@@ -236,7 +236,12 @@ export async function vendorById(db: Db, tenantId: string, vendorId: string): Pr
   return toVendorRef(rows[0]);
 }
 
-/** Invoices this one may repeat (design §8). Rejected invoices are not compared. */
+/**
+ * Invoices this one may repeat (design §8). Rejected invoices are not compared,
+ * and neither are invoices already marked as duplicates: they point to an
+ * original, and treating one as an original made the original itself a
+ * duplicate of its own copy (found in the first S2 wave, 19 November 2026).
+ */
 export async function findDuplicates(
   db: Db,
   input: {
@@ -256,7 +261,7 @@ export async function findDuplicates(
     ? await db.query<{ id: string; total_minor: string | null; currency: string | null }>(
         `SELECT id, total_minor::text, currency FROM s2_invoices
           WHERE tenant_id = $1 AND id <> $2 AND vendor_id = $3 AND invoice_number_normalized = $4
-            AND status <> 'rejected'
+            AND status NOT IN ('rejected','duplicate')
           ORDER BY created_at`,
         [input.tenantId, input.invoiceId, input.vendorId, input.numberNormalized],
       )
@@ -269,7 +274,7 @@ export async function findDuplicates(
       ? await db.query<{ id: string }>(
           `SELECT id FROM s2_invoices
             WHERE tenant_id = $1 AND id <> $2 AND vendor_id = $3 AND total_minor = $4
-              AND status <> 'rejected'
+              AND status NOT IN ('rejected','duplicate')
               AND invoice_number_normalized IS DISTINCT FROM $5
               AND invoice_date BETWEEN $6::date - $7::int AND $6::date + $7::int
             ORDER BY created_at`,
@@ -290,7 +295,7 @@ export async function sameFileAs(db: Db, tenantId: string, invoiceId: string, ch
     `SELECT d.invoice_id FROM s2_invoice_documents d
        JOIN s2_invoices i ON i.id = d.invoice_id AND i.tenant_id = d.tenant_id
       WHERE d.tenant_id = $1 AND d.checksum_sha256 = $2 AND d.is_invoice_source AND d.invoice_id <> $3
-        AND i.status <> 'rejected'
+        AND i.status NOT IN ('rejected','duplicate')
       ORDER BY i.created_at LIMIT 1`,
     [tenantId, checksum, invoiceId],
   );

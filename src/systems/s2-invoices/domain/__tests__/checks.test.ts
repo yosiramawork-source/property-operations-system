@@ -106,7 +106,7 @@ test('checks: each rule fails on its own case', () => {
   assert.deepEqual(failed(fields({ invoice_date_as_written: 'Dec 20, 2026' })), { dates: 'date_conflict' }, 'in the future');
   assert.deepEqual(failed(fields(), facts({ vendorByName: null })), { vendor_known: 'unknown_vendor' });
   assert.deepEqual(failed(fields(), facts({ vendorByEmail: { id: 'other', name: 'Spark', names: ['spark'] } })), { vendor_known: 'vendor_conflict' });
-  assert.deepEqual(failed(fields(), facts({ sameTotalNearDate: ['s2inv_2'] })), { not_duplicate: 'possible_duplicate' });
+  assert.deepEqual(failed(fields(), facts({ sameNumberOtherTotal: ['s2inv_2'] })), { not_duplicate: 'possible_duplicate' });
   assert.deepEqual(failed(fields({ work_order_references: [] }), facts()), {}, 'the model listing no MR does not matter: the text has one');
   assert.deepEqual(failed(fieldsFromExtraction(extraction, 'no reference here 495.00 450.00 45.00', config), facts({ workOrder: null })), {
     mr_reference: 'no_reference',
@@ -117,6 +117,18 @@ test('checks: each rule fails on its own case', () => {
   assert.deepEqual(failed(fields(), facts({ workOrder: { ...workOrder, assignee_ref: 'Spark Electrical' } })), { work_order_vendor: 'vendor_mismatch' });
   assert.deepEqual(failed(fields(), facts({ workOrder: { ...workOrder, assignee_type: 'technician' } })), { work_order_vendor: 'vendor_mismatch' });
   assert.deepEqual(failed(fields(), facts({ workOrderHeldBy: 's2inv_0' })), { work_order_free: 'already_invoiced' });
+});
+
+test('checks: an equal total counts only when the MR cannot protect the payment', () => {
+  // A flat-rate job billed twice on two valid work orders: not a duplicate.
+  assert.deepEqual(failed(fields(), facts({ sameTotalNearDate: ['s2inv_2'] })), {});
+  // No MR, an unknown MR, a work order not finished, another vendor's, or one already invoiced: it counts.
+  const noMr = fieldsFromExtraction(extraction, 'no reference here 495.00 450.00 45.00', config);
+  assert.equal(failed(noMr, facts({ workOrder: null, sameTotalNearDate: ['s2inv_2'] })).not_duplicate, 'possible_duplicate');
+  assert.equal(failed(fields(), facts({ workOrder: null, requestOpenedDate: null, sameTotalNearDate: ['s2inv_2'] })).not_duplicate, 'possible_duplicate');
+  assert.equal(failed(fields(), facts({ workOrder: { ...workOrder, work_order_status: 'assigned' }, sameTotalNearDate: ['s2inv_2'] })).not_duplicate, 'possible_duplicate');
+  assert.equal(failed(fields(), facts({ workOrder: { ...workOrder, assignee_ref: 'Spark Electrical' }, sameTotalNearDate: ['s2inv_2'] })).not_duplicate, 'possible_duplicate');
+  assert.equal(failed(fields(), facts({ workOrderHeldBy: 's2inv_0', sameTotalNearDate: ['s2inv_2'] })).not_duplicate, 'possible_duplicate');
 });
 
 test('checks: arithmetic is exact, a line without an amount is skipped, not failed', () => {

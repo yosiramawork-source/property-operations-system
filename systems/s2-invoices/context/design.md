@@ -186,9 +186,11 @@ Catatan simulasi: semua vendor simulasi mengirim dari satu akun Gmail uji, jadi 
 | PDF dengan checksum sama dengan invoice yang sudah ada, lewat email lain | `duplicate` otomatis, menunjuk invoice asli |
 | Vendor sama + nomor invoice ternormalisasi sama + total sama + mata uang sama | `duplicate` otomatis, menunjuk invoice asli |
 | Vendor sama + nomor sama, total **berbeda** (mungkin invoice koreksi) | `needs_review`, alasan `possible_duplicate` |
-| Vendor sama + total sama + nomor berbeda + tanggal invoice berselisih ≤ 30 hari | `needs_review`, alasan `possible_duplicate` |
+| Vendor sama + total sama + nomor berbeda + tanggal invoice berselisih ≤ 30 hari | `needs_review`, alasan `possible_duplicate`, **kecuali** invoice ini menyebut tepat satu MR untuk work order selesai milik vendor itu yang belum punya invoice (diputuskan pemilik 19 November 2026, lihat catatan di bawah) |
 
-Pembanding: semua invoice tenant yang tidak `rejected`, apa pun statusnya. Dua salinan yang sama-sama menunggu di antrean juga saling menemukan.
+Catatan aturan total sama (19 November 2026): gelombang uji pertama menahan invoice sah dari vendor bertarif tetap (dua invoice USD 302,50 untuk dua work order berbeda yang sama-sama valid). Bila MR invoice menunjuk work order selesai milik vendor yang belum punya invoice, tagihan kedua untuk work order yang sama sudah ditolak oleh penjaga "satu work order, satu invoice", sehingga total yang sama pada work order lain bukan tanda duplikat. Aturan total sama tetap berlaku bila MR tidak ada, tidak ditemukan, belum selesai, milik vendor lain, atau sudah punya invoice. Detail cek mencatat invoice bertotal sama yang diabaikan.
+
+Pembanding: semua invoice tenant yang tidak `rejected` dan tidak `duplicate`. Dua salinan yang sama-sama menunggu di antrean juga saling menemukan. Invoice yang sudah ditandai duplikat tidak pernah menjadi "asli": sebelum 19 November 2026 itu membuat invoice asli yang dicek ulang ikut ditandai duplikat dari salinannya sendiri (ditemukan di gelombang uji pertama).
 
 Nomor invoice dinormalisasi dengan huruf besar dan membuang semua karakter selain huruf dan angka (`INV-001`, `inv 001`, dan `INV001` dianggap sama).
 

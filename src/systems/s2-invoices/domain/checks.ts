@@ -445,7 +445,24 @@ export function evaluateChecks(input: EvaluationInput): Evaluation {
   const vendor = resolveVendor(facts);
   results.push(vendor.check);
 
-  const likeThis = [...new Set([...facts.sameNumberOtherTotal, ...facts.sameTotalNearDate])];
+  // "Same total within the window" only counts when the MR cannot protect the
+  // payment (owner's decision, 19 November 2026, after the first S2 wave held
+  // legitimate flat-rate jobs). With exactly one MR naming a completed work
+  // order of this vendor that has no invoice yet, a second invoice for that
+  // same work order is already refused by the one-invoice-per-work-order guard,
+  // so an equal amount on a different work order is not a sign of a duplicate.
+  // The same invoice number with a different total always counts.
+  const wo0 = fields.mrReferences.length === 1 ? facts.workOrder : null;
+  const assignee0 = wo0?.assignee_ref ? normalizeVendorName(wo0.assignee_ref) : '';
+  const mrProtects =
+    wo0 !== null &&
+    wo0.work_order_status === 'completed' &&
+    wo0.assignee_type === 'vendor' &&
+    vendor.vendor !== null &&
+    vendor.vendor.names.includes(assignee0) &&
+    facts.workOrderHeldBy === null;
+  const sameTotal = mrProtects ? [] : facts.sameTotalNearDate;
+  const likeThis = [...new Set([...facts.sameNumberOtherTotal, ...sameTotal])];
   if (facts.sameChecksumOf || facts.exactDuplicateOf) {
     results.push({
       key: 'not_duplicate',
@@ -461,11 +478,17 @@ export function evaluateChecks(input: EvaluationInput): Evaluation {
       detail: {
         exact: false,
         same_number_other_total: facts.sameNumberOtherTotal,
-        same_total_near_date: facts.sameTotalNearDate,
+        same_total_near_date: sameTotal,
       },
     });
   } else {
-    results.push({ key: 'not_duplicate', result: 'pass' });
+    results.push({
+      key: 'not_duplicate',
+      result: 'pass',
+      ...(mrProtects && facts.sameTotalNearDate.length > 0
+        ? { detail: { same_total_on_other_work_orders: facts.sameTotalNearDate, why: 'its own MR is a completed work order of this vendor with no invoice yet' } }
+        : {}),
+    });
   }
 
   const references = fields.mrReferences;

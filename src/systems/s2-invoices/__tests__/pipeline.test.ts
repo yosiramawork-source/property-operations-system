@@ -223,6 +223,28 @@ test('S2: a re-typed copy (new PDF, same vendor, number and total) is a duplicat
   assert.ok(correction!.review_reasons.includes('already_invoiced'));
 });
 
+test('S2: a copy marked duplicate never turns its original into a duplicate when the original is checked again', async () => {
+  // Found in the first S2 wave (19 November 2026): both ended as duplicates, nothing payable.
+  await addWorkOrder(db, TENANT, { reference: 'MR-2026-0001', status: 'assigned' });
+  const h = harness([invoiceJson()]);
+  await h.send(invoiceEmail());
+  await h.drain();
+  await h.send(invoiceEmail({ pdf: linesToPdf([...invoiceLines(), 'COPY']), messageId: 'copy@vendor.example' }));
+  await h.drain();
+  const [original, copy] = await invoiceStatus(db, TENANT);
+  assert.equal(original!.status, 'needs_review');
+  assert.equal(copy!.status, 'duplicate');
+  assert.equal(copy!.duplicate_of, original!.id);
+
+  await db.query(`UPDATE s1_work_orders SET status = 'completed', completed_at = now() WHERE tenant_id = $1`, [TENANT]);
+  const task = await openTask();
+  await decideTask(db, { tenantId: TENANT, taskId: task.id, decision: 'edit', payload: { mr_reference: 'MR-2026-0001' }, decidedBy: 'ap@example.com' });
+  await h.drain();
+  const [after] = await invoiceStatus(db, TENANT);
+  assert.equal(after!.status, 'matched');
+  assert.equal(after!.duplicate_of, null);
+});
+
 test('S2: a scan, a locked PDF and a broken PDF are kept and sent to a person as unreadable, without calling the model', async () => {
   const h = harness([invoiceJson()]);
   const scan = buildPdf([{ rects: [{ x: 50, y: 300, width: 400, height: 300 }] }]);
