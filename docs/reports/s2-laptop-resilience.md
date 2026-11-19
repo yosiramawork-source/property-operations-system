@@ -1,6 +1,6 @@
 # S2 — Uji ketahanan di laptop (beban + chaos)
 
-> **Status:** fase laptop S2 selesai 20 November 2026 (01.00 WIB). Usulan milestone: **lulus dengan catatan** (§10). Satu syarat ADR-0009 masih menunggu pemilik: satu invoice manual.
+> **Status:** fase laptop S2 selesai 20 November 2026 (01.42 WIB, setelah invoice manual pemilik). Usulan milestone: **lulus dengan catatan** (§10).
 > **Dasar:** ADR-0009, ADR-0010, ADR-0011, runbook `docs/runbooks/s2-invoice-operations.md` §5, rencana `docs/plans/s2-invoices-fase-1.md` Task 9–10.
 > **Label:** semua angka berasal dari **simulasi**: vendor dan invoice buatan, akun Gmail uji. Bukan pemakaian klien.
 
@@ -78,6 +78,14 @@ Dipersingkat atas keputusan pemilik (ADR-0009 riwayat 19 November): satu invoice
 
 6/6 sesuai harapan. Jarak kiriman tepat 30 menit sepanjang run: laptop tidak tidur. 11 pemeriksaan alert, semuanya bersih. Poller, worker, dan halaman masih hidup di akhir run. Total invoice setelah run: **109** dari 109 event; penjaga tetap 0 (§4).
 
+## 6b. Invoice manual pemilik (ADR-0009 butir 1)
+
+Pemilik mengirim satu invoice yang ditulis di badan email dari Gmail pribadinya (alamat di allowlist) ke alamat plus S2, untuk `MR-2026-0105`.
+
+- **Email itu masuk folder Spam** Gmail operator. Poller hanya membaca Inbox, jadi invoice itu tidak terlihat sampai pemilik menandainya "Not spam" dan "belum dibaca" (temuan no. 6).
+- Setelah di Inbox: diambil dalam satu putaran poller (18:42:17 UTC) dan dibaca benar oleh model sungguhan: vendor dikenali (Sydney Handyman Group), total USD 231,00, tanggal 19 November, `MR-2026-0105`.
+- Hasil: `needs_review` dengan `already_invoiced` dan `possible_duplicate`. Work order itu sudah dipakai invoice percobaan S2-C7 pukul 15:00 UTC, karena skrip chaos memilih work order yang paling baru selesai, justru yang disisihkan untuk pemilik (temuan no. 7). Sistemnya benar: invoice kedua untuk work order yang sama tidak boleh menjadi siap bayar, dan tiga invoice Sydney Handyman lain bertotal sama dalam 30 hari tidak lagi dilindungi oleh MR karena work order-nya sudah terpakai.
+
 ## 7. Temuan dan perbaikan
 
 | # | Temuan | Ditemukan oleh | Tindakan |
@@ -87,6 +95,8 @@ Dipersingkat atas keputusan pemilik (ADR-0009 riwayat 19 November): satu invoice
 | 3 | Simulator mengirim scan yang identik byte demi byte | Gelombang 2 | Simulator diperbaiki; sistem sudah benar |
 | 4 | Penyedia LLM membatasi permintaan (429) saat gelombang dan saat eval | Gelombang 1–2, eval | Worker sudah mencoba ulang; skrip eval kini memberi jeda dan mencoba ulang |
 | 5 | `restore-check.sh` tidak membandingkan tabel S2 | Gladi produksi | Ditambah `s2_vendors`, `s2_invoices`, `s2_invoice_matches`, `s2_export_batches` |
+| 6 | Invoice dari pengirim baru masuk folder Spam Gmail; poller hanya membaca Inbox, sehingga invoice itu tidak terlihat oleh siapa pun | Invoice manual pemilik | Belum diubah di kode. Untuk klien nyata: filter mailbox "jangan pernah ke Spam" untuk alamat invoice, masuk checklist go-live S2. Membaca folder Spam secara otomatis ditolak: membuka jalan bagi email sampah yang sengaja disaring |
+| 7 | Skrip chaos memakai work order yang sudah disisihkan untuk invoice manual pemilik | Invoice manual pemilik | Kesalahan proses uji, bukan sistem. Untuk fase berikutnya: work order untuk uji manual dicadangkan di log simulator sebelum chaos dijalankan |
 
 ## 8. Ekspor dan gladi produksi
 
@@ -99,7 +109,6 @@ Dipersingkat atas keputusan pemilik (ADR-0009 riwayat 19 November): satu invoice
 - Uptime 24 jam ke atas, kedaluwarsa tugas S2 (7 hari) secara langsung, dan alert malam hari: pindah ke fase VPS (ADR-0009 riwayat 19 November).
 - Jalur LLM di dalam container produksi dan API provider langsung (ADR-0007): gladi VPS.
 - Invoice nyata: tata letak, scan, dan kebiasaan menulis nomor MR vendor sungguhan. Dataset dan simulator berasal dari generator yang sama.
-- Satu invoice manual dari pemilik (ADR-0009 butir 1): **belum masuk** saat laporan ini ditulis. Isi email siap kirim sudah diberikan ke pemilik (tujuan alamat plus S2, pengirim alamat pemilik di allowlist, MR `MR-2026-0105`).
 
 ## 10. Usulan milestone
 
@@ -107,7 +116,7 @@ Dipersingkat atas keputusan pemilik (ADR-0009 riwayat 19 November): satu invoice
 
 Catatan yang harus selesai sebelum atau di fase VPS:
 
-1. **Satu invoice manual dari pemilik** (ADR-0009 butir 1), sebelum milestone ini disetujui.
+1. **Filter Spam mailbox invoice** (temuan no. 6) untuk klien nyata, di checklist go-live S2.
 2. **Run 24 jam ke atas, kedaluwarsa tugas S2 7 hari secara langsung, dan alert malam hari** di fase VPS (ADR-0009 riwayat 19 November).
 3. **Jalur LLM di dalam container dan syarat layanan provider** (ADR-0007), di gladi VPS terakhir.
 4. **Urutan tanggal tenant (`date_order`)** disepakati dengan klien pertama: tanggal `05/11/2026` vendor Australia dibaca 11 Mei oleh tenant `MDY` (tertahan oleh cek tanggal, tidak cocok diam-diam).

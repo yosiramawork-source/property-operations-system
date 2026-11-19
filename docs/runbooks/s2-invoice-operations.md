@@ -77,7 +77,7 @@ Invoice yang sudah "Ready to pay" masih bisa ditarik kembali sebelum diekspor ("
 | `dlq_unresolved` | Run gagal permanen (mis. berkas PDF hilang dari disk) | `npm run dlq` (alat S1 yang berlaku untuk semua sistem) |
 | Banyak `unreadable` | Vendor mengirim scan | Normal di fase 1; catat jumlahnya untuk keputusan OCR kelak |
 | Banyak `vendor_mismatch` | Coordinator mengetik nama vendor berbeda di S1 | Tambah alias; pemicu PRD Q4 |
-| Email invoice tidak muncul | Alamat tujuan bukan alamat S2, ada di Cc saja, atau pengirim tidak di allowlist | Lihat log poller `email.ingested` (`result`, `systems`, `unhandled`) |
+| Email invoice tidak muncul | Masuk folder Spam (poller hanya membaca Inbox), sudah dibuka orang, alamat tujuan bukan alamat S2, ada di Cc saja, atau pengirim tidak di allowlist | Cek Spam dan tandai "Not spam" lalu "belum dibaca"; pasang filter "Never send it to Spam" untuk alamat invoice. Lihat log poller `email.ingested` (`result`, `systems`, `unhandled`); email yang tidak pernah dilihat poller tidak punya baris log sama sekali |
 | Unduhan ekspor ditolak (`export_changed`) | Data invoice yang sudah diekspor berubah di database | Jangan pakai berkas lama; selidiki siapa yang mengubah (audit_log) |
 
 ## 5. Katalog chaos S2 (fase laptop, ADR-0009)
