@@ -174,3 +174,4 @@ Angka di AC-8 dan AC-9 adalah **target awal**, bukan janji ke klien. Selain AC d
 - Sistem yang dibaca: `systems/s1-maintenance/context/` (master properti)
 - Rancangan sistem ini: `architecture.md`, `design.md`, `rules.md`, `schema.md` (satu folder)
 - Keputusan: `docs/adr/0012-s3-leasing-lead-intake-fase-1.md`, `docs/adr/0013-sistem-sebelum-vps-s1-s4.md`, `docs/adr/0014-platform-sistem-ketiga.md`
+- Rencana: `docs/plans/s3-leasing-fase-1.md`

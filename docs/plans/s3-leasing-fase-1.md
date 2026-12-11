@@ -1,0 +1,191 @@
+# Rencana Implementasi S3 — Leasing Lead Intake & Response (Fase 1)
+
+> **Status:** Draf, menunggu persetujuan pemilik. Belum ada task yang dikerjakan.
+> **Tanggal:** 11 Desember 2026
+> **Sistem:** `s3-leasing`
+> **Untuk:** pemilik proyek (persetujuan), lalu implementer
+> **Rujukan spec:** `systems/s3-leasing/context/{prd,architecture,design,rules,schema}.md`, ADR-0012, ADR-0013, ADR-0014
+
+**Tujuan:** setiap email ke alamat leasing berakhir di tepat satu tempat: menjadi bagian dari satu lead, atau menunggu manusia dengan alasan yang jelas. Tidak ada calon penyewa yang dibalas dua kali, tidak ada fakta salah yang terkirim, dan tidak ada email yang hilang.
+
+**Arsitektur:** platform dipakai apa adanya, ditambah perubahan ADR-0014: kirim email bertemplate naik dari S1, ada Reply-To keluar dan masuk, dan allowlist menerima alamat plus (bersyarat). S1 menambah satu view. S3 menambah satu pipeline, tabel `s3_*`, halaman `/ui` sendiri, satu perintah impor, dan satu simulator.
+
+**Stack tambahan:** tidak ada. Tidak ada dependensi npm baru yang direncanakan. Bila sebuah task ternyata membutuhkannya, task itu berhenti dan meminta persetujuan pemilik lebih dulu (`context/rules.md` §6.4).
+
+---
+
+## 0. Gerbang
+
+1. **Terpenuhi 11 Desember 2026.** Pemilik menyetujui batas dengan S1, ruang lingkup, dan kriteria penerimaan (`prd.md` §3–§7), serta ADR-0012, ADR-0013, dan ADR-0014.
+2. **Belum terpenuhi.** Pemilik menyetujui rencana ini.
+3. **Docker Desktop menyala** sebelum Task 1, karena tes berjalan terhadap PostgreSQL sungguhan. Task 0 tidak membutuhkannya.
+4. Setiap task berakhir dengan bukti uji (perintah dan hasil), bukan klaim, lalu sesi pembelajaran singkat: pemilik menjelaskan kembali apa yang dibangun.
+5. Alert critical S1 dan S2 tetap didahulukan (`systems/s3-leasing/context/rules.md` §6.4).
+
+Aturan yang mengikat semua task: `docs/working-agreements.md` §3 (tidak ada implementasi di luar ruang lingkup, tidak ada klaim tanpa bukti, pekerjaan di-commit di branch kerja dan pemilik mengirimnya dengan `npm run push`) dan `systems/s3-leasing/context/rules.md`.
+
+---
+
+## Task 0 — Bukti identitas pengirim simulasi
+
+**Tujuan:** memastikan simulator bisa memberi setiap calon penyewa simulasi alamat pengirim sendiri. S3 mengenali orang dari alamat email, sedangkan simulator S1 mengirim semua email dari satu akun (`SIM_TENANT_EMAIL`). Task ini didahulukan karena hasilnya menentukan bentuk simulator dan apakah ADR-0014 butir 5 perlu dikerjakan.
+
+- Skrip kecil yang kelak menjadi subperintah pertama simulator Task 10 (`npm run simulate:leasing -- probe`). Skrip mengirim tiga email dari akun uji lewat SMTP Gmail ke mailbox sistem:
+  1. `From: <akun>+p001@gmail.com`
+  2. `From: <akun>+portal@gmail.com` dengan `Reply-To: <akun>+p002@gmail.com`
+  3. `From` akun biasa, sebagai pembanding
+- Baca header yang **diterima** di mailbox sistem: `From`, `Reply-To`, hasil DKIM/SPF, dan apakah email masuk ke folder Spam. Pada fase laptop S2, invoice manual pemilik pernah masuk Spam.
+- Kredensial tetap di `.env` yang sudah ada. Tidak ada sandi yang lewat chat.
+
+**Dua kemungkinan hasil:**
+
+| Hasil | Arti | Akibat |
+|---|---|---|
+| A. Alamat plus dipertahankan | Setiap calon penyewa simulasi bisa punya alamat sendiri dari satu akun | Simulator memakai `+pNNN` untuk email langsung dan `+portal` sebagai pengirim portal. ADR-0014 butir 5 (allowlist menerima alamat plus) dikerjakan di Task 1 |
+| B. Gmail mengganti `From` | Satu akun = satu pengirim | Pemilik membuat akun Gmail uji kedua untuk portal dan mengisi `.env` sendiri. Calon penyewa portal tetap berbeda-beda lewat Reply-To, tetapi email langsung hanya punya satu atau dua identitas. Batas ini dicatat di laporan fase laptop. ADR-0014 butir 5 tidak dikerjakan |
+
+**Bukti:** header yang diterima dan keputusan A/B dicatat sebagai status task ini, sebelum Task 1 dimulai.
+
+## Task 1 — Platform untuk sistem ketiga (ADR-0014)
+
+**Tujuan:** S1 dan S2 berjalan persis seperti sebelumnya, tetapi kirim email bertemplate dan Reply-To sudah menjadi milik platform.
+
+- Inti kirim sekali saja pindah dari `src/systems/s1-maintenance/services/notification-service.ts` ke `src/platform/` (misalnya `src/platform/notifications/`). Inti itu mencakup: pesan baris, kirim, tandai, Message-ID, menolak alamat sendiri, `undeliverable` tanpa retry, dan error `transient` dilempar agar di-retry.
+- Fungsi platform hanya menerima tabel notifikasi yang didaftarkan sistem lewat modulnya, tidak pernah nama tabel dari input bebas. Kolom inti mengikuti `systems/s3-leasing/context/schema.md` §8.
+- S1 memanggil fungsi platform. `first_response_at` dan timeline S1 tetap di kode S1. Tabel `s1_notifications` tidak berubah.
+- `OutboundMail.replyTo` (opsional): pengirim SMTP menulis header Reply-To, dan `FakeMailSender` mencatatnya untuk tes.
+- `InboundEmail.replyTo`: diisi `normalize.ts` (daftar alamat, huruf kecil) untuk sumber IMAP dan fixture.
+- Hanya bila Task 0 hasil A: allowlist menerima `nama+tag@domain` bila `nama@domain` ada di `INBOUND_SENDER_ALLOWLIST`.
+- `context/architecture.md` §5 (komponen bersama) dan `context/design.md` §3 (kontrak email masuk dan keluar) diperbarui pada pekerjaan yang sama.
+
+**Bukti:**
+- `npm run verify` lulus: typecheck bersih, semua tes lama lulus. Jumlah tes dicatat di awal task; README menyebut 294.
+- Tes baru: kirim sekali saja untuk tabel kedua (tidak ganda; retry memakai baris yang sama; `undeliverable` tanpa retry); Reply-To ada dan tidak ada; Reply-To masuk terbaca; allowlist alamat plus (bila dikerjakan).
+- Tes penerimaan S1 tidak diubah dan tetap lulus.
+- Satu gelombang S1 pendek (10 email) di mailbox sungguhan: hasil sama dengan sebelum perubahan, 0 notifikasi ganda, dan balasan pelapor tetap masuk thread S1.
+
+## Task 2 — Skema, view kontrak, aktivasi S3
+
+- **Migrasi S1** (nomor berikutnya, perkiraan `014`): view `s1_property_lookup_v1` (`schema.md` §11). `systems/s1-maintenance/context/schema.md` ditambah bagian view ini.
+- **Migrasi S3** (perkiraan `015`): semua tabel di `schema.md` §2–§10, dengan constraint dan indeks unik parsial.
+- **Penghapusan tenant** (`src/platform/state/erasure.ts`) mencakup tabel `s3_*`, dengan urutan anak sebelum induk: `s3_lead_events`, `s3_notifications`, `s3_inquiry_checks`, `s3_extractions`, `s3_inquiries`, `s3_leads`, `s3_listings`, `s3_listing_imports`, `s3_reference_counters`. Caranya sama dengan S2. Platform yang menyebut nama tabel sistem adalah pola lama dari S2 dan tidak diubah di rencana ini.
+- **`npm run s3:enable`** (pola `npm run s2:enable`): membuat baris `tenant_systems` dengan konfigurasi awal (`schema.md` §12) dan alamat `<mailbox>+leasing@…`. Perintah ini menolak bila S1 belum aktif untuk tenant itu, dan mengisi `maintenance_redirect_address` dengan alamat S1. Aman dijalankan berulang.
+- **Validasi konfigurasi** (Zod) sebagai dasar alert `s3_config_invalid`.
+- **Kerangka modul** `src/systems/s3-leasing/system.ts`, didaftarkan di `src/systems/registry.ts`.
+
+**Bukti:** tes migrasi; tes kontrak view (nama dan tipe kolom); tes constraint (dua lead terbuka untuk alamat yang sama ditolak, inquiry `attached` tanpa lead ditolak, dua listing `listed` untuk satu unit ditolak, `lost` tanpa alasan ditolak, notifikasi lead tanpa `lead_id` ditolak); tes isolasi tenant; `eraseTenant` menghitung dan menghapus tabel `s3_*`; `s3:enable` dua kali tidak mengubah apa pun.
+
+## Task 3 — Impor unit kosong
+
+- `npm run listings -- <berkas.csv>` (uji kering), `--apply --actor <nama>`, `--allow-mass-unlist`. Semua aturan di `design.md` §12.
+- `fixtures/listings-example.csv`: sintetis, memakai unit dari `node scripts/seed-dev.ts`.
+- Setiap impor yang diterapkan dicatat di `s3_listing_imports` dan `audit_log`.
+
+**Bukti:** tes untuk setiap aturan kolom; baris salah dilaporkan per nomor baris sementara baris lain tetap dimuat; unit yang tidak ada di master S1 ditolak; penjaga salah impor (tanpa baris valid; lebih dari separuh unit menjadi `unlisted`); impor ulang tidak mengubah data unit tetapi tetap tercatat (AC-13).
+
+## Task 4 — Intake
+
+- Handler email S3 di router platform: satu event dan satu inquiry per email, `external_id = <Message-ID>#leasing`, deteksi kanal portal dari `portal_senders`, Reply-To tersimpan.
+- Lampiran hanya dicatat (`attachments_meta`), tidak ditulis ke disk.
+- Teks kosong atau terlalu panjang langsung ditandai untuk antrean (`design.md` §2).
+
+**Bukti:** email yang sama 5× menjadi 1 inquiry; email ke alamat S1 dan S3 sekaligus diproses kedua sistem, masing-masing sekali; tidak ada berkas lampiran S3 di penyimpanan; email portal dan langsung dikenali benar.
+
+## Task 5 — Golden dataset dan ekstraksi
+
+- **Golden dataset ≥ 20 email sintetis** (`fixtures/golden/leasing.json`), dibuat **sebelum** prompt final. Isinya mengikuti `design.md` §15: langsung dan portal, kode iklan, nama+unit, alamat saja, unit tidak tercantum, banyak unit, laporan kerusakan, spam/vendor, prompt injection, bahasa Indonesia, balasan thread, dan **≥ 4 pasangan perlakuan setara**. Pasangan ini memuat sebutan yang halus, misalnya "we have two kids", "I use a wheelchair", "I'm 68", "my service dog", supaya ujinya tidak terlalu mudah. Pemilik meninjau pasangan ini.
+- Skema Zod `LeasingInquiryExtraction`, prompt `leasing-extract-v1`, langkah `extract` lewat router LLM, dan pembuangan nilai `_as_written` yang tidak tertulis di email.
+- `npm run eval:leasing`, dengan mode `--offline` (salinan sempurna, tanpa model) seperti S2, dan mode model sungguhan.
+
+**Bukti:** laporan `docs/reports/eval-s3-extract-v1.md`: akurasi jenis email (informasi, target ≥ 0,90), jumlah kasus yang akan mengirim fakta salah (harus 0 setelah Task 6), dan pasangan perlakuan setara (harus 100% identik).
+
+## Task 6 — Cek deterministik, pencocokan unit, identitas
+
+- Fungsi murni di `src/systems/s3-leasing/domain/`:
+  - alamat balasan (`design.md` §3.2);
+  - jenis email dan kata kunci kerusakan (§5);
+  - pemindaian kode iklan dan nama+unit (§6);
+  - kesegaran data unit;
+  - identitas lead dan petunjuk orang yang sama (§7);
+  - pilihan template (§9.1);
+  - format harga dan tanggal;
+  - prioritas alasan HITL.
+- Normalisasi label dan alias milik S3 sendiri. Kode S1 tidak diimpor.
+
+**Bukti:** satu tes lolos dan satu tes gagal untuk setiap baris tabel `design.md` §3.2, §5, dan §6; LLM palsu yang mengarang kode iklan, unit, dan alamat balasan tidak menghasilkan fakta atau kiriman yang salah; eval Task 5 dijalankan ulang melewati cek: 0 fakta salah.
+
+## Task 7 — Pipeline, balasan, keputusan manusia
+
+- Langkah pipeline: `prepare`, `extract`, `check`, `send_redirect`, `gate`, `record_lead`, `send_ack`, `resolve_decision`. Baca-balik ada di langkah terakhir yang menulis. Nama akhir ditentukan saat implementasi, seperti S2.
+- Empat template (`design.md` §9.1), Inggris dan Indonesia. Setiap kiriman membawa Reply-To ke alamat S3, `In-Reply-To` dan `References` ke email calon penyewa, dan kode `[LD-…]` di subject.
+- Jendela balasan lead dijaga kunci baris lead (`SELECT … FOR UPDATE`). Jendela template arahan dijaga kunci transaksi per (tenant, alamat).
+- Keputusan `approve` / `edit` / `reject` dengan penjaga di tepi HTTP dan di `resolve_decision` (`design.md` §10). Tugas kedaluwarsa setelah 24 jam.
+
+**Bukti:** tes integrasi dengan PostgreSQL sungguhan, LLM palsu, dan `FakeMailSender` untuk setiap jalur gerbang, termasuk:
+- lima email dari orang yang sama → 1 lead dan 1 balasan;
+- dua worker memproses dua email dari orang yang sama bersamaan → 1 lead;
+- worker dimatikan setelah baris dipesan, sebelum kirim → 1 kiriman;
+- LLM mati → `RETRY_SCHEDULED` → DLQ → replay;
+- view S1 hilang → DLQ dan alert, bukan `none`;
+- prompt injection → tidak ada kiriman ke alamat di isi email;
+- laporan kerusakan → 1 template arahan, antrean, tidak ada lead, 0 tulisan ke tabel `s1_*`.
+
+## Task 8 — Halaman `/ui`
+
+- `/ui/leads`: daftar lead (`new` paling lama di atas, tanda lewat `contact_alert_hours`), detail lead, formulir status, dan catatan.
+- Antrean periksa inquiry dengan tiga formulir keputusan.
+- Tautan "Leasing" di navigasi platform. Setiap formulir memanggil fungsi aksi yang sama dengan API JSON internal (ADR-0008).
+
+**Bukti:** tes halaman dan aksi: `property_manager` ditolak (403); transisi status hanya maju; `lost` wajib alasan dan catatan; `duplicate` wajib menunjuk lead lain; `first_contact_at` terisi saat lead pertama kali keluar dari `new`; semua nilai di-escape.
+
+## Task 9 — Observability dan runbook
+
+- Lima alert S3 (`design.md` §13), metrik, bagian S3 di laporan mingguan, dan retensi teks inquiry 90 hari. Semuanya lewat hook `SystemModule` yang sudah ada.
+- Runbook `docs/runbooks/s3-leasing-operations.md`: mengimpor unit kosong, membaca alasan antrean dan alasan balasan tanpa fakta, data unit basi atau kosong, view S1 rusak, LLM mati, SMTP mati, antrean menumpuk, lead terabaikan, impor ditolak penjaga, dan versi final katalog chaos S3 (`design.md` §14).
+
+**Bukti:** tes alert dengan jam palsu; laporan mingguan dari data uji; tes retensi.
+
+## Task 10 — Simulator calon penyewa
+
+- `npm run simulate:leasing -- probe | send | report`. `probe` adalah skrip Task 0.
+- Generator `src/dev/leasing-scenarios.ts` dengan seed yang bisa diulang. Skenarionya: langsung dengan kode iklan, nama+unit, alamat saja, salah ketik nama gedung, unit tidak tercantum, banyak unit, portal, portal tanpa Reply-To, orang yang sama lewat portal lalu langsung, laporan kerusakan, spam/vendor, prompt injection, bahasa Indonesia, balasan atas balasan S3, dan variasi pasangan perlakuan setara.
+- `report` membandingkan hasil dengan harapan, dan mengukur waktu balas dari kotak masuk simulator.
+- Mengikuti batas Gmail ADR-0009 butir 4, dihitung bersama S1 dan S2.
+
+**Bukti:** satu gelombang kecil (10 email) diproses dan dilaporkan.
+
+## Task 11 — Fase laptop (ADR-0009)
+
+- Minimal 100 email dari simulator dalam gelombang, ditambah email yang ditulis manual (minimal satu per sesi).
+- Seluruh katalog chaos S3.
+- Satu gelombang campuran S1, S2, dan S3 di mailbox yang sama (AC-11).
+- Satu run kontinu 24–72 jam dengan ketiga sistem menyala, kecuali pemilik memutuskan lain secara tertulis (seperti S1 dan S2).
+- Gladi VPS di laptop (`docker-compose.prod.yml`), termasuk backup dan uji restore.
+- Laporan `docs/reports/s3-laptop-resilience.md` dan keputusan milestone tertulis. Setelah milestone ini disetujui, Discovery S4 boleh dimulai (ADR-0013).
+
+**Bukti:** AC-1 sampai AC-13 di `prd.md` §7, masing-masing dengan perintah dan hasilnya. Angka funnel diberi label simulasi.
+
+---
+
+## Urutan dan ketergantungan
+
+```
+Task 0 ─► Task 1 ─► Task 2 ─► Task 3 ─► Task 4 ─► Task 5 ⇄ Task 6 ─► Task 7 ─► Task 8 ─► Task 9 ─► Task 10 ─► Task 11
+(Gmail)  (ubah S1)                                 (golden dataset sebelum prompt final)
+```
+
+Task 5 (dataset dan prompt) dan Task 6 (cek deterministik) boleh dikerjakan bergantian, karena cek bisa diuji dengan LLM palsu. Task lainnya berurutan. Task 0 boleh dikerjakan saat Docker mati.
+
+Tidak ada perkiraan tanggal. Sebagai pembanding, S2 butuh tiga hari dari spesifikasi sampai lulus fase laptop. S3 punya lebih banyak bagian yang menyentuh S1 (kirim email, view), tetapi tidak membaca dokumen PDF.
+
+## Risiko utama rencana ini
+
+| Risiko | Mitigasi |
+|---|---|
+| Task 1 merusak notifikasi atau threading S1 yang sudah lulus fase laptop | Tes S1 lengkap; tes penerimaan S1 tidak diubah; gelombang S1 10 email di mailbox sungguhan |
+| Task 0 hasil B (Gmail mengganti `From`) | Akun uji kedua untuk portal; batas identitas email langsung dicatat di laporan |
+| Email simulasi dengan alamat plus masuk Spam | Diperiksa di Task 0; filter Spam sudah tercatat sebagai catatan go-live S2 |
+| Generator terlalu rapi, rasio balasan berfakta terlalu bagus | Email manual wajib; skenario alamat saja dan salah ketik; tinjau alasan balasan tanpa fakta setiap 25 inquiry |
+| Pasangan perlakuan setara lulus karena terlalu mudah | Sebutan yang halus; pemilik meninjau pasangan sebelum prompt final |
+| Kuota Gmail dibagi tiga sistem | Gelombang dijadwalkan; batas ADR-0009 butir 4 dihitung gabungan |
+| Angka funnel simulasi dianggap hasil | Diberi label simulasi di laporan, laporan mingguan, dan setiap klaim |
