@@ -20,7 +20,7 @@ The split is made by the recipient address, through the platform's email router 
 | What | Where |
 |---|---|
 | Specification (5 documents, Indonesian) | [`context/`](context/) |
-| Implementation plan (draft, awaiting the owner's approval) | [`docs/plans/s3-leasing-fase-1.md`](../../docs/plans/s3-leasing-fase-1.md) |
+| Implementation plan (approved 11 December 2026, not started) | [`docs/plans/s3-leasing-fase-1.md`](../../docs/plans/s3-leasing-fase-1.md) |
 | Scope and boundary decision | [`docs/adr/0012`](../../docs/adr/0012-s3-leasing-lead-intake-fase-1.md) |
 | Systems planned before the VPS (S1–S4) | [`docs/adr/0013`](../../docs/adr/0013-sistem-sebelum-vps-s1-s4.md) |
 | Platform changes for a third system | [`docs/adr/0014`](../../docs/adr/0014-platform-sistem-ketiga.md) |

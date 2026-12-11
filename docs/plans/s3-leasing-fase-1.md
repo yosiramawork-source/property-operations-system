@@ -1,6 +1,6 @@
 # Rencana Implementasi S3 — Leasing Lead Intake & Response (Fase 1)
 
-> **Status:** Draf, menunggu persetujuan pemilik. Belum ada task yang dikerjakan.
+> **Status:** Disetujui pemilik 11 Desember 2026. Belum ada task yang dikerjakan.
 > **Tanggal:** 11 Desember 2026
 > **Sistem:** `s3-leasing`
 > **Untuk:** pemilik proyek (persetujuan), lalu implementer
@@ -17,7 +17,7 @@
 ## 0. Gerbang
 
 1. **Terpenuhi 11 Desember 2026.** Pemilik menyetujui batas dengan S1, ruang lingkup, dan kriteria penerimaan (`prd.md` §3–§7), serta ADR-0012, ADR-0013, dan ADR-0014.
-2. **Belum terpenuhi.** Pemilik menyetujui rencana ini.
+2. **Terpenuhi 11 Desember 2026.** Pemilik menyetujui rencana ini.
 3. **Docker Desktop menyala** sebelum Task 1, karena tes berjalan terhadap PostgreSQL sungguhan. Task 0 tidak membutuhkannya.
 4. Setiap task berakhir dengan bukti uji (perintah dan hasil), bukan klaim, lalu sesi pembelajaran singkat: pemilik menjelaskan kembali apa yang dibangun.
 5. Alert critical S1 dan S2 tetap didahulukan (`systems/s3-leasing/context/rules.md` §6.4).
