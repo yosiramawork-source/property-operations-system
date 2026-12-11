@@ -1,6 +1,6 @@
 # Decision Summary
 
-Nine decisions shaped the current implementation and how it reaches a client; two more, accepted on 18 November 2026 but not built yet, define the second system. Each has a full record in [`adr/`](adr/), written in Indonesian. This page is the English door into them: what was decided, why, and what it cost.
+Nine decisions shaped the first system and how it reaches a client; two more define the second system, built on 19 November 2026; three more, accepted on 11 December 2026 and not built yet, define the third system and the road to the VPS. Each has a full record in [`adr/`](adr/), written in Indonesian. This page is the English door into them: what was decided, why, and what it cost.
 
 ---
 
@@ -112,9 +112,9 @@ Nine decisions shaped the current implementation and how it reaches a client; tw
 
 ---
 
-## Accepted, not yet built
+## The second system
 
-The owner accepted these two records on 18 November 2026. No code implements them yet.
+The owner accepted these two records on 18 November 2026. They were built on 19 November 2026, and S2 passed its laptop resilience phase with conditions on 20 November 2026 ([report](reports/s2-laptop-resilience.md)).
 
 ### ADR-0010 — The second system is Invoice Capture & Work-Order Matching
 
@@ -135,3 +135,39 @@ The owner accepted these two records on 18 November 2026. No code implements the
 **Rejected.** A second mailbox and poller, S2 reading S1 tables directly, importing S1 code, foreign keys into S1 tables, copying the attachment code, one worker process per system, and an event bus between systems.
 
 **Cost.** S1 code changes after most of its resilience testing, so every S1 test and a short S1 email wave must pass again, and the change waits until S1's 24-hour run has finished. An email addressed to both systems is processed by both.
+
+---
+
+## Accepted, not yet built
+
+The owner accepted these three records on 11 December 2026. No code implements them yet.
+
+### ADR-0012 — The third system is Leasing Lead Intake & Response
+
+**Decision.** S3 handles emails from prospective tenants, people who do not rent yet and ask about a vacant unit. The boundary with S1 is the recipient address, not a model's guess: S1 is for residents reporting a repair and produces work orders; S3 is for prospects and produces leads. Phase 1 takes direct emails and notifications from one simulated listing portal at a plus address of the shared mailbox. Within about two minutes it sends one templated reply. Rent and availability appear in that reply only when code finds exactly one listed unit in the email and the vacancy list is at most seven days old. The lead then waits in a queue where staff move it from new to won or lost, and an alert fires when a lead has not been contacted within four hours. The same email address while a lead is open means the same lead. A repair request sent to the leasing address gets a fixed redirect template and goes to a human queue; S3 never forwards it to S1. The owner chose these seven scope decisions on 11 December 2026.
+
+**Why.** "Work-order intake" by email was already S1, and S1 treats every email to its address as a repair request, so S3 only makes sense as a different flow. Leasing leads add what S1 and S2 do not exercise: fast replies whose facts come from data rather than from a model, deduplicating people rather than requests or documents, written equal-treatment rules for an AI in a field governed by housing anti-discrimination law, a second data contract between systems, and a second user of outbound email. It is also the only problem in the platform PRD (slow responses lose prospects) that S1 and S2 do not touch.
+
+**Rejected.** A new channel for repair requests (that is S1b, deferred by ADR-0003). One shared inbox sorted by a model (a router's job, and it would make one system hand work to another). S4 as the third system (the most complex; still planned, see ADR-0013). Lead scoring by a model, automatic viewing bookings, forwarding misdirected repairs to S1, letting a model pick the unit, and model-written summaries of prospects.
+
+**Cost.** S1 code changes again after its laptop phase. S3 needs S1 active for the property master. Full addresses are not matched in phase 1, so prospects who only write an address get a reply without unit facts. The funnel after "new" is moved by the owner during simulation and is not market evidence. The equal-treatment rules are a cautious default, not legal advice, and must be reviewed for each client's jurisdiction. The Gmail quota is now shared by three systems, and the simulator needs a distinct sender address per simulated prospect.
+
+### ADR-0013 — Systems planned before the VPS: S1 to S4
+
+**Decision.** ADR-0009 rents the VPS once every planned system has passed its laptop phase, but never listed the planned systems. The list is now S1, S2, S3 and S4. The VPS is rented after S3 and S4 pass their laptop phase, or earlier if a real user appears. One system at a time still holds: S4 discovery starts after the S3 laptop milestone. Adding any other system to the list, including the WhatsApp channel, needs a new ADR.
+
+**Why.** Without a written list, the VPS trigger could move every time a new candidate system came up.
+
+**Rejected.** Making S3 the last system before the VPS (the agent's recommendation; the owner chose to finish S4 on the laptop as well). Deciding later. Adding WhatsApp, which still needs a business number.
+
+**Cost.** Server-only evidence (24-hour uptime, live queue expiry, night alerts, the LLM path inside a container, spam filtering for a real mailbox) waits two more laptop phases. The open conditions from the S1 and S2 reports wait with it, and the platform code changes at least once more before it runs on a server.
+
+### ADR-0014 — The platform serves a third system
+
+**Decision.** The "send a templated email exactly once" logic moves from S1's code into the platform. Each system keeps its own notification table with the same core columns and its own anti-spam unique index, and S1's data and behaviour are unchanged. Outbound mail gains an optional Reply-To, which S3 sets to its own address so that prospects' replies come back to S3 instead of the base address, which belongs to S1. Inbound mail keeps its Reply-To header, because portal notifications put the prospect's address there. S1 publishes a second versioned read contract, `s1_property_lookup_v1`. If the simulator uses plus addresses, the sender allowlist accepts `name+tag@` when `name@` is allowed.
+
+**Why.** S3 is the second user of outbound email and of the property master. The rules forbid copying one system's code into another and forbid reading another system's tables directly.
+
+**Rejected.** Copying S1's notification service. One shared outbound table with S1's rows migrated into it (it would move S1's data and thread lookup for no gain yet). Sending from the plus address instead of setting Reply-To. Reading `s1_properties` directly. Moving the property master into the platform now. One Gmail test account per simulated prospect.
+
+**Cost.** S1 code changes after its laptop phase, so every S1 test and a short S1 email wave must pass again. Mail clients that ignore Reply-To will send a prospect's reply to S1; this is a chaos case to measure. The platform documents are updated when this is built, not before.

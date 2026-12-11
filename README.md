@@ -106,7 +106,7 @@ fixtures/
   golden/                     20 extraction cases for prompt evaluation
 scripts/                      migrate, poller, worker, serve, seed, demo, eval, alerts
 docs/
-  adr/                        Architecture decision records 0001–0009
+  adr/                        Architecture decision records 0001–0014
   plans/                      The phase 1a implementation plan
   reports/                    What was built, what was verified, what is missing
   runbooks/                   Operational procedures (English)
@@ -130,7 +130,7 @@ The career profile is kept **outside** this repository on purpose: it is persona
 |---|---|
 | [`docs/README.md`](docs/README.md) | Entry point: status, reading order, language policy |
 | [`docs/architecture-overview.md`](docs/architecture-overview.md) | The architecture in one page (English) |
-| [`docs/decisions-summary.md`](docs/decisions-summary.md) | The nine decisions and what was rejected (English) |
+| [`docs/decisions-summary.md`](docs/decisions-summary.md) | The decisions and what was rejected (English) |
 | [`context/prd.md`](context/prd.md) | Why the platform exists, for whom, scope, roadmap, success criteria |
 | [`context/architecture.md`](context/architecture.md) | Layers, shared components, stack and the reasons behind it |
 | [`context/design.md`](context/design.md) | Event envelope, state machine, error taxonomy, HITL, testing strategy |
@@ -151,10 +151,10 @@ Documentation is treated as part of the engineering: if a document and the code 
 | S1 | Maintenance Request-to-Resolution | Phase 1a (email) implemented locally — not deployed |
 | S1b | WhatsApp channel | Specified as deferred (ADR-0003) |
 | S2 | Invoice / AP capture & reconciliation | Phase 1 built; laptop resilience phase on simulated invoices passed with conditions (owner approved, 20 Nov 2026) ([report](docs/reports/s2-laptop-resilience.md)); not deployed |
-| S3 | Inbound lead / work-order intake | Candidate, unspecified |
-| S4 | Vendor & procurement (RFQ/PO) | Candidate, unspecified |
+| S3 | Leasing lead intake & response (prospective tenants) | Phase 1 scope approved (11 Dec 2026, [ADR-0012](docs/adr/0012-s3-leasing-lead-intake-fase-1.md)); not built ([spec](systems/s3-leasing/)) |
+| S4 | Vendor & procurement (RFQ/PO) | Planned before the VPS ([ADR-0013](docs/adr/0013-sistem-sebelum-vps-s1-s4.md)); unspecified |
 
-One system at a time in front of a client. The next system may be built while the previous one is in pilot, but it is not piloted, sold, or deployed until the previous one has handled enough real volume to prove it is reliable (at least 100 real requests and 14 days — [ADR-0006](docs/adr/0006-pilot-berbasis-volume-dan-vps-di-akhir.md)). Until there is a real user, each system is first load- and chaos-tested on a laptop with generated tenant emails, then runs a steady simulated pilot on the VPS, all labelled as simulation ([ADR-0009](docs/adr/0009-pilot-simulasi-di-laptop.md)).
+One system at a time in front of a client. The next system may be built while the previous one is in pilot, but it is not piloted, sold, or deployed until the previous one has handled enough real volume to prove it is reliable (at least 100 real requests and 14 days — [ADR-0006](docs/adr/0006-pilot-berbasis-volume-dan-vps-di-akhir.md)). Until there is a real user, each system is first load- and chaos-tested on a laptop with generated tenant emails, then runs a steady simulated pilot on the VPS, all labelled as simulation ([ADR-0009](docs/adr/0009-pilot-simulasi-di-laptop.md)). The VPS is rented once S3 and S4 have also passed their laptop phase, or as soon as there is a real user ([ADR-0013](docs/adr/0013-sistem-sebelum-vps-s1-s4.md)).
 
 ## Guiding decisions
 

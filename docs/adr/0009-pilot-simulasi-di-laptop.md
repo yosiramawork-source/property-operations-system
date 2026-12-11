@@ -1,6 +1,6 @@
 # ADR-0009 — Uji ketahanan di laptop, pilot simulasi teratur di VPS
 
-- **Status:** Diterima (16 November 2026), direvisi 18 November 2026 (lihat Riwayat)
+- **Status:** Diterima (16 November 2026), direvisi 18 November 2026 (lihat Riwayat). Butir 3 diperjelas oleh ADR-0013 (11 Desember 2026): sistem yang direncanakan sebelum VPS adalah S1–S4
 - **Tanggal:** 16 November 2026
 - **Mengubah:** ADR-0006 butir 2 (pilot berbasis volume **nyata**) dan butir 3 (kapan VPS disewa). Butir lain ADR-0006 tetap berlaku.
 
