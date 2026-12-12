@@ -156,6 +156,8 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3 (tidak ada imp
 
 ## Task 8 — Halaman `/ui`
 
+> **Status:** Selesai 12 Desember 2026. `src/systems/s3-leasing/http/{actions,ui}.ts`. Halamannya: `/ui/leads` (antrean periksa, lead `new` paling lama di atas dengan tanda lewat `contact_alert_hours`, lead lain menurut aktivitas), `/ui/leads/:id` (detail, email asli, fakta yang terkirim, balasan, petunjuk orang yang sama, timeline, formulir status dan catatan), dan `/ui/leads/inquiries/:id` (email, cek, tiga formulir keputusan; alamat balasan hanya bisa dipilih dari alamat yang tertulis di email). Ada tautan "Leasing" di navigasi. API JSON `/internal/leasing/…` memanggil fungsi aksi yang sama. Tes: `ui.test.ts` (4): nilai di-escape; status hanya maju; `lost` wajib alasan dan catatan; `duplicate` wajib menunjuk lead lain; `first_contact_at` diisi sekali; lead tertutup tetap tertutup; `property_manager` 403 di halaman dan API; formulir dan API memakai aksi yang sama; alamat yang tidak tertulis ditolak.
+
 - `/ui/leads`: daftar lead (`new` paling lama di atas, tanda lewat `contact_alert_hours`), detail lead, formulir status, dan catatan.
 - Antrean periksa inquiry dengan tiga formulir keputusan.
 - Tautan "Leasing" di navigasi platform. Setiap formulir memanggil fungsi aksi yang sama dengan API JSON internal (ADR-0008).
