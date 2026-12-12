@@ -101,6 +101,8 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3 (tidak ada imp
 
 ## Task 4 — Intake
 
+> **Status:** Selesai 12 Desember 2026. `src/systems/s3-leasing/steps/ingest-email.ts`: satu transaksi membuat event, run `RECEIVED`, inquiry `received`, dan timeline `received`. `external_id = <Message-ID>#leasing`. Kanal portal dikenali dari `portal_senders`. Reply-To disimpan. Lampiran hanya dicatat di `attachments_meta`. `received_at` diambil dari header Date, kecuali bila tanggalnya di masa depan. Teks kosong atau terlalu panjang ditandai oleh cek 1 di pipeline (Task 7), tidak di intake, supaya intake tidak pernah menolak email. Tes: `intake.test.ts` (4: email sama 5× = 1 inquiry, email ke S1 dan S3 sekaligus diproses masing-masing sekali, email hanya-S1 bukan inquiry dan hanya-S3 bukan permintaan S1, lampiran tidak ditulis ke disk, portal dan langsung dikenali).
+
 - Handler email S3 di router platform: satu event dan satu inquiry per email, `external_id = <Message-ID>#leasing`, deteksi kanal portal dari `portal_senders`, Reply-To tersimpan.
 - Lampiran hanya dicatat (`attachments_meta`), tidak ditulis ke disk.
 - Teks kosong atau terlalu panjang langsung ditandai untuk antrean (`design.md` §2).

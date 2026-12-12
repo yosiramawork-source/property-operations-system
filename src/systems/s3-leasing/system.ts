@@ -5,10 +5,12 @@
  */
 import type { SystemModule } from '../../platform/system-module.ts';
 import { S3_NOTIFICATIONS } from './state/notifications-table.ts';
+import { ingestS3Email } from './steps/ingest-email.ts';
 import { S3_SYSTEM_KEY } from './system-key.ts';
 
 export const s3System: SystemModule = {
   key: S3_SYSTEM_KEY,
   pipelines: [],
+  emailHandler: ingestS3Email,
   notificationTables: [S3_NOTIFICATIONS],
 };
