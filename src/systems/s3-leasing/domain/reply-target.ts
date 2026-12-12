@@ -69,7 +69,10 @@ export function resolveReplyTarget(input: {
   if (replyTo.length === 0) return { target: null, source: null, reason: 'portal_reply_to_missing' };
   if (replyTo.length > 1) return { target: null, source: null, reason: 'portal_reply_to_ambiguous' };
   const candidate = replyTo[0]!;
-  if (input.portalAddresses.some((portal) => baseAddress(portal) === baseAddress(candidate))) {
+  // The exact portal address, as design §3.2 says. Not its plus family: a simulated
+  // portal can be a "Send mail as" alias (account+portal@) whose prospects are
+  // account+pNNN@, and those must stay reachable.
+  if (input.portalAddresses.some((portal) => portal.trim().toLowerCase() === candidate)) {
     return { target: null, source: null, reason: 'portal_reply_to_not_allowed' };
   }
   const problem = unusable(candidate);

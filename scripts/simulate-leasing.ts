@@ -317,7 +317,10 @@ async function send(): Promise<void> {
   const seed = Number(arg('seed', String(Date.now() % 1_000_000_000)));
   const delaySeconds = Math.max(10, Number(arg('delay', '12')));
   if (count > 30) throw new Error('at most 30 emails per wave (ADR-0009 item 4)');
-  if (portalAccount && !portalPassword) throw new Error('SIM_PORTAL_EMAIL is set but SIM_PORTAL_PASSWORD is not');
+  // A "Send mail as" alias of the simulator account (account+portal@) is sent through
+  // that account; Gmail keeps a verified alias as From. A separate account needs its own password.
+  const portalIsAlias = portalAccount !== null && plusOf(portalAccount, 'x') === plusOf(account, 'x');
+  if (portalAccount && !portalIsAlias && !portalPassword) throw new Error('SIM_PORTAL_EMAIL is set but SIM_PORTAL_PASSWORD is not');
 
   await withDb(async (db, tenantId) => {
     const s3 = await loadS3Config(db, tenantId);
@@ -332,7 +335,7 @@ async function send(): Promise<void> {
     if (!portalAccount) console.log('note: SIM_PORTAL_EMAIL is not set; only direct scenarios are sent (one identity, Task 0 outcome B)');
 
     const direct = transportFor(account, env.SIM_TENANT_PASSWORD!);
-    const portal = portalAccount ? transportFor(portalAccount, portalPassword!) : null;
+    const portal = portalAccount ? (portalIsAlias ? direct : transportFor(portalAccount, portalPassword!)) : null;
     console.log(`sending ${scenarios.length} leasing email(s) to ${redact(target)} (seed ${seed}, ${delaySeconds}s apart)`);
     for (const [index, scenario] of scenarios.entries()) {
       const messageId = `<leasing-sim-${seed}-${index}@operator-platform.test>`;
@@ -350,7 +353,7 @@ async function send(): Promise<void> {
       if (index < scenarios.length - 1) await sleep(delaySeconds * 1_000);
     }
     direct.close();
-    portal?.close();
+    if (portal && portal !== direct) portal.close();
     console.log(`recorded in ${path.relative(root, SIM_LOG)}`);
   });
 }

@@ -24,7 +24,9 @@ npm run listings -- fixtures/listings-example.csv
 
 Tanpa `--apply`, berkas hanya diperiksa. Bila hasilnya benar, ulangi dengan `--apply --actor "<nama Anda>"`. Kolom: `listing_code`, `property_label`, `unit_reference`, `rent` (`2450.00`), `currency`, `available_from` (`2027-01-15`). **Berkas adalah daftar lengkap unit yang tersedia sekarang.** Unit yang tidak ada di berkas menjadi `unlisted`.
 
-Bila memakai `INBOUND_SENDER_ALLOWLIST`, akun simulator dan akun portal harus ada di sana. Kalau tidak, email dilewati sebagai `sender_not_allowed`.
+Pengirim portal simulasi bisa berupa akun Gmail ketiga, atau alias "Send mail as" dari akun simulator (`nama+portal@gmail.com`, ditambahkan di Gmail: Settings → Accounts → Send mail as). Untuk alias, `SIM_PORTAL_PASSWORD` dikosongkan, karena simulator mengirim lewat akun simulator. Jalankan `npm run simulate:leasing -- probe` sesudahnya: alias yang sah harus tiba dengan `From` utuh.
+
+Bila memakai `INBOUND_SENDER_ALLOWLIST`, akun simulator dan alamat portal (persis, termasuk `+portal`) harus ada di sana. Kalau tidak, email dilewati sebagai `sender_not_allowed`.
 
 ## 2. Pekerjaan harian
 

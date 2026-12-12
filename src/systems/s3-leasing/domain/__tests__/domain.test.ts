@@ -36,6 +36,10 @@ test('reply address §3.2: a portal goes to its single Reply-To; none, two, the 
   assert.equal(target('portal', PORTALS[0]!, ['a@example.com', 'b@example.com']).reason, 'portal_reply_to_ambiguous');
   assert.equal(target('portal', PORTALS[0]!, ['alerts@portal.example']).reason, 'portal_reply_to_not_allowed');
   assert.equal(target('portal', PORTALS[0]!, ['maintenance+leasing@example.com']).reason, 'own_address');
+  // A portal that is an alias of the simulator account: its prospects are plus addresses of the same account.
+  const alias = resolveReplyTarget({ channel: 'portal', from: 'sim+portal@gmail.com', replyTo: ['sim+p002@gmail.com'], portalAddresses: ['sim+portal@gmail.com'], ownAddresses: OWN });
+  assert.equal(alias.target, 'sim+p002@gmail.com');
+  assert.equal(resolveReplyTarget({ channel: 'portal', from: 'sim+portal@gmail.com', replyTo: ['SIM+portal@gmail.com'], portalAddresses: ['sim+portal@gmail.com'], ownAddresses: OWN }).reason, 'portal_reply_to_not_allowed');
 });
 
 // The dev world: scripts/seed-dev.ts units, fixtures/listings-example.csv listings.
