@@ -12,9 +12,9 @@ test('registry: the deployment runs S1, S2 and S3, each with its pipelines and i
   assert.deepEqual(SYSTEMS.map((system) => system.key), ['s1-maintenance', 's2-invoices', 's3-leasing']);
   assert.deepEqual(
     pipelinesOf(SYSTEMS).map((p) => p.eventType).sort(),
-    ['invoice.document.received', 'maintenance.request.followup', 'maintenance.request.received'],
+    ['invoice.document.received', 'leasing.inquiry.received', 'maintenance.request.followup', 'maintenance.request.received'],
   );
-  assert.deepEqual(Object.keys(emailHandlersOf(SYSTEMS)), ['s1-maintenance', 's2-invoices']);
+  assert.deepEqual(Object.keys(emailHandlersOf(SYSTEMS)), ['s1-maintenance', 's2-invoices', 's3-leasing']);
 });
 
 test('registry: two systems that would run each other\'s work are refused', () => {
