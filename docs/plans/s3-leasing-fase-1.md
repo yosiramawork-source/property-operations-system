@@ -166,6 +166,8 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3 (tidak ada imp
 
 ## Task 9 — Observability dan runbook
 
+> **Status:** Selesai 12 Desember 2026. `alerts.ts` (lima alert lewat `checkAlerts`), `report.ts` (bagian S3 di laporan mingguan lewat `weeklySection`, metrik di `GET /internal/leasing/metrics`, retensi lewat `applyRetention`, ikut `npm run retention -- --attachments`). Retensi juga menghapus subject dan teks dari payload event S3 sendiri, karena platform hanya mengosongkan `raw_payload`. Runbook `docs/runbooks/s3-leasing-operations.md` berisi menyalakan S3, pekerjaan harian, alasan antrean dan alasan balasan tanpa fakta, gangguan dan pemulihan (data basi, view rusak, LLM mati, SMTP mati, antrean menumpuk, lead terabaikan, impor ditolak), katalog chaos S3-C1..C15 versi final, dan kueri rekonsiliasi AC-7. Tes: `operations.test.ts` (3): alert dengan jam palsu (3 jam tidak, 5 jam ya; 8 hari basi; view dan konfigurasi rusak), laporan mingguan dan metrik dari data uji, retensi 89 dan 91 hari.
+
 - Lima alert S3 (`design.md` §13), metrik, bagian S3 di laporan mingguan, dan retensi teks inquiry 90 hari. Semuanya lewat hook `SystemModule` yang sudah ada.
 - Runbook `docs/runbooks/s3-leasing-operations.md`: mengimpor unit kosong, membaca alasan antrean dan alasan balasan tanpa fakta, data unit basi atau kosong, view S1 rusak, LLM mati, SMTP mati, antrean menumpuk, lead terabaikan, impor ditolak penjaga, dan versi final katalog chaos S3 (`design.md` §14).
 

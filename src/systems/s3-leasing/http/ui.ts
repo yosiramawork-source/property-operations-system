@@ -7,6 +7,7 @@ import { expireOverdue } from '../../../platform/hitl/service.ts';
 import { loadS3Config } from '../domain/config.ts';
 import { canMoveLead, LEAD_STATUSES, LOST_REASONS, NOT_A_LEAD_REASONS, type LeadStatus } from '../domain/lead-status.ts';
 import { formatDate, formatMoney, type ListingSnapshot } from '../domain/templates.ts';
+import { s3Metrics } from '../report.ts';
 import { S3_SYSTEM_KEY } from '../system-key.ts';
 import { addLeadNote, canAct, changeLeadStatus, decideInquiry, openTaskOfInquiry } from './actions.ts';
 
@@ -307,6 +308,9 @@ export function registerS3Http(app: express.Express, deps: ServerDeps): void {
   });
 
   // The internal JSON API: the same actions as the forms (ADR-0008).
+  app.get('/internal/leasing/metrics', async (_request, response) => {
+    response.json({ system: S3_SYSTEM_KEY, metrics: await s3Metrics(deps.db, deps.config.tenantId) });
+  });
   app.get('/internal/leasing/leads', async (request, response) => {
     const status = typeof request.query.status === 'string' ? request.query.status : null;
     const rows = await deps.db.query(
