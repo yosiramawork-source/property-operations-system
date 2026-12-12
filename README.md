@@ -56,7 +56,7 @@ npm run db:migrate
 node scripts/seed-dev.ts      # dev tenant + six units, no client data
 
 node scripts/demo.ts          # replays fixtures/email through the real pipeline
-npm run verify                # typecheck + 373 tests against a real PostgreSQL instance
+npm run verify                # typecheck + 375 tests against a real PostgreSQL instance
 npm run push                  # owner: secret check + typecheck, then the work branch goes to main on GitHub
 ```
 
@@ -153,7 +153,7 @@ Documentation is treated as part of the engineering: if a document and the code 
 | S1 | Maintenance Request-to-Resolution | Phase 1a (email) implemented locally — not deployed |
 | S1b | WhatsApp channel | Specified as deferred (ADR-0003) |
 | S2 | Invoice / AP capture & reconciliation | Phase 1 built; laptop resilience phase on simulated invoices passed with conditions (owner approved, 20 Nov 2026) ([report](docs/reports/s2-laptop-resilience.md)); not deployed |
-| S3 | Leasing lead intake & response (prospective tenants) | Phase 1 built and tested locally (12 Dec 2026, [ADR-0012](docs/adr/0012-s3-leasing-lead-intake-fase-1.md), [plan](docs/plans/s3-leasing-fase-1.md)); live checks and the laptop resilience phase still to do ([system](systems/s3-leasing/)) |
+| S3 | Leasing lead intake & response (prospective tenants) | Phase 1 built and tested locally (12 Dec 2026, [ADR-0012](docs/adr/0012-s3-leasing-lead-intake-fase-1.md), [plan](docs/plans/s3-leasing-fase-1.md)); laptop resilience phase on simulated prospects nearly done: load, chaos, mixed wave and production rehearsal passed, 24-hour run in progress ([report](docs/reports/s3-laptop-resilience.md), [system](systems/s3-leasing/)); not deployed |
 | S4 | Vendor & procurement (RFQ/PO) | Planned before the VPS ([ADR-0013](docs/adr/0013-sistem-sebelum-vps-s1-s4.md)); unspecified |
 
 One system at a time in front of a client. The next system may be built while the previous one is in pilot, but it is not piloted, sold, or deployed until the previous one has handled enough real volume to prove it is reliable (at least 100 real requests and 14 days — [ADR-0006](docs/adr/0006-pilot-berbasis-volume-dan-vps-di-akhir.md)). Until there is a real user, each system is first load- and chaos-tested on a laptop with generated tenant emails, then runs a steady simulated pilot on the VPS, all labelled as simulation ([ADR-0009](docs/adr/0009-pilot-simulasi-di-laptop.md)). The VPS is rented once S3 and S4 have also passed their laptop phase, or as soon as there is a real user ([ADR-0013](docs/adr/0013-sistem-sebelum-vps-s1-s4.md)).

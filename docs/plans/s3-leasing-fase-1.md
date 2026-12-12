@@ -1,6 +1,6 @@
 # Rencana Implementasi S3 — Leasing Lead Intake & Response (Fase 1)
 
-> **Status:** Disetujui pemilik 11 Desember 2026. Task 0–10 dikerjakan 12 Desember 2026 (Task 0 hasil B). Seluruh tes: **373 lulus, 0 gagal** (platform, S1, S2, S3), typecheck bersih. Uji live dijalankan setelah gateway menyala: gelombang S1 10 email (Task 1), eval model sungguhan (Task 5), dan gelombang S3 10 email (Task 10). Semuanya sesuai harapan, lihat status per task. Yang masih menunggu pemilik: tinjauan lima pasangan perlakuan setara, dan akun portal (atau alias). Task 11 belum dimulai.
+> **Status:** Disetujui pemilik 11 Desember 2026. Task 0–10 dikerjakan 12 Desember 2026 (Task 0 hasil B). Seluruh tes: **373 lulus, 0 gagal** (platform, S1, S2, S3), typecheck bersih. Uji live dijalankan setelah gateway menyala: gelombang S1 10 email (Task 1), eval model sungguhan (Task 5), dan gelombang S3 10 email (Task 10). Semuanya sesuai harapan, lihat status per task. Yang masih menunggu pemilik: tinjauan lima pasangan perlakuan setara, dan akun portal (atau alias). Task 11 hampir selesai (13 Desember 2026): lihat statusnya di bawah.
 > **Tanggal:** 11 Desember 2026
 > **Sistem:** `s3-leasing`
 > **Untuk:** pemilik proyek (persetujuan), lalu implementer
@@ -186,15 +186,20 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3 (tidak ada imp
 
 ## Task 11 — Fase laptop (ADR-0009)
 
-> **Status:** Berjalan sejak 12 Desember 2026. Catatan sementara; laporan akhir di `docs/reports/s3-laptop-resilience.md` (belum ditulis).
+> **Status 13 Desember 2026:** beban, seluruh katalog chaos, gelombang campuran (AC-11), dan gladi VPS selesai; hasil dan temuannya ada di `docs/reports/s3-laptop-resilience.md`. 95 email S3, 375 tes lulus. Dua celah linimasa balasan ditemukan dan diperbaiki (`4e519a9`).
+>
+> - **Run kontinu pertama gagal sebagai bukti:** laptop dimatikan setelah 1 jam 20 menit (14:30 UTC). **Run kedua dimulai 12 Desember 21:52 UTC** dari kode yang sudah diperbaiki; log dan nomor proses di `logs/run2/` (`*.pid`). Nomor proses bisa dipakai ulang Windows setelah restart, jadi hentikan hanya bila prosesnya masih `node`.
+> - **Menunggu:** run 24 jam; satu email tulisan pemilik; tinjauan lima pasangan perlakuan setara; pemilik menjelaskan 20 kasus (AC-12); keputusan milestone.
+>
+> Catatan 12 Desember (riwayat):
 >
 > - **Portal = alias.** Pemilik menambahkan `<akun>+portal@gmail.com` sebagai alias "Send mail as". Probe ulang menunjukkan **"portal_plus: From kept"** dan Reply-To utuh; `+p001` tanpa alias tetap diganti Gmail. `s3:enable` dijalankan ulang → `portal_added`. Tidak perlu akun ketiga.
 > - **Email S3 sejauh ini: 48** dari target 100 (10 + gelombang 1 sebanyak 25 + 13 email chaos). Rekonsiliasi AC-7: event = inquiry di setiap pengecekan. 0 DLQ yang tersisa.
 > - **Gelombang 1** (seed `20261214`, 25 email, 17 calon penyewa portal): 24/25 sesuai harapan. Yang meleset: "does the rent include a parking space?" dengan keyakinan 0,7 < 0,8 → antrean `low_kind_confidence`. Kalimat itu ambigu (bisa penyewa lama); dicatat untuk tinjauan `kind_confidence_min` (design §16 D1). Waktu balas gelombang ini: **17/17 ≤ 2 menit**, median 37 s, p95 48 s, maks 52 s.
 > - **Chaos:** C6 (CSV kosong ditolak; data 8 hari → alert `s3_listings_stale` dan balasan tanpa fakta walau unit `matched`; impor ulang memulihkan), C5 (view S1 diganti nama → alert `s3_contract_broken`, run `FAILED_TERMINAL` `permanent`, tanpa balasan; view dikembalikan + `npm run dlq -- replay` → balasan berfakta), C9 (satu email ke S1 dan S3 → 1 event S1 dan 1 inquiry S3), C7 (10 email dalam 5 menit dari satu orang → semua ke lead yang sama, 0 balasan tambahan). C10, C11, C13, C14 tercakup gelombang (injection, kerusakan, portal tanpa Reply-To, email kosong).
 > - **Temuan lain:** alert platform `hitl_expired` (critical) menyala dari tugas S1/S2 lama, bukan S3.
-> - **Run kontinu dimulai 12 Desember 2026 pukul 13:10 UTC** (target ≥ 24 jam). Poller dan worker berjalan sebagai proses terpisah dari folder utama. Pengirim pelan mengirim 24 email S3 (seed `20261215`, satu per jam) dan 8 email S1 (seed `20261216`, satu per 3 jam). `npm run alerts` dijalankan setiap 15 menit. Log ada di `logs/continuous/` (`poller.log`, `worker.log`, `s3-trickle.log`, `s1-trickle.log`, `alerts.log`, `monitor.log`), dan nomor proses di `pids.txt`. S2 menyala tanpa lalu lintas.
-> - **Belum:** C1, C2, C3, C4, C8, C12, C15; sisa email sampai 100 ditambah email tulisan tangan; gelombang campuran S1+S2+S3 (AC-11); run kontinu 24 jam (dimulai 12 Desember malam, lihat bagian berikut); gladi VPS; laporan dan keputusan milestone; tinjauan pasangan perlakuan setara oleh pemilik.
+> - **Run kontinu (pertama) dimulai 12 Desember 2026 pukul 13:10 UTC** (target ≥ 24 jam). Poller dan worker berjalan sebagai proses terpisah dari folder utama. Pengirim pelan mengirim 24 email S3 (seed `20261215`, satu per jam) dan 8 email S1 (seed `20261216`, satu per 3 jam). `npm run alerts` dijalankan setiap 15 menit. Log ada di `logs/continuous/` (`poller.log`, `worker.log`, `s3-trickle.log`, `s1-trickle.log`, `alerts.log`, `monitor.log`), dan nomor proses di `pids.txt`. S2 menyala tanpa lalu lintas.
+> - **Belum pada 12 Desember:** C1, C2, C3, C4, C8, C12, C15; sisa email sampai 100 ditambah email tulisan tangan; gelombang campuran S1+S2+S3 (AC-11); run kontinu 24 jam (dimulai 12 Desember malam, lihat bagian berikut); gladi VPS; laporan dan keputusan milestone; tinjauan pasangan perlakuan setara oleh pemilik.
 
 - Minimal 100 email dari simulator dalam gelombang, ditambah email yang ditulis manual (minimal satu per sesi).
 - Seluruh katalog chaos S3.

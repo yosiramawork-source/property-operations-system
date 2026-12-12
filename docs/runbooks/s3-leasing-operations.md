@@ -80,7 +80,9 @@ Tinjau sebaran ini setiap 25 email selama fase laptop (rules §6.5). Bila `none`
 | Antrean menumpuk | Banyak email `needs_review` | Lihat alasan terbanyak (§3). Bila `low_kind_confidence` dominan, tinjau ambang `kind_confidence_min` |
 | Impor ditolak penjaga | Tidak ada baris valid, atau lebih dari separuh unit akan menjadi `unlisted` | Periksa berkasnya. Bila memang benar, ulangi dengan `--allow-mass-unlist` |
 | Email leasing tidak muncul | Masuk Spam, alamat tujuan bukan `+leasing`, pengirim tidak di allowlist | Seperti S2 (runbook S2 §4): cek Spam, tandai "Not spam" dan "belum dibaca", lalu lihat log poller `email.ingested` |
-| Balasan calon penyewa masuk S1 | Program email calon penyewa mengabaikan Reply-To | Batas yang diketahui (katalog #12). Catat frekuensinya |
+| Balasan calon penyewa masuk S1 | Program email calon penyewa mengabaikan Reply-To | Batas yang diketahui (katalog #12): S1 akan bertanya balik tentang lokasi kerusakan. Tutup permintaan S1-nya, hubungi calon penyewa, dan catat frekuensinya |
+| Balasan `undeliverable` di halaman lead | Server email menolak alamat itu (550/551/553) | Linimasa lead mencatat `notification_skipped: undeliverable`. Hubungi lewat telepon |
+| Balasan `sent`, tetapi calon penyewa tidak pernah menerima | Alamat salah ketik: Gmail menerima dulu, lalu memantulkan. Pantulan tidak dikaitkan dengan lead (laporan ketahanan §7 no. 3) | Cari "Mail Delivery Subsystem" di mailbox. Hubungi lewat telepon |
 
 ## 5. Katalog chaos S3 (fase laptop, ADR-0009)
 
@@ -90,7 +92,7 @@ Versi final dari `systems/s3-leasing/context/design.md` §14. Percobaan yang ber
 |---|---|---|---|
 | S3-C1 | Gateway LLM dimatikan di tengah gelombang | Matikan gateway saat `send` berjalan | `RETRY_SCHEDULED`, pulih saat hidup atau lewat replay; tidak ada email hilang |
 | S3-C2 | Worker dimatikan setelah baris balasan dipesan, sebelum kirim | Hentikan worker (Ctrl+C dua kali) saat gelombang | Satu balasan setelah worker hidup. Batas yang diketahui: mati tepat setelah SMTP menerima → bisa terkirim dua kali (sama dengan S1 C2) |
-| S3-C3 | SMTP mati, lalu menolak penerima | Sandi aplikasi salah sementara; kirim ke alamat tak ada | Retry tanpa kiriman ganda; `undeliverable` terlihat |
+| S3-C3 | SMTP mati, lalu menolak penerima | Arahkan worker uji ke server SMTP palsu di laptop (`SMTP_HOST=127.0.0.1`), jangan memakai sandi salah di akun Gmail; kirim juga ke alamat tak ada lewat Gmail | Retry tanpa kiriman ganda; `undeliverable` terlihat |
 | S3-C4 | PostgreSQL di-restart di tengah gelombang | `docker restart operator-platform-db` | Run berlanjut dari checkpoint |
 | S3-C5 | View S1 dihapus atau diganti nama | `ALTER VIEW s1_property_lookup_v1 RENAME TO …`, lalu kembalikan | DLQ dan `s3_contract_broken`; tidak ada balasan berfakta salah |
 | S3-C6 | Data unit basi; CSV kosong diimpor | Ubah tanggal impor; `npm run listings -- kosong.csv --apply …` | Balasan tanpa fakta dan alert; impor kosong ditolak |
