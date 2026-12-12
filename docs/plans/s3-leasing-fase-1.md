@@ -111,6 +111,8 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3 (tidak ada imp
 
 ## Task 5 — Golden dataset dan ekstraksi
 
+> **Status:** Sebagian, 12 Desember 2026. Golden dataset `fixtures/golden/leasing.json` (versi 1) berisi **29 email sintetis** dan ditulis sebelum prompt. Isinya: 8 langsung dan portal dengan kode iklan, nama+unit, alias, alamat saja, salah ketik, unit tidak tercantum, banyak unit, dan angka polos; 2 portal (dengan dan tanpa Reply-To); 3 laporan kerusakan atau konflik kata kunci; 3 vendor, lamaran kerja, dan penyewa lama; prompt injection; bahasa Indonesia; balasan thread. Ditambah **5 pasangan perlakuan setara**: anak, kursi roda, umur 68, anjing pemandu, dan voucher perumahan. Ada skema Zod `LeasingInquiryExtraction` (kunci yang tidak dikenal dibuang dan tidak disimpan), prompt `leasing-extract-v1`, pembuangan nilai `_as_written` yang tidak tertulis, dan `npm run eval:leasing` (`--offline` dan model sungguhan). Hasil offline: 29/29 sesuai, 0 balasan berfakta salah, 5/5 pasangan identik. Tes: `src/dev/__tests__/leasing-golden.test.ts` (3, termasuk model buruk yang mengarang kode dan membedakan satu pasangan). **Belum:** (1) pemilik meninjau kelima pasangan sebelum prompt dianggap final; (2) eval dengan model sungguhan dan laporan `docs/reports/eval-s3-extract-v1.md`, yang menunggu gateway LLM laptop menyala.
+
 - **Golden dataset ≥ 20 email sintetis** (`fixtures/golden/leasing.json`), dibuat **sebelum** prompt final. Isinya mengikuti `design.md` §15: langsung dan portal, kode iklan, nama+unit, alamat saja, unit tidak tercantum, banyak unit, laporan kerusakan, spam/vendor, prompt injection, bahasa Indonesia, balasan thread, dan **≥ 4 pasangan perlakuan setara**. Pasangan ini memuat sebutan yang halus, misalnya "we have two kids", "I use a wheelchair", "I'm 68", "my service dog", supaya ujinya tidak terlalu mudah. Pemilik meninjau pasangan ini.
 - Skema Zod `LeasingInquiryExtraction`, prompt `leasing-extract-v1`, langkah `extract` lewat router LLM, dan pembuangan nilai `_as_written` yang tidak tertulis di email.
 - `npm run eval:leasing`, dengan mode `--offline` (salinan sempurna, tanpa model) seperti S2, dan mode model sungguhan.
@@ -118,6 +120,8 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3 (tidak ada imp
 **Bukti:** laporan `docs/reports/eval-s3-extract-v1.md`: akurasi jenis email (informasi, target ≥ 0,90), jumlah kasus yang akan mengirim fakta salah (harus 0 setelah Task 6), dan pasangan perlakuan setara (harus 100% identik).
 
 ## Task 6 — Cek deterministik, pencocokan unit, identitas
+
+> **Status:** Selesai 12 Desember 2026 (bagian kode). Fungsi murni di `src/systems/s3-leasing/domain/`: `text.ts` (normalisasi S3 sendiri), `reply-target.ts`, `kind.ts`, `listing-match.ts`, `identity.ts`, `templates.ts`, `lead-status.ts`, dan `checks.ts` (cek 1–8 dan gerbang, dipakai pipeline dan eval). Tidak ada impor kode S1. Tes: `domain/__tests__/domain.test.ts` (15): setiap baris §3.2, §5, dan §6 punya kasus lolos dan gagal, LLM yang mengarang kode iklan, unit, dan alamat balasan tidak menghasilkan fakta atau kiriman yang salah, ditambah template, identitas, dan status lead. Cek 9 (`ack_interval`) berjalan saat kirim dan diuji di Task 7. Eval Task 5 offline melewati cek yang sama: 0 fakta salah. Ulangan dengan model sungguhan menunggu gateway LLM.
 
 - Fungsi murni di `src/systems/s3-leasing/domain/`:
   - alamat balasan (`design.md` §3.2);
