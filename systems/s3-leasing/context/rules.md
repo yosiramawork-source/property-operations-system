@@ -68,7 +68,7 @@ Aturan ini adalah default yang hati-hati untuk hukum anti-diskriminasi perumahan
 
 Tambahan dari `context/rules.md` §8:
 
-- [ ] Task 0 membuktikan cara memberi setiap calon penyewa simulasi alamat pengirim sendiri, dan hasilnya dicatat sebelum simulator ditulis.
+- [x] Task 0 membuktikan cara memberi setiap calon penyewa simulasi alamat pengirim sendiri, dan hasilnya dicatat sebelum simulator ditulis. (12 Desember 2026, hasil B: portal lewat Reply-To, email langsung satu identitas.)
 - [ ] Golden dataset ≥ 20 email sintetis tersedia, dibuat sebelum prompt final, dan memuat ≥ 4 pasangan perlakuan setara.
 - [ ] Setiap baris aturan alamat balasan (`design.md` §3.2) dan pencocokan unit (`design.md` §6) diuji, termasuk LLM yang mengarang unit dan alamat.
 - [ ] Uji idempotensi balasan, uji dua email bersamaan dari orang yang sama, dan uji jendela 24 jam.

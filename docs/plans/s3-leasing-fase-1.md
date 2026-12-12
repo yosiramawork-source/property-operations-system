@@ -1,6 +1,6 @@
 # Rencana Implementasi S3 — Leasing Lead Intake & Response (Fase 1)
 
-> **Status:** Disetujui pemilik 11 Desember 2026. Belum ada task yang dikerjakan.
+> **Status:** Disetujui pemilik 11 Desember 2026. Task 0 selesai 12 Desember 2026 (hasil B).
 > **Tanggal:** 11 Desember 2026
 > **Sistem:** `s3-leasing`
 > **Untuk:** pemilik proyek (persetujuan), lalu implementer
@@ -27,6 +27,16 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3 (tidak ada imp
 ---
 
 ## Task 0 — Bukti identitas pengirim simulasi
+
+> **Status:** Selesai 12 Desember 2026, **hasil B**. `npm run simulate:leasing -- probe` (probe `1797054730365`) mengirim tiga email dari akun uji ke `<mailbox>+leasing@gmail.com`. Ketiganya diterima SMTP dan tiba di **Inbox**, tidak ada yang masuk Spam. SPF, DKIM, dan DMARC `pass` untuk ketiganya.
+>
+> | Dikirim | `From` yang diterima | `Reply-To` yang diterima |
+> |---|---|---|
+> | `From: <akun>+p001@gmail.com` | `<akun>@gmail.com`, ditambah `X-Google-Original-From: <akun>+p001@gmail.com` | — |
+> | `From: <akun>+portal@gmail.com`, `Reply-To: <akun>+p002@gmail.com` | `<akun>@gmail.com`, ditambah `X-Google-Original-From: <akun>+portal@gmail.com` | `<akun>+p002@gmail.com` (utuh) |
+> | `From: <akun>@gmail.com` | `<akun>@gmail.com` | — |
+>
+> Gmail mengganti `From` alamat plus (dan `Return-Path`) menjadi akun biasa. Reply-To dibiarkan utuh, jadi calon penyewa portal tetap bisa berbeda-beda lewat Reply-To. Akibatnya mengikuti baris B: sebelum Task 10, pemilik membuat akun Gmail uji kedua untuk simulator, khusus sebagai portal (akun ketiga setelah mailbox sistem dan `SIM_TENANT_EMAIL`), lalu mengisi `SIM_PORTAL_EMAIL` dan `SIM_PORTAL_PASSWORD` di `.env` dan menambahkan alamat itu ke `INBOUND_SENDER_ALLOWLIST`. ADR-0014 butir 5 tidak dikerjakan. Email langsung hanya punya satu identitas (`SIM_TENANT_EMAIL`). Batas ini dicatat di laporan fase laptop. Ketiga email probe ditandai sudah dibaca oleh skrip, supaya poller tidak menjadikannya pekerjaan. Hasil lengkap (alamat sudah disamarkan) ada di `logs/leasing-probe.jsonl`. Tes: `src/dev/__tests__/leasing-probe.test.ts` (5).
 
 **Tujuan:** memastikan simulator bisa memberi setiap calon penyewa simulasi alamat pengirim sendiri. S3 mengenali orang dari alamat email, sedangkan simulator S1 mengirim semua email dari satu akun (`SIM_TENANT_EMAIL`). Task ini didahulukan karena hasilnya menentukan bentuk simulator dan apakah ADR-0014 butir 5 perlu dikerjakan.
 
@@ -55,7 +65,7 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3 (tidak ada imp
 - S1 memanggil fungsi platform. `first_response_at` dan timeline S1 tetap di kode S1. Tabel `s1_notifications` tidak berubah.
 - `OutboundMail.replyTo` (opsional): pengirim SMTP menulis header Reply-To, dan `FakeMailSender` mencatatnya untuk tes.
 - `InboundEmail.replyTo`: diisi `normalize.ts` (daftar alamat, huruf kecil) untuk sumber IMAP dan fixture.
-- Hanya bila Task 0 hasil A: allowlist menerima `nama+tag@domain` bila `nama@domain` ada di `INBOUND_SENDER_ALLOWLIST`.
+- Hanya bila Task 0 hasil A: allowlist menerima `nama+tag@domain` bila `nama@domain` ada di `INBOUND_SENDER_ALLOWLIST`. **Tidak dikerjakan:** Task 0 hasil B.
 - `context/architecture.md` §5 (komponen bersama) dan `context/design.md` §3 (kontrak email masuk dan keluar) diperbarui pada pekerjaan yang sama.
 
 **Bukti:**

@@ -30,6 +30,7 @@ S3 akan membalas calon penyewa dengan email template dan membaca master properti
 3. **`InboundEmail.replyTo`** diisi oleh normalisasi email platform (daftar alamat, huruf kecil). Setiap sistem memutuskan sendiri apakah memakainya. S1 dan S2 tidak memakainya.
 4. **Kontrak baca kedua: view `s1_property_lookup_v1`**, milik S1, dibuat oleh migrasi S1, dibaca S3. Polanya sama dengan ADR-0011 butir 5: selalu dengan `tenant_id`, tanpa foreign key, tanpa tulis, tanpa impor kode. Kolomnya tercatat di `systems/s3-leasing/context/schema.md` §11.
 5. **Allowlist pengirim menerima `nama+tag@domain` bila `nama@domain` ada di daftar.** Ini hanya dikerjakan bila Task 0 membuktikan Gmail mempertahankan alamat plus sebagai pengirim, dan simulator memakainya untuk memberi setiap calon penyewa simulasi alamat sendiri. Berlaku untuk semua sistem dan diuji di platform.
+   - **Pembaruan 12 Desember 2026: tidak dikerjakan.** Task 0 hasil B: Gmail mengganti `From` alamat plus menjadi akun biasa (`docs/plans/s3-leasing-fase-1.md` Task 0). Allowlist tetap dicocokkan persis.
 
 ## Alternatif yang ditolak
 
@@ -38,7 +39,7 @@ S3 akan membalas calon penyewa dengan email template dan membaca master properti
 | Menyalin `notification-service.ts` ke S3 | Dilarang `context/rules.md` §9.6 |
 | Satu tabel platform `outbound_messages` untuk semua sistem, dan memindahkan isi `s1_notifications` ke sana | Memindahkan data S1 dan pencarian thread S1 (balasan pelapor dicocokkan lewat `s1_notifications.provider_message_id`) setelah S1 lulus fase laptop, tanpa manfaat sekarang. Ditinjau saat ada pemakai ketiga |
 | S3 tanpa balasan otomatis, supaya platform tidak berubah | Ditolak pemilik (ADR-0012 D3) |
-| S3 mengirim dengan `From` alamat plus, bukan Reply-To | Gmail bisa mengganti `From` yang bukan alamat terverifikasi (dibuktikan di Task 0). Reply-To adalah cara standar |
+| S3 mengirim dengan `From` alamat plus, bukan Reply-To | Gmail mengganti `From` yang bukan alamat terverifikasi (terbukti di Task 0, 12 Desember 2026, termasuk alamat plus akun sendiri). Reply-To adalah cara standar |
 | S3 membaca `s1_properties` langsung | Dilarang ADR-0011 butir 5. Setiap perubahan tabel S1 bisa merusak S3 diam-diam |
 | Menaikkan master properti ke platform sekarang | Perubahan besar pada S1 setelah fase laptopnya, demi satu pemakai tambahan. Pemicunya ada di bawah |
 | Satu akun Gmail uji untuk setiap calon penyewa simulasi | Banyak akun dan sandi aplikasi yang harus dibuat pemilik. Alamat plus jauh lebih murah bila Gmail mengizinkan |

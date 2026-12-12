@@ -91,7 +91,7 @@ Rinciannya di ADR-0014. Ringkasnya:
 | `OutboundMail.replyTo` | Balasan calon penyewa harus kembali ke alamat S3, bukan ke alamat dasar milik S1 | Tidak ada; S1 tidak mengisinya |
 | `InboundEmail.replyTo` | Email portal menaruh alamat calon penyewa di Reply-To | Tidak ada; S1 dan S2 mengabaikannya |
 | View kontrak `s1_property_lookup_v1` | S3 butuh master properti tanpa bergantung pada bentuk tabel S1 | View baru milik S1; tabel S1 tidak berubah |
-| Allowlist menerima `nama+tag@` bila `nama@` diizinkan (bersyarat, ADR-0014 butir 5) | Simulator memberi setiap calon penyewa simulasi alamat sendiri | Berlaku untuk semua sistem |
+| ~~Allowlist menerima `nama+tag@` bila `nama@` diizinkan~~ (bersyarat, ADR-0014 butir 5). **Tidak dikerjakan:** Task 0 hasil B | Gmail tidak mempertahankan alamat plus sebagai pengirim | Tidak ada |
 | Registry sistem, navigasi `/ui`, alert, laporan mingguan, retensi | Mekanisme ADR-0011 yang sudah ada | Satu baris baru di `src/systems/registry.ts` |
 
 ## 6. Dependensi
@@ -104,7 +104,7 @@ Rinciannya di ADR-0014. Ringkasnya:
 | S1 aktif untuk tenant yang sama, dengan master properti terisi | Ya | Impor unit kosong menolak semua baris. Tanpa unit kosong, semua balasan tanpa fakta dan alert `s3_listings_stale` menyala |
 | View `s1_property_lookup_v1` | Ya | Error `permanent`: DLQ dan alert `s3_contract_broken`. Tidak pernah dianggap "unit tidak ditemukan" |
 | CSV unit kosong dari pemilik (simulasi) | Ya | Seperti baris di atas |
-| Alamat pengirim berbeda untuk setiap calon penyewa simulasi | Ya, untuk fase laptop | Task 0 membuktikan alamat plus akun uji (`tester+p017@…`) dipertahankan Gmail sebagai pengirim. Bila tidak: akun uji kedua untuk portal, dan email langsung diuji dengan sedikit akun |
+| Alamat pengirim berbeda untuk setiap calon penyewa simulasi | Ya, untuk fase laptop | Task 0 (12 Desember 2026, hasil B): Gmail mengganti `From` alamat plus akun uji menjadi akun biasa, tetapi Reply-To dibiarkan utuh. Karena itu calon penyewa portal dibedakan lewat Reply-To (`<akun>+pNNN@…`) dari akun uji kedua sebagai pengirim portal, sedangkan email langsung hanya punya satu identitas (`SIM_TENANT_EMAIL`) |
 | Dependensi npm baru | Tidak | Tidak ada yang direncanakan; pengurai CSV, pencocokan teks, dan template ditulis tanpa pustaka baru |
 | CRM, PMS, API portal | Tidak | Di luar ruang lingkup |
 
@@ -139,7 +139,7 @@ Rinciannya di ADR-0014. Ringkasnya:
 | Perubahan email keluar merusak S1 yang sudah lulus fase laptop | Notifikasi S1 ganda atau threading S1 putus | Semua tes S1; gelombang S1 pendek di mailbox sungguhan; S1 AC-7 diulang (AC-11) |
 | Data unit basi | Calon penyewa menerima harga atau tanggal lama | Batas 7 hari, tulisan "per tanggal X", alert `s3_listings_stale` |
 | Generator calon penyewa terlalu rapi | Rasio balasan berfakta terlihat bagus padahal tidak realistis | Email manual wajib (ADR-0009); variasi alamat saja, salah ketik, kode iklan hilang |
-| Satu akun Gmail uji untuk semua calon penyewa | Semua lead simulasi tergabung menjadi satu | Task 0 (alamat plus) sebelum simulator ditulis |
+| Satu akun Gmail uji untuk semua calon penyewa | Semua lead simulasi tergabung menjadi satu | Task 0 (hasil B): calon penyewa portal dibedakan lewat Reply-To; email langsung tetap satu identitas, dicatat sebagai batas di laporan fase laptop |
 | Program email mengabaikan Reply-To | Balasan calon penyewa masuk S1 sebagai permintaan perbaikan | Katalog chaos S3; diukur, diputuskan bila sering |
 | Prompt injection di isi email | Model mengisi field dengan teks perintah | Field berbentuk sempit dan harus tertulis di email; balasan hanya template; model tidak menulis apa pun yang dikirim |
 | Hukum anti-diskriminasi berbeda per negara | Aturan fase 1 tidak cukup untuk klien tertentu | PRD Q7: ditinjau sebelum data nyata |
