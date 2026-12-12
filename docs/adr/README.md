@@ -16,8 +16,9 @@ Catatan keputusan arsitektur untuk Operator Platform. Satu keputusan material, s
 | [0010](0010-s2-invoice-matching-fase-1.md) | S2 = Invoice Capture & Work-Order Matching, dengan ruang lingkup fase 1 | Diterima; fase laptop lulus dengan catatan (disetujui 20 Nov 2026) |
 | [0011](0011-platform-dua-sistem.md) | Platform untuk dua sistem: alamat masuk per sistem, satu router email, kontrak baca antar sistem | Diterima; diimplementasi 19 Nov 2026; diperluas oleh 0014 |
 | [0012](0012-s3-leasing-lead-intake-fase-1.md) | S3 = Leasing Lead Intake & Response, batasnya dengan S1, dan ruang lingkup fase 1 | Diterima (11 Des 2026); belum dibangun |
-| [0013](0013-sistem-sebelum-vps-s1-s4.md) | Sistem yang direncanakan sebelum VPS: S1 sampai S4 | Diterima (11 Des 2026) |
+| [0013](0013-sistem-sebelum-vps-s1-s4.md) | Sistem yang direncanakan sebelum VPS: S1 sampai S4 | Diterima (11 Des 2026); butir 3 diubah oleh 0015 untuk pekerjaan dokumen |
 | [0014](0014-platform-sistem-ketiga.md) | Platform untuk sistem ketiga: email keluar bertemplate, Reply-To, kontrak data properti | Diterima (11 Des 2026); belum diimplementasi |
+| [0015](0015-dokumen-s4-selama-fase-laptop-s3.md) | Dokumen S4 boleh ditulis selama fase laptop S3 berjalan | Diterima (13 Des 2026) |
 
 ADR tidak diubah setelah diterima. Jika keputusan berubah, buat ADR baru yang menggantikan yang lama, dan tandai yang lama sebagai `Digantikan oleh NNNN`.
 
