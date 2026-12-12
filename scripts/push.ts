@@ -9,7 +9,8 @@
  * anything, when something is not right:
  *
  * 1. No uncommitted changes to tracked files (they would not be sent).
- * 2. GitHub is reachable and has nothing the laptop does not have.
+ * 2. GitHub is reachable and has nothing the laptop does not have; if main is
+ *    checked out in another folder, that folder has no uncommitted changes.
  * 3. No .env or key file, no secret or private address from the local .env,
  *    and no generic key shape in any commit about to be sent
  *    (src/dev/push-guard.ts).
@@ -17,11 +18,20 @@
  * 5. main moves forward to the work branch (fast-forward only), main is pushed,
  *    and the finished work branch is deleted locally.
  *
+ * It also works from a Claude session's folder (a linked worktree under
+ * .claude/worktrees/, see src/dev/git-worktrees.ts): the .env and the
+ * TypeScript install of the owner's main folder are used when the session
+ * folder has none, main is moved forward inside the folder that has it
+ * checked out (git refuses to move it from elsewhere), and the session folder
+ * stays on its work branch.
+ *
  * Messages are in Indonesian on purpose: they are for the owner.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
+import { parseWorktreeList, samePath, worktreeWithBranch } from '../src/dev/git-worktrees.ts';
 import { findForbiddenFiles, needlesFromEnv, scanPatches } from '../src/dev/push-guard.ts';
 
 const MAIN = 'main';
@@ -44,9 +54,18 @@ function stop(reason: string, next: string, changed = false): never {
   process.exit(1);
 }
 
-function readIfExists(file: string): string {
-  const full = path.join(root, file);
+function readIfExists(file: string, folder = root): string {
+  const full = path.join(folder, file);
   return existsSync(full) ? readFileSync(full, 'utf8') : '';
+}
+
+/** tsc of this folder's node_modules, or of a parent folder's (a session folder uses the main folder's). */
+function findTsc(): string | undefined {
+  try {
+    return createRequire(path.join(root, 'package.json')).resolve('typescript/bin/tsc');
+  } catch {
+    return undefined;
+  }
 }
 
 console.log(checkOnly ? 'npm run push (mode cek: tidak mengirim apa pun)\n' : 'npm run push\n');
@@ -68,6 +87,12 @@ if (uncommitted.length > 0) {
   );
 }
 ok(`semua perubahan sudah di-commit (branch: ${branch})`);
+
+// The first worktree listed is the owner's main folder; any other is a Claude session's folder.
+const worktrees = parseWorktreeList(git(['worktree', 'list', '--porcelain']).out);
+const mainFolder = worktrees[0] && !worktrees[0].bare ? worktrees[0].path : undefined;
+const inMainFolder = mainFolder === undefined || samePath(mainFolder, root);
+if (!inMainFolder) console.log(`    catatan: ini folder sesi Claude; folder utama: ${mainFolder}`);
 if (untracked.length > 0) {
   console.log(`    catatan: ${untracked.length} file baru belum pernah di-commit dan tidak ikut dikirim (${untracked.slice(0, 3).join(', ')}${untracked.length > 3 ? ', …' : ''})`);
 }
@@ -100,6 +125,25 @@ if (commits.length === 0) {
 ok(`GitHub bisa dihubungi; ${commits.length} commit baru akan dikirim:`);
 for (const line of commits.reverse()) console.log(`      ${line}`);
 
+// Git will not move a branch that another folder has checked out, so main is
+// moved forward inside that folder, which must then have nothing uncommitted.
+const mainHolder = branch === MAIN ? undefined : worktreeWithBranch(worktrees, MAIN);
+if (mainHolder) {
+  const holderStatus = git(['-C', mainHolder.path, 'status', '--porcelain', '--untracked-files=no']);
+  if (!holderStatus.ok) {
+    stop(`folder ${mainHolder.path} (tempat ${MAIN} dipakai) tidak bisa dibaca:\n${holderStatus.out}`, 'minta Claude memeriksanya.');
+  }
+  const dirty = holderStatus.out.split('\n').filter(Boolean);
+  if (dirty.length > 0) {
+    const list = dirty.slice(0, 10).map((line) => `    ${line.slice(3)}`).join('\n');
+    stop(
+      `${MAIN} dipakai di folder ${mainHolder.path}, dan folder itu punya perubahan yang belum di-commit, jadi ${MAIN} tidak bisa dimajukan dengan aman:\n${list}${dirty.length > 10 ? `\n    …dan ${dirty.length - 10} lagi` : ''}`,
+      'minta Claude memeriksa perubahan di folder itu, lalu jalankan npm run push lagi.',
+    );
+  }
+  ok(`${MAIN} dipakai di folder ${mainHolder.path}; folder itu bersih, jadi ${MAIN} bisa dimajukan di sana`);
+}
+
 // --- 3. secret check ---------------------------------------------------------
 const files = [...new Set(git(['log', '--name-only', '--format=', range]).out.split('\n').filter(Boolean))];
 const forbidden = findForbiddenFiles(files);
@@ -110,7 +154,10 @@ if (forbidden.length > 0) {
   );
 }
 
-const envText = readIfExists('.env');
+// .env is never committed, so a session folder usually has none: use the main folder's.
+const envFolder = existsSync(path.join(root, '.env')) || mainFolder === undefined ? root : mainFolder;
+const envText = readIfExists('.env', envFolder);
+const envWhere = samePath(envFolder, root) ? '.env' : '.env folder utama';
 const needles = needlesFromEnv(envText, [readIfExists('.env.example'), readIfExists('.env.production.example')]);
 const patches = git(['log', '-p', '-U0', '--no-color', '--no-ext-diff', '--format=%x01%h', range]);
 if (!patches.ok) stop('tidak bisa membaca isi commit untuk dicek.', 'minta Claude memeriksa kondisi git-nya.');
@@ -127,13 +174,17 @@ if (findings.length > 0) {
 }
 ok(
   envText
-    ? `cek rahasia aman (${needles.length} nilai dari .env + pola kunci umum, di setiap commit)`
+    ? `cek rahasia aman (${needles.length} nilai dari ${envWhere} + pola kunci umum, di setiap commit)`
     : 'cek rahasia aman (pola kunci umum; tidak ada .env untuk dicocokkan)',
 );
 
 // --- 4. typecheck ------------------------------------------------------------
+const tscPath = findTsc();
+if (!tscPath) {
+  stop('TypeScript belum terpasang (folder node_modules tidak ditemukan), jadi typecheck tidak bisa dijalankan.', 'jalankan npm install di folder utama proyek (atau minta Claude), lalu jalankan npm run push lagi.');
+}
 console.log('  … typecheck (sekitar setengah menit)');
-const tsc = spawnSync(process.execPath, [path.join(root, 'node_modules', 'typescript', 'bin', 'tsc'), '--noEmit'], {
+const tsc = spawnSync(process.execPath, [tscPath, '--noEmit'], {
   cwd: root,
   encoding: 'utf8',
 });
@@ -150,7 +201,9 @@ if (checkOnly) {
 
 // --- 5. move main forward, push, tidy up -------------------------------------
 if (branch !== MAIN) {
-  const forward = git(['fetch', '.', `${branch}:${MAIN}`]);
+  const forward = mainHolder
+    ? git(['-C', mainHolder.path, 'merge', '--ff-only', '--quiet', branch])
+    : git(['fetch', '.', `${branch}:${MAIN}`]);
   if (!forward.ok) stop(`${MAIN} tidak bisa dimajukan ke ${branch}:\n${forward.out}`, 'minta Claude memeriksanya.');
 }
 const push = git(['push', REMOTE, MAIN]);
@@ -163,7 +216,10 @@ if (!push.ok) {
 }
 ok(`${commits.length} commit terkirim ke GitHub (${MAIN})`);
 
-if (branch !== MAIN) {
+if (branch !== MAIN && !inMainFolder) {
+  // A Claude session keeps working in its own folder, on its own branch.
+  console.log(`    catatan: folder sesi ini tetap di branch ${branch}. Isinya sudah sama dengan ${MAIN}, jadi aman.`);
+} else if (branch !== MAIN) {
   if (git(['checkout', '--quiet', MAIN]).ok) {
     // -D, not -d: -d compares with the branch's upstream when it has one. The
     // check that matters is done here: the branch is exactly what was pushed.
