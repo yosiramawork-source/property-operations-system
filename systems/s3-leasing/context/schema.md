@@ -1,6 +1,6 @@
 # Skema Sistem S3 — Leasing Lead Intake & Response
 
-> **Status:** Disetujui (11 Desember 2026). Desain tabel; belum ada migrasi.
+> **Status:** Disetujui (11 Desember 2026). Desain tabel. Migrasi `014_s1_property_lookup_v1.sql` dan `015_s3_leasing.sql` (12 Desember 2026).
 > **Tanggal:** 11 Desember 2026
 > **Context induk:** `context/schema.md` (konvensi, prefiks, aturan integritas)
 

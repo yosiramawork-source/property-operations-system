@@ -1,6 +1,6 @@
 # Design Sistem S3 — Leasing Lead Intake & Response
 
-> **Status:** Disetujui (11 Desember 2026). Belum dibangun.
+> **Status:** Disetujui (11 Desember 2026). Dibangun 12 Desember 2026 (rencana Task 0–10, `docs/plans/s3-leasing-fase-1.md`); fase laptop (Task 11) belum.
 > **Tanggal:** 11 Desember 2026
 > **Context induk:** `context/design.md` (event envelope, state machine platform, taksonomi error, HITL)
 
