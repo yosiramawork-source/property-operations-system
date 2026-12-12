@@ -72,6 +72,7 @@ Aturan lintas lapisan:
 | **Observability** | Log terstruktur, trace, metrik, alerting 4 lapis | Semua |
 | **Evaluation Harness** | Golden dataset, evaluasi offline sebelum rilis, evaluasi online di produksi | L3 |
 | **Cost Ledger** | Mencatat pemakaian token dan biaya per tenant, per sistem, per run | L3 |
+| **Email keluar bertemplate, sekali saja** (ADR-0014) | `src/platform/notifications/send-once.ts`: pesan baris notifikasi, kirim, tandai hasil; Message-ID; menolak alamat sendiri; `undeliverable` tanpa retry; error lain dilempar agar di-retry. Setiap sistem tetap punya tabel notifikasinya sendiri (`s1_notifications`, `s3_notifications`) dan mendeklarasikannya lewat modul sistemnya (`notificationTables`); nama tabel tidak pernah datang dari input. Langkah sesudah kirim yang khas sistem (S1: `first_response_at`, timeline) tetap di kode sistem | L4 (S1, S3) |
 
 Komponen di atas dibangun **hanya ketika sistem pertama membutuhkannya**. Tabel ini adalah inventaris rencana, bukan izin membangun semuanya sekaligus; urutan pembangunan mengikuti kebutuhan sistem yang sedang dikerjakan.
 

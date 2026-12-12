@@ -36,4 +36,12 @@ test('registry: two systems that would run each other\'s work are refused', () =
     ]),
     /registered by a and b/,
   );
+  const shared = SYSTEMS[0]!.notificationTables![0]!;
+  assert.throws(
+    () => assertSystems([
+      { key: 'a', pipelines: [], notificationTables: [shared] },
+      { key: 'b', pipelines: [], notificationTables: [shared] },
+    ]),
+    /notification table s1_notifications is registered by a and b/,
+  );
 });

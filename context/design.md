@@ -108,6 +108,8 @@ Email masuk menemukan tenant **dan** sistemnya dari alamat tujuan (kolom To): `r
 
 Aturan: setiap query ke tabel yang memiliki `tenant_id` **wajib** menyertakan `tenant_id` di klausa `WHERE`. Pelanggaran ini dianggap bug kritis, bukan gaya penulisan.
 
+**Kontrak email masuk dan keluar (ADR-0014).** Email masuk dinormalisasi menjadi `InboundEmail` (`src/platform/adapters/email/normalize.ts`). Selain pengirim, penerima, subject, dan teks, `replyTo` berisi daftar alamat header Reply-To dalam huruf kecil. Setiap sistem memutuskan sendiri apakah memakainya: S3 memakainya untuk email portal, sedangkan S1 dan S2 tidak. Email keluar adalah `OutboundMail` (`smtp-sender.ts`). `replyTo` bersifat opsional: bila diisi, header Reply-To ditulis supaya balasan penerima kembali ke alamat sistem pengirim, bukan ke alamat dasar mailbox milik S1. S1 tidak mengisinya. Pengiriman bertemplate lewat `sendOnce` (atau `reserveNotification` + `deliverNotification` bila sistem perlu mengunci sesuatu saat memesan baris), sehingga satu (tenant, pemilik, template, penerima) paling banyak satu kiriman.
+
 ### 3.3 Derivasi Idempotency Key
 
 | Konteks | Sumber kunci | Contoh |

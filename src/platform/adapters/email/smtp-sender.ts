@@ -9,6 +9,11 @@ export type OutboundMail = {
   messageId: string;
   inReplyTo?: string | null;
   references?: string[];
+  /**
+   * Where the recipient's answer should go (ADR-0014 item 2). Without it the
+   * answer goes to the mailbox's base address, which belongs to S1.
+   */
+  replyTo?: string;
 };
 
 export type SendResult = { providerMessageId: string | null };
@@ -64,6 +69,7 @@ export function createSmtpSender(config: SmtpConfig): MailSender {
           messageId: mail.messageId,
           inReplyTo: mail.inReplyTo ?? undefined,
           references: mail.references,
+          ...(mail.replyTo ? { replyTo: mail.replyTo } : {}),
           headers: { 'Auto-Submitted': 'auto-generated' },
         });
         return { providerMessageId: info.messageId ?? mail.messageId };

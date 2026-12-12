@@ -8,6 +8,7 @@ import type express from 'express';
 import type { EmailHandler } from './adapters/email/router.ts';
 import { setNavLinks, type NavLink } from './http/html.ts';
 import type { ServerDeps } from './http/server.ts';
+import type { NotificationTable } from './notifications/send-once.ts';
 import type { Alert } from './observability/metrics.ts';
 import type { Pipeline } from './orchestration/types.ts';
 import type { Db } from './state/db.ts';
@@ -16,6 +17,8 @@ export type SystemModule = {
   key: string;
   pipelines: readonly Pipeline[];
   emailHandler?: EmailHandler;
+  /** The system's notification tables for the platform's send-once (ADR-0014 item 1). */
+  notificationTables?: readonly NotificationTable[];
   registerHttp?: (app: express.Express, deps: ServerDeps) => void;
   /** The system's entry in the page header. */
   uiNav?: NavLink;
@@ -36,9 +39,15 @@ export type SystemModule = {
 export function assertSystems(systems: readonly SystemModule[]): void {
   const keys = new Set<string>();
   const eventTypes = new Map<string, string>();
+  const tables = new Map<string, string>();
   for (const system of systems) {
     if (keys.has(system.key)) throw new Error(`system ${system.key} is registered twice`);
     keys.add(system.key);
+    for (const table of system.notificationTables ?? []) {
+      const owner = tables.get(table.table);
+      if (owner) throw new Error(`notification table ${table.table} is registered by ${owner} and ${system.key}`);
+      tables.set(table.table, system.key);
+    }
     for (const pipeline of system.pipelines) {
       if (pipeline.systemKey !== system.key) {
         throw new Error(`pipeline ${pipeline.eventType} says ${pipeline.systemKey} but is registered by ${system.key}`);

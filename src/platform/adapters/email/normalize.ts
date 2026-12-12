@@ -17,6 +17,12 @@ export type InboundEmail = {
   messageId: string;
   from: EmailAddress;
   to: EmailAddress[];
+  /**
+   * The Reply-To addresses, lower case (ADR-0014 item 3). A listing portal puts
+   * the prospect's address here. Each system decides whether to use it; S1 and
+   * S2 do not. Absent only in hand-built test messages.
+   */
+  replyTo?: string[];
   subject: string | null;
   date: Date | null;
   text: string | null;
@@ -111,6 +117,7 @@ export async function parseEml(raw: Buffer): Promise<InboundEmail> {
     messageId: normalizeMessageId(mail.messageId),
     from: addressList(mail.from)[0] ?? { address: '', name: null },
     to: addressList(mail.to),
+    replyTo: addressList(mail.replyTo).map((entry) => entry.address),
     subject: mail.subject ?? null,
     date: mail.date ?? null,
     text: fallbackText,
