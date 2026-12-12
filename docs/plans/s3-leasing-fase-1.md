@@ -91,6 +91,8 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3 (tidak ada imp
 
 ## Task 3 — Impor unit kosong
 
+> **Status:** Selesai 12 Desember 2026. `src/systems/s3-leasing/state/listing-import.ts` dan `npm run listings` (uji kering, `--apply --actor`, `--allow-mass-unlist`). `fixtures/listings-example.csv` berisi 4 unit dari `scripts/seed-dev.ts`. Unit 12A dan 7 sengaja tidak tercantum, untuk skenario "tidak tercantum". Baris yang gagal tidak mengklaim kode atau unitnya. Impor yang ditolak penjaga tidak dicatat sebagai impor. Tes: `listing-import.test.ts` (4: uji kering dan impor ulang (AC-13), sebelas aturan kolom per nomor baris, unit tidak aktif dan unit tenant lain, penjaga tanpa baris valid dan lebih dari separuh `unlisted`, serta unit yang pindah kode).
+
 - `npm run listings -- <berkas.csv>` (uji kering), `--apply --actor <nama>`, `--allow-mass-unlist`. Semua aturan di `design.md` §12.
 - `fixtures/listings-example.csv`: sintetis, memakai unit dari `node scripts/seed-dev.ts`.
 - Setiap impor yang diterapkan dicatat di `s3_listing_imports` dan `audit_log`.
