@@ -175,6 +175,8 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3 (tidak ada imp
 
 ## Task 10 — Simulator calon penyewa
 
+> **Status:** Kode selesai 12 Desember 2026. Isinya `npm run simulate:leasing -- probe | send | report [--inbox] | chaos burst|both-addresses`, dan generator `src/dev/leasing-scenarios.ts` (17 jenis, seed bisa diulang). Generator mengikuti hasil B: variasi lewat portal (`SIM_PORTAL_EMAIL`, calon penyewa `<akun>+pNNN` di Reply-To, orang baru setiap gelombang), sedangkan email langsung punya satu identitas dan diharapkan "balasan bebas/dilewati jendela 24 jam". Tanpa `SIM_PORTAL_EMAIL`, hanya jenis langsung yang dikirim. `report` membandingkan hasil per jenis, memeriksa pasangan perlakuan setara, mengukur waktu balas dari database dan (dengan `--inbox`) dari kotak masuk simulator, serta menghitung rekonsiliasi AC-7. Log hanya berisi tag (`p007`), tanpa alamat. Tes: `src/dev/__tests__/leasing-scenarios.test.ts` (3, termasuk: ekspektasi generator = keputusan cek S3 untuk salinan sempurna). **Belum:** gelombang 10 email sungguhan, yang menunggu gateway LLM dan akun portal.
+
 - `npm run simulate:leasing -- probe | send | report`. `probe` adalah skrip Task 0.
 - Generator `src/dev/leasing-scenarios.ts` dengan seed yang bisa diulang. Skenarionya: langsung dengan kode iklan, nama+unit, alamat saja, salah ketik nama gedung, unit tidak tercantum, banyak unit, portal, portal tanpa Reply-To, orang yang sama lewat portal lalu langsung, laporan kerusakan, spam/vendor, prompt injection, bahasa Indonesia, balasan atas balasan S3, dan variasi pasangan perlakuan setara.
 - `report` membandingkan hasil dengan harapan, dan mengukur waktu balas dari kotak masuk simulator.

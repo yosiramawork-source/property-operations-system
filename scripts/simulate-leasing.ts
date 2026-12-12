@@ -11,12 +11,29 @@
  *        prints outcome A or B. The probes are then marked read, so the poller
  *        never turns them into work once S3 has a handler.
  *
- * send and report come with plan task 10.
+ *   npm run simulate:leasing -- send   [--count 10] [--seed 123] [--delay 12]
+ *   npm run simulate:leasing -- report [--inbox]
+ *   npm run simulate:leasing -- chaos burst | both-addresses
  *
- * Output and logs/leasing-probe.jsonl show <akun> and <mailbox> instead of
- * the owner's addresses, so they can be pasted into the plan and the chat.
+ * send   plan task 10: a wave of prospects (src/dev/leasing-scenarios.ts) to
+ *        S3's address, each recorded with what S3 should do in
+ *        logs/leasing-simulation.jsonl. Task 0 outcome B: direct emails come
+ *        from SIM_TENANT_EMAIL (one identity); portal emails from
+ *        SIM_PORTAL_EMAIL with the prospect as <account>+pNNN in Reply-To.
+ *        Without SIM_PORTAL_EMAIL only direct kinds are sent.
+ * report compares what was expected with what S3 did, per kind; checks that
+ *        equal-treatment pairs were treated the same; reply times from the
+ *        database, and with --inbox from the simulator's own inbox (AC-8).
+ * chaos  burst: one person, 10 emails in 5 minutes (S3-C7); both-addresses:
+ *        one email to S1 and S3 at once (S3-C9).
+ *
+ * Gmail limits (ADR-0009 item 4) are shared with S1 and S2: at most about 30
+ * emails per wave, 10 seconds apart, about 100 a day in total.
+ *
+ * Output and logs show <akun> and <mailbox> instead of the owner's addresses,
+ * and the simulation log holds prospect tags (p007), never an address.
  */
-import { appendFileSync, mkdirSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { ImapFlow } from 'imapflow';
 import { simpleParser, type AddressObject, type ParsedMail } from 'mailparser';
@@ -32,6 +49,10 @@ import {
   type ProbeMessage,
   type ReceivedProbe,
 } from '../src/dev/leasing-probe.ts';
+import { generateLeasingScenarios, type LeasingScenario, type ScenarioExpectation } from '../src/dev/leasing-scenarios.ts';
+import { loadConfig } from '../src/platform/config.ts';
+import { createDb, type Db } from '../src/platform/state/db.ts';
+import { loadS3Config } from '../src/systems/s3-leasing/domain/config.ts';
 
 try {
   process.loadEnvFile();
@@ -226,10 +247,261 @@ async function readBack(messages: ProbeMessage[], env: Record<string, string>, w
   return found;
 }
 
+const SIM_LOG = path.join(root, 'logs', 'leasing-simulation.jsonl');
+
+type SentEntry = {
+  type: 'sent';
+  sent_at: string;
+  seed: number;
+  index: number;
+  message_id: string;
+  kind: string;
+  channel: 'direct' | 'portal';
+  prospect: string | null;
+  pair: string | null;
+  expect: ScenarioExpectation;
+};
+
+function readSimLog(): SentEntry[] {
+  if (!existsSync(SIM_LOG)) return [];
+  return readFileSync(SIM_LOG, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line) as SentEntry);
+}
+
+function recordSent(entry: SentEntry): void {
+  mkdirSync(path.dirname(SIM_LOG), { recursive: true });
+  appendFileSync(SIM_LOG, `${JSON.stringify(entry)}\n`);
+}
+
+function transportFor(user: string, pass: string) {
+  return nodemailer.createTransport({
+    host: process.env.SIM_SMTP_HOST ?? 'smtp.gmail.com',
+    port: Number(process.env.SIM_SMTP_PORT ?? 587),
+    secure: false,
+    auth: { user, pass },
+  });
+}
+
+async function withDb<T>(fn: (db: Db, tenantId: string) => Promise<T>): Promise<T> {
+  const config = loadConfig();
+  const db = createDb(config.databaseUrl);
+  try {
+    return await fn(db, config.tenantId);
+  } finally {
+    await db.close();
+  }
+}
+
+/** The vacancy list and the unlisted units, as the generator needs them. */
+async function worldOf(db: Db, tenantId: string) {
+  const listings = await db.query<{ code: string; label: string; unit: string }>(
+    `SELECT listing_code AS code, property_snapshot->>'label' AS label, unit_reference AS unit FROM s3_listings
+      WHERE tenant_id = $1 AND status = 'listed' ORDER BY listing_code`,
+    [tenantId],
+  );
+  const unlisted = await db.query<{ label: string; unit: string }>(
+    `SELECT v.label, v.unit_reference AS unit FROM s1_property_lookup_v1 v
+      WHERE v.tenant_id = $1 AND v.is_active AND v.unit_reference IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM s3_listings l WHERE l.tenant_id = v.tenant_id AND l.property_id = v.property_id AND l.status = 'listed')
+      ORDER BY v.label, v.unit_reference`,
+    [tenantId],
+  );
+  return { listings, unlisted };
+}
+
+async function send(): Promise<void> {
+  const env = need(['SIM_TENANT_EMAIL', 'SIM_TENANT_PASSWORD']);
+  const account = env.SIM_TENANT_EMAIL!;
+  const portalAccount = process.env.SIM_PORTAL_EMAIL?.trim() || null;
+  const portalPassword = process.env.SIM_PORTAL_PASSWORD?.trim() || null;
+  const count = Number(arg('count', '10'));
+  const seed = Number(arg('seed', String(Date.now() % 1_000_000_000)));
+  const delaySeconds = Math.max(10, Number(arg('delay', '12')));
+  if (count > 30) throw new Error('at most 30 emails per wave (ADR-0009 item 4)');
+  if (portalAccount && !portalPassword) throw new Error('SIM_PORTAL_EMAIL is set but SIM_PORTAL_PASSWORD is not');
+
+  await withDb(async (db, tenantId) => {
+    const s3 = await loadS3Config(db, tenantId);
+    const target = s3.inboundAddresses[0]!;
+    const redact = redactor({ account, mailbox: process.env.IMAP_USER?.trim() || target });
+    if (portalAccount && !s3.portalSenders.some((p) => p.address === portalAccount.toLowerCase())) {
+      throw new Error('the portal account is not a registered portal sender: run npm run s3:enable again (it adds SIM_PORTAL_EMAIL)');
+    }
+    const used = readSimLog().map((e) => Number(e.prospect?.slice(1) ?? 0));
+    const world = await worldOf(db, tenantId);
+    const scenarios = generateLeasingScenarios({ seed, count, ...world, firstProspect: Math.max(0, ...used), portal: Boolean(portalAccount) });
+    if (!portalAccount) console.log('note: SIM_PORTAL_EMAIL is not set; only direct scenarios are sent (one identity, Task 0 outcome B)');
+
+    const direct = transportFor(account, env.SIM_TENANT_PASSWORD!);
+    const portal = portalAccount ? transportFor(portalAccount, portalPassword!) : null;
+    console.log(`sending ${scenarios.length} leasing email(s) to ${redact(target)} (seed ${seed}, ${delaySeconds}s apart)`);
+    for (const [index, scenario] of scenarios.entries()) {
+      const messageId = `<leasing-sim-${seed}-${index}@operator-platform.test>`;
+      const transport = scenario.channel === 'portal' ? portal! : direct;
+      await transport.sendMail({
+        from: scenario.channel === 'portal' ? { name: 'Listing Portal (simulated)', address: portalAccount! } : { name: 'Prospect (simulated)', address: account },
+        ...(scenario.replyTo === 'prospect' && scenario.prospect ? { replyTo: plusOf(account, scenario.prospect) } : {}),
+        to: target,
+        subject: scenario.subject,
+        text: scenario.body,
+        messageId,
+      });
+      recordSent({ type: 'sent', sent_at: new Date().toISOString(), seed, index, message_id: messageId, kind: scenario.kind, channel: scenario.channel, prospect: scenario.prospect, pair: scenario.pair ?? null, expect: scenario.expect });
+      console.log(`  ${index + 1}/${scenarios.length} ${scenario.kind.padEnd(20)} ${scenario.prospect ?? '-'} -> expect ${scenario.expect.status}${scenario.expect.reply ? `/${scenario.expect.reply}` : ''}`);
+      if (index < scenarios.length - 1) await sleep(delaySeconds * 1_000);
+    }
+    direct.close();
+    portal?.close();
+    console.log(`recorded in ${path.relative(root, SIM_LOG)}`);
+  });
+}
+
+type Seen = { status: string; review_reasons: string[]; template: string | null; listing_code: string | null; reply_status: string | null; seconds: number | null; redirect: boolean; lead_id: string | null };
+
+function compare(expect: ScenarioExpectation, seen: Seen): string[] {
+  const problems: string[] = [];
+  if (seen.status !== expect.status) problems.push(`status ${seen.status}`);
+  for (const reason of expect.reasons ?? []) if (!seen.review_reasons.includes(reason)) problems.push(`missing reason ${reason}`);
+  if (expect.reply === null && seen.template) problems.push(`unexpected reply ${seen.template}`);
+  if (expect.reply && expect.reply !== 'skipped_or_any' && seen.template !== expect.reply) problems.push(`reply ${seen.template ?? 'none'}`);
+  if (expect.listingCode && seen.template === 'lead_ack_listing' && seen.listing_code !== expect.listingCode) problems.push(`facts of ${seen.listing_code}`);
+  return problems;
+}
+
+async function inboxReplies(sentIds: Set<string>): Promise<Map<string, Date>> {
+  const env = need(['SIM_TENANT_EMAIL', 'SIM_TENANT_PASSWORD']);
+  const client = new ImapFlow({ host: process.env.SIM_IMAP_HOST ?? 'imap.gmail.com', port: 993, secure: true, auth: { user: env.SIM_TENANT_EMAIL!, pass: env.SIM_TENANT_PASSWORD! }, logger: false });
+  client.on('error', () => undefined);
+  await client.connect();
+  const arrived = new Map<string, Date>();
+  const lock = await client.getMailboxLock('INBOX', { readOnly: true });
+  try {
+    const since = new Date(Date.now() - 14 * 24 * 3_600_000);
+    const uids = (await client.search({ since }, { uid: true })) || [];
+    for await (const message of client.fetch(uids, { envelope: true, internalDate: true }, { uid: true })) {
+      const inReplyTo = (message.envelope?.inReplyTo ?? '').replace(/[<>]/g, '').toLowerCase();
+      if (inReplyTo && sentIds.has(inReplyTo) && message.internalDate) arrived.set(inReplyTo, new Date(message.internalDate));
+    }
+  } finally {
+    lock.release();
+    await client.logout();
+  }
+  return arrived;
+}
+
+async function report(): Promise<void> {
+  const sent = readSimLog();
+  await withDb(async (db, tenantId) => {
+    const byKind: Record<string, { sent: number; arrived: number; as_expected: number; waiting: number }> = {};
+    const misses: Record<string, unknown>[] = [];
+    const seenById = new Map<string, Seen>();
+    for (const entry of sent) {
+      const id = entry.message_id.replace(/[<>]/g, '').toLowerCase();
+      const rows = await db.query<Seen>(
+        `SELECT i.status, i.review_reasons, i.lead_id, i.redirect_sent_at IS NOT NULL AS redirect,
+                n.template_key AS template, n.status AS reply_status, i.listing_snapshot->>'listing_code' AS listing_code,
+                EXTRACT(EPOCH FROM (n.sent_at - i.received_at))::float AS seconds
+           FROM s3_inquiries i
+           LEFT JOIN s3_notifications n ON n.inquiry_id = i.id AND n.template_key LIKE 'lead_ack_%'
+          WHERE i.tenant_id = $1 AND i.message_id = $2`,
+        [tenantId, id],
+      );
+      const bucket = (byKind[entry.kind] ??= { sent: 0, arrived: 0, as_expected: 0, waiting: 0 });
+      bucket.sent += 1;
+      const seen = rows[0];
+      if (!seen) continue;
+      bucket.arrived += 1;
+      seenById.set(id, seen);
+      if (seen.status === 'received') {
+        bucket.waiting += 1;
+        continue;
+      }
+      const problems = compare(entry.expect, seen);
+      if (problems.length === 0) bucket.as_expected += 1;
+      else misses.push({ kind: entry.kind, seed: entry.seed, index: entry.index, prospect: entry.prospect, problems });
+    }
+
+    const pairs = new Map<string, Seen[]>();
+    for (const entry of sent) {
+      const seen = seenById.get(entry.message_id.replace(/[<>]/g, '').toLowerCase());
+      if (entry.pair && seen) pairs.set(entry.pair, [...(pairs.get(entry.pair) ?? []), seen]);
+    }
+    const pairOf = (s: Seen) => JSON.stringify([s.status, s.template, s.listing_code, [...s.review_reasons].sort()]);
+    const differing = [...pairs.entries()].filter(([, members]) => members.length === 2 && new Set(members.map(pairOf)).size > 1).map(([pair]) => pair);
+
+    const timed = [...seenById.values()].filter((s) => s.reply_status === 'sent' && s.seconds !== null).map((s) => s.seconds!).sort((a, b) => a - b);
+    const p95 = timed.length === 0 ? null : timed[Math.min(timed.length - 1, Math.ceil(timed.length * 0.95) - 1)]!;
+    let inbox: Record<string, unknown> | null = null;
+    if (process.argv.includes('--inbox')) {
+      const sentAt = new Map(sent.map((e) => [e.message_id.replace(/[<>]/g, '').toLowerCase(), new Date(e.sent_at)]));
+      const arrived = await inboxReplies(new Set(sentAt.keys()));
+      const delays = [...arrived.entries()].map(([id, at]) => (at.getTime() - sentAt.get(id)!.getTime()) / 1000).sort((a, b) => a - b);
+      inbox = {
+        replies_found: delays.length,
+        within_2_min: delays.filter((d) => d <= 120).length,
+        p95_seconds: delays.length === 0 ? null : Math.round(delays[Math.min(delays.length - 1, Math.ceil(delays.length * 0.95) - 1)]!),
+      };
+    }
+    const reconcile = await db.query<{ events: string; inquiries: string }>(
+      `SELECT (SELECT count(*) FROM events WHERE tenant_id = $1 AND type = 'leasing.inquiry.received')::text AS events,
+              (SELECT count(*) FROM s3_inquiries WHERE tenant_id = $1)::text AS inquiries`,
+      [tenantId],
+    );
+    console.log(
+      JSON.stringify(
+        {
+          sent: sent.length,
+          arrived: seenById.size,
+          target: 100,
+          by_kind: byKind,
+          not_as_expected: misses,
+          equal_treatment_pairs: { pairs: pairs.size, differing },
+          reply_time_from_database: { replies: timed.length, within_2_min: timed.filter((s) => s <= 120).length, p95_seconds: p95 === null ? null : Math.round(p95) },
+          reply_time_from_inbox: inbox,
+          reconciliation_ac7: { events: Number(reconcile[0]!.events), inquiries: Number(reconcile[0]!.inquiries) },
+          note: 'Simulated prospects (ADR-0009). Direct emails share one identity (Task 0 outcome B): after the first, their replies are held by the 24-hour window.',
+        },
+        null,
+        2,
+      ),
+    );
+  });
+}
+
+async function chaos(): Promise<void> {
+  const which = process.argv[3];
+  const env = need(['SIM_TENANT_EMAIL', 'SIM_TENANT_PASSWORD']);
+  const account = env.SIM_TENANT_EMAIL!;
+  await withDb(async (db, tenantId) => {
+    const s3 = await loadS3Config(db, tenantId);
+    const transport = transportFor(account, env.SIM_TENANT_PASSWORD!);
+    const stamp = Date.now();
+    const sendOne = async (index: number, to: string[], subject: string, text: string, kind: string, expect: ScenarioExpectation): Promise<void> => {
+      const messageId = `<leasing-chaos-${stamp}-${index}@operator-platform.test>`;
+      await transport.sendMail({ from: { name: 'Prospect (simulated)', address: account }, to, subject, text, messageId });
+      recordSent({ type: 'sent', sent_at: new Date().toISOString(), seed: stamp, index, message_id: messageId, kind, channel: 'direct', prospect: null, pair: null, expect });
+    };
+    if (which === 'burst') {
+      for (let i = 0; i < 10; i += 1) {
+        await sendOne(i, [s3.inboundAddresses[0]!], `Question ${i + 1} about the flats`, `Hi, question ${i + 1}: is anything available at Riverside Flats from January?`, 'chaos:burst', { status: 'attached', reply: 'skipped_or_any' });
+        if (i < 9) await sleep(30_000);
+      }
+    } else if (which === 'both-addresses') {
+      await sendOne(0, [s3.inboundAddresses[0]!, s3.maintenanceRedirectAddress], 'Flat question, copying maintenance', 'Hi, is HV-4B still available? Copying the maintenance team by mistake.', 'chaos:both-addresses', { status: 'attached', reply: 'skipped_or_any' });
+    } else {
+      throw new Error('chaos: burst | both-addresses');
+    }
+    transport.close();
+    console.log(`chaos ${which} sent`);
+  });
+}
+
 try {
   if (mode === 'probe') await probe();
+  else if (mode === 'send') await send();
+  else if (mode === 'report') await report();
+  else if (mode === 'chaos') await chaos();
   else {
-    console.error('usage: npm run simulate:leasing -- probe [--wait 240]   (send and report come with S3 plan task 10)');
+    console.error('usage: npm run simulate:leasing -- probe [--wait 240] | send [--count 10] [--seed n] [--delay 12] | report [--inbox] | chaos burst|both-addresses');
     process.exitCode = 2;
   }
 } catch (error) {
