@@ -90,9 +90,19 @@ async function recordAndReply(
       await addLeadEvent(ctx.db, { tenantId, leadId: lead.id, inquiryId, eventType: 'notification_skipped', actorType: 'system', reason: 'ack_interval', payload: { template: data.key } });
     } else {
       await recordChecks(ctx.db, { tenantId, inquiryId, round: input.round, results: [{ key: 'ack_interval', result: 'pass', outcome: result.status }] });
-      if (result.status === 'sent') {
-        await ctx.db.query(`UPDATE s3_leads SET first_response_at = COALESCE(first_response_at, now()), updated_at = now() WHERE tenant_id = $1 AND id = $2`, [tenantId, lead.id]);
-        await addLeadEvent(ctx.db, { tenantId, leadId: lead.id, inquiryId, eventType: 'notified', actorType: 'system', reason: data.key, payload: { notification_id: result.notificationId } });
+      if (result.status === 'undeliverable') {
+        await addLeadEvent(ctx.db, { tenantId, leadId: lead.id, inquiryId, eventType: 'notification_skipped', actorType: 'system', reason: 'undeliverable', payload: { template: data.key, notification_id: result.notificationId } });
+      } else {
+        // `already_sent`: a worker died after the send, before these two writes (chaos S3-C2). Finish them, once.
+        await ctx.db.query(
+          `UPDATE s3_leads l SET first_response_at = n.sent_at, updated_at = now() FROM s3_notifications n
+            WHERE l.tenant_id = $1 AND l.id = $2 AND l.first_response_at IS NULL AND n.id = $3 AND n.tenant_id = l.tenant_id`,
+          [tenantId, lead.id, result.notificationId],
+        );
+        const told = await ctx.db.query(`SELECT 1 FROM s3_lead_events WHERE tenant_id = $1 AND inquiry_id = $2 AND event_type = 'notified' LIMIT 1`, [tenantId, inquiryId]);
+        if (!told[0]) {
+          await addLeadEvent(ctx.db, { tenantId, leadId: lead.id, inquiryId, eventType: 'notified', actorType: 'system', reason: data.key, payload: { notification_id: result.notificationId } });
+        }
       }
     }
   }

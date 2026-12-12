@@ -146,6 +146,38 @@ test('AC-2: a send that fails after the row is reserved is retried on the same r
   assert.deepEqual((await runs()).map((r) => r.status), ['COMPLETED']);
 });
 
+test('AC-12: a refused address is on the lead timeline, and the lead stays with the staff', async () => {
+  const h = harness(model([]), new FakeMailSender('undeliverable'));
+  await h.send(leasingEmail({ messageId: 'refused@mail.example' }));
+  await h.drain();
+  assert.deepEqual((await runs()).map((r) => r.status), ['COMPLETED']);
+  const [lead] = await leads();
+  assert.equal(lead!.first_response_at, null, 'nobody was answered');
+  const events = await db.query<{ event_type: string; reason: string | null }>(
+    `SELECT event_type, reason FROM s3_lead_events WHERE tenant_id = $1 AND event_type IN ('notified','notification_skipped')`,
+    [TENANT],
+  );
+  assert.deepEqual(events, [{ event_type: 'notification_skipped', reason: 'undeliverable' }]);
+});
+
+test('AC-12: a worker killed right after the send leaves a complete timeline when the run resumes', async () => {
+  const h = harness(model([]), new FakeMailSender('transient'));
+  await h.send(leasingEmail({ messageId: 'killed@mail.example' }));
+  await h.drain();
+  // What a kill between "marked sent" and the timeline leaves behind (chaos S3-C2).
+  await db.query(`UPDATE s3_notifications SET status = 'sent', sent_at = now(), provider_message_id = 'x@example.com' WHERE tenant_id = $1`, [TENANT]);
+  for (let round = 0; round < 2; round += 1) {
+    await db.query(`DELETE FROM workflow_steps WHERE step_name = 'resolve_decision' AND run_id IN (SELECT id FROM workflow_runs WHERE tenant_id = $1)`, [TENANT]);
+    await db.query(`UPDATE workflow_runs SET status = 'RETRY_SCHEDULED', next_retry_at = now() - interval '1 second' WHERE tenant_id = $1`, [TENANT]);
+    const resumed = harness(model([]), new FakeMailSender());
+    await resumed.drain();
+    assert.equal(resumed.mail.sent.length, 0, 'never a second email');
+  }
+  assert.ok((await leads())[0]!.first_response_at);
+  const notified = await db.query(`SELECT 1 FROM s3_lead_events WHERE tenant_id = $1 AND event_type = 'notified'`, [TENANT]);
+  assert.equal(notified.length, 1, 'recorded once, however often the run resumes');
+});
+
 test('LLM down: RETRY_SCHEDULED, then the DLQ, then a replay finishes it; nothing is sent before extraction', async () => {
   const down = new FakeLlmProvider([], new TransientError('llm unavailable (simulated)'));
   const h = harness(down);
