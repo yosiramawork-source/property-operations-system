@@ -281,6 +281,28 @@ function transportFor(user: string, pass: string) {
   });
 }
 
+/**
+ * Sends one simulated email, trying again when Gmail drops the connection: one
+ * hiccup must not end a wave or a 24-hour run (laptop phase, 13 December 2026).
+ * The Message-ID stays the same, so if the first attempt did arrive, the
+ * platform sees the second as a duplicate. A refused login is not retried.
+ */
+async function sendPatiently(transport: ReturnType<typeof transportFor>, message: Parameters<ReturnType<typeof transportFor>['sendMail']>[0]): Promise<void> {
+  const waits = [15_000, 60_000, 180_000];
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await transport.sendMail(message);
+      return;
+    } catch (error) {
+      const { code, responseCode } = error as { code?: string; responseCode?: number };
+      const wait = waits[attempt];
+      if (wait === undefined || code === 'EAUTH' || (responseCode ?? 0) >= 500) throw error;
+      console.log(`  connection problem (${code ?? 'unknown'}); trying again in ${wait / 1_000}s`);
+      await sleep(wait);
+    }
+  }
+}
+
 async function withDb<T>(fn: (db: Db, tenantId: string) => Promise<T>): Promise<T> {
   const config = loadConfig();
   const db = createDb(config.databaseUrl);
@@ -340,7 +362,7 @@ async function send(): Promise<void> {
     for (const [index, scenario] of scenarios.entries()) {
       const messageId = `<leasing-sim-${seed}-${index}@operator-platform.test>`;
       const transport = scenario.channel === 'portal' ? portal! : direct;
-      await transport.sendMail({
+      await sendPatiently(transport, {
         from: scenario.channel === 'portal' ? { name: 'Listing Portal (simulated)', address: portalAccount! } : { name: 'Prospect (simulated)', address: account },
         ...(scenario.replyTo === 'prospect' && scenario.prospect ? { replyTo: plusOf(account, scenario.prospect) } : {}),
         to: target,
@@ -480,7 +502,7 @@ async function chaos(): Promise<void> {
     const stamp = Date.now();
     const sendOne = async (index: number, to: string[], subject: string, text: string, kind: string, expect: ScenarioExpectation): Promise<void> => {
       const messageId = `<leasing-chaos-${stamp}-${index}@operator-platform.test>`;
-      await transport.sendMail({ from: { name: 'Prospect (simulated)', address: account }, to, subject, text, messageId });
+      await sendPatiently(transport, { from: { name: 'Prospect (simulated)', address: account }, to, subject, text, messageId });
       recordSent({ type: 'sent', sent_at: new Date().toISOString(), seed: stamp, index, message_id: messageId, kind, channel: 'direct', prospect: null, pair: null, expect });
     };
     if (which === 'burst') {

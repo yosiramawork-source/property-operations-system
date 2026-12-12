@@ -40,11 +40,18 @@ trap 'psql -d postgres -q -c "DROP DATABASE IF EXISTS restore_check" >/dev/null 
 "${COMPOSE[@]}" exec -T db pg_restore -U operator -d restore_check --no-owner --exit-on-error < "$dump"
 echo "  restored into restore_check"
 
+# Every system's tables (s1_, s2_, s3_, ...) are read from the live schema: a list
+# kept by hand missed S2's tables, then S3's, until a rehearsal noticed.
+system_tables=$(psql -d operator_platform -tA -c "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename ~ '^s[0-9]+_' ORDER BY 1" | tr -d '\r')
+if [ -z "$system_tables" ]; then
+  echo "no system tables found in the live database" >&2
+  exit 1
+fi
+
 status=0
 printf '  %-22s %10s %10s\n' table live restored
-for table in tenants tenant_systems s1_properties events workflow_runs s1_requests s1_work_orders \
-             s1_notifications hitl_tasks dlq_items audit_log api_tokens \
-             s2_vendors s2_invoices s2_invoice_matches s2_export_batches; do
+for table in tenants tenant_systems events workflow_runs hitl_tasks dlq_items audit_log api_tokens \
+             $system_tables; do
   live=$(psql -d operator_platform -tA -c "SELECT count(*) FROM $table")
   restored=$(psql -d restore_check -tA -c "SELECT count(*) FROM $table")
   verdict=ok
