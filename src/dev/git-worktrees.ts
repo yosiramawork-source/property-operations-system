@@ -1,5 +1,6 @@
 /**
- * Reads `git worktree list --porcelain` for `npm run push` (scripts/push.ts).
+ * Reads `git worktree list --porcelain` for `npm run push` (scripts/push.ts),
+ * and picks out separate lines of work among branches.
  *
  * Claude sessions work in their own folders (linked worktrees under
  * .claude/worktrees/), while the owner's main folder usually has `main`
@@ -34,6 +35,17 @@ export function parseWorktreeList(porcelain: string): Worktree[] {
 /** The worktree that has `branch` checked out, if any. */
 export function worktreeWithBranch(worktrees: Worktree[], branch: string): Worktree | undefined {
   return worktrees.find((worktree) => worktree.branch === branch);
+}
+
+/**
+ * The separate lines of work among branches: those no other branch in the
+ * list contains. Branches on the same commit count once (the first one listed
+ * wins, so list the ones that are open in a folder first). `isAncestor(a, b)`
+ * is `git merge-base --is-ancestor a b`.
+ */
+export function separateLines<T extends { sha: string }>(branches: T[], isAncestor: (a: string, b: string) => boolean): T[] {
+  const unique = branches.filter((branch, i) => branches.findIndex((other) => other.sha === branch.sha) === i);
+  return unique.filter((branch) => !unique.some((other) => other.sha !== branch.sha && isAncestor(branch.sha, other.sha)));
 }
 
 /**

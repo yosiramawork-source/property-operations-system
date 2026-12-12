@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseWorktreeList, samePath, worktreeWithBranch } from '../git-worktrees.ts';
+import { parseWorktreeList, samePath, separateLines, worktreeWithBranch } from '../git-worktrees.ts';
 
 // Shaped like `git worktree list --porcelain` on the owner's Windows laptop:
 // paths with spaces, CRLF, a detached and a locked worktree.
@@ -65,4 +65,28 @@ test('git-worktrees: compares git paths with Node paths', () => {
   // Elsewhere case matters.
   assert.ok(!samePath('/home/a/Work', '/home/a/work', false));
   assert.ok(samePath('/home/a/work/', '/home/a/work', false));
+});
+
+// A tiny history: a -> b -> c (one line), and a -> d (a separate line).
+const PARENT: Record<string, string> = { b: 'a', c: 'b', d: 'a' };
+function isAncestor(x: string, y: string): boolean {
+  for (let at: string | undefined = y; at; at = PARENT[at]) if (at === x) return true;
+  return false;
+}
+
+test('git-worktrees: work that builds on other work is one line', () => {
+  // claude/spec holds b; claude/impl continued from it and holds c: send c only.
+  const lines = separateLines([{ name: 'claude/spec', sha: 'b' }, { name: 'claude/impl', sha: 'c' }], isAncestor);
+  assert.deepEqual(lines.map((l) => l.name), ['claude/impl']);
+});
+
+test('git-worktrees: work that went separate ways is two lines', () => {
+  const lines = separateLines([{ name: 'claude/impl', sha: 'c' }, { name: 'claude/other', sha: 'd' }], isAncestor);
+  assert.deepEqual(lines.map((l) => l.name), ['claude/impl', 'claude/other']);
+});
+
+test('git-worktrees: two branches on the same commit count once, first listed wins', () => {
+  const lines = separateLines([{ name: 'claude/open', sha: 'c' }, { name: 'claude/closed', sha: 'c' }, { name: 'claude/spec', sha: 'b' }], isAncestor);
+  assert.deepEqual(lines.map((l) => l.name), ['claude/open']);
+  assert.deepEqual(separateLines([], isAncestor), []);
 });

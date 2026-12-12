@@ -60,7 +60,7 @@ npm run verify                # typecheck + 294 tests against a real PostgreSQL 
 npm run push                  # owner: secret check + typecheck, then the work branch goes to main on GitHub
 ```
 
-`npm run push` also works from a Claude session folder (`.claude/worktrees/…`); see `docs/working-agreements.md`. In Windows PowerShell, if `npm` is refused with "running scripts is disabled", use `npm.cmd` instead of `npm`.
+The owner runs `npm run push` in the main project folder, on `main`, like a plain `git push`: it finds the work Claude sessions committed in their own folders (`.claude/worktrees/…`), checks it, and sends it; with nothing to send it catches up with GitHub like `git pull`. See `docs/working-agreements.md`. In Windows PowerShell, if `npm` is refused with "running scripts is disabled", use the Git Bash terminal or `npm.cmd`.
 
 Operator access is per person, not one shared secret:
 
