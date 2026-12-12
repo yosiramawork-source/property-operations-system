@@ -4,6 +4,15 @@ import type { Db } from './db.ts';
 import { newId } from '../../shared/ids.ts';
 
 const TENANT_TABLES = [
+  's3_lead_events',
+  's3_notifications',
+  's3_inquiry_checks',
+  's3_extractions',
+  's3_inquiries',
+  's3_leads',
+  's3_listings',
+  's3_listing_imports',
+  's3_reference_counters',
   's2_invoice_events',
   's2_invoice_matches',
   's2_invoice_checks',

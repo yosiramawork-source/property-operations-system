@@ -78,6 +78,8 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3 (tidak ada imp
 
 ## Task 2 — Skema, view kontrak, aktivasi S3
 
+> **Status:** Selesai 12 Desember 2026. Migrasi `014_s1_property_lookup_v1.sql` (view S1, `systems/s1-maintenance/context/schema.md` §14) dan `015_s3_leasing.sql` (sembilan tabel `s3_*`, constraint, indeks unik parsial). `eraseTenant` menghitung dan menghapus tabel `s3_*`. `npm run s3:enable -- --actor "<nama>" --emergency-phone "<nomor>"` menolak bila S1 belum aktif dan mengisi `maintenance_redirect_address` dengan alamat S1. Bila dijalankan lagi, perintah ini tidak mengubah apa pun, kecuali menambah pengirim portal yang belum ada (dicatat `s3.config_changed`). Validasi konfigurasi memakai Zod (`domain/config.ts`, dasar alert `s3_config_invalid`). Modul `s3-leasing` terdaftar di `src/systems/registry.ts`. Tes: `src/systems/s3-leasing/__tests__/setup-contract.test.ts` (6: tabel ada, kontrak view dan isolasi tenant, `s3:enable` dua kali, validasi konfigurasi, tujuh constraint, penghapusan tenant).
+
 - **Migrasi S1** (nomor berikutnya, perkiraan `014`): view `s1_property_lookup_v1` (`schema.md` §11). `systems/s1-maintenance/context/schema.md` ditambah bagian view ini.
 - **Migrasi S3** (perkiraan `015`): semua tabel di `schema.md` §2–§10, dengan constraint dan indeks unik parsial.
 - **Penghapusan tenant** (`src/platform/state/erasure.ts`) mencakup tabel `s3_*`, dengan urutan anak sebelum induk: `s3_lead_events`, `s3_notifications`, `s3_inquiry_checks`, `s3_extractions`, `s3_inquiries`, `s3_leads`, `s3_listings`, `s3_listing_imports`, `s3_reference_counters`. Caranya sama dengan S2. Platform yang menyebut nama tabel sistem adalah pola lama dari S2 dan tidak diubah di rencana ini.

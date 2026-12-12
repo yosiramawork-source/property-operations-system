@@ -266,7 +266,24 @@ Aturan untuk S1:
 - Perubahan bentuk view berarti membuat `s1_work_order_lookup_v2`. Versi 1 tetap ada sampai S2 pindah.
 - Tes kontrak di S2 (`setup-contract.test.ts`) gagal bila kolomnya hilang atau tipenya berubah, dan alert `s2_contract_broken` menyala di produksi.
 
-## 14. Rujukan
+## 14. View Kontrak untuk S3: `s1_property_lookup_v1`
+
+Migrasi 014 (12 Desember 2026, ADR-0014 butir 4). Inilah satu-satunya jalan S3 (leasing) membaca master properti S1. S3 memakainya untuk memvalidasi CSV unit kosong dan untuk mencocokkan unit yang disebut calon penyewa. Satu baris per baris `s1_properties`.
+
+| Kolom | Sumber |
+|---|---|
+| `tenant_id` | `s1_properties.tenant_id` |
+| `property_id` | `s1_properties.id` |
+| `label` | `s1_properties.label` |
+| `aliases` | `s1_properties.aliases` (kosong bila `NULL`) |
+| `unit_reference` | `s1_properties.unit_reference` |
+| `address_line1` | `s1_properties.address_line1` |
+| `city` | `s1_properties.city` |
+| `is_active` | `s1_properties.is_active` |
+
+Aturannya sama dengan §13. Perubahan bentuk berarti `s1_property_lookup_v2`. Tes kontrak S3 (`systems/s3-leasing` → `src/systems/s3-leasing/__tests__/setup-contract.test.ts`) memeriksa nama dan tipe kolom, dan alert `s3_contract_broken` menyala bila view berubah.
+
+## 15. Rujukan
 
 - Ruang lingkup: `prd.md`
 - Komponen: `architecture.md`
