@@ -186,6 +186,15 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3 (tidak ada imp
 
 ## Task 11 — Fase laptop (ADR-0009)
 
+> **Status:** Berjalan sejak 12 Desember 2026. Catatan sementara; laporan akhir di `docs/reports/s3-laptop-resilience.md` (belum ditulis).
+>
+> - **Portal = alias.** Pemilik menambahkan `<akun>+portal@gmail.com` sebagai alias "Send mail as". Probe ulang menunjukkan **"portal_plus: From kept"** dan Reply-To utuh; `+p001` tanpa alias tetap diganti Gmail. `s3:enable` dijalankan ulang → `portal_added`. Tidak perlu akun ketiga.
+> - **Email S3 sejauh ini: 48** dari target 100 (10 + gelombang 1 sebanyak 25 + 13 email chaos). Rekonsiliasi AC-7: event = inquiry di setiap pengecekan. 0 DLQ yang tersisa.
+> - **Gelombang 1** (seed `20261214`, 25 email, 17 calon penyewa portal): 24/25 sesuai harapan. Yang meleset: "does the rent include a parking space?" dengan keyakinan 0,7 < 0,8 → antrean `low_kind_confidence`. Kalimat itu ambigu (bisa penyewa lama); dicatat untuk tinjauan `kind_confidence_min` (design §16 D1). Waktu balas gelombang ini: **17/17 ≤ 2 menit**, median 37 s, p95 48 s, maks 52 s.
+> - **Chaos:** C6 (CSV kosong ditolak; data 8 hari → alert `s3_listings_stale` dan balasan tanpa fakta walau unit `matched`; impor ulang memulihkan), C5 (view S1 diganti nama → alert `s3_contract_broken`, run `FAILED_TERMINAL` `permanent`, tanpa balasan; view dikembalikan + `npm run dlq -- replay` → balasan berfakta), C9 (satu email ke S1 dan S3 → 1 event S1 dan 1 inquiry S3), C7 (10 email dalam 5 menit dari satu orang → semua ke lead yang sama, 0 balasan tambahan). C10, C11, C13, C14 tercakup gelombang (injection, kerusakan, portal tanpa Reply-To, email kosong).
+> - **Temuan lain:** alert platform `hitl_expired` (critical) menyala dari tugas S1/S2 lama, bukan S3.
+> - **Belum:** C1, C2, C3, C4, C8, C12, C15; sisa email sampai 100 ditambah email tulisan tangan; gelombang campuran S1+S2+S3 (AC-11); run kontinu 24 jam (dimulai 12 Desember malam, lihat bagian berikut); gladi VPS; laporan dan keputusan milestone; tinjauan pasangan perlakuan setara oleh pemilik.
+
 - Minimal 100 email dari simulator dalam gelombang, ditambah email yang ditulis manual (minimal satu per sesi).
 - Seluruh katalog chaos S3.
 - Satu gelombang campuran S1, S2, dan S3 di mailbox yang sama (AC-11).
