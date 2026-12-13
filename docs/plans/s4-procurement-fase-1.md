@@ -1,6 +1,6 @@
 # Rencana Implementasi S4 — Vendor Quotes & Purchase Orders (Fase 1)
 
-> **Status:** Disetujui pemilik 13 Desember 2026 (chat: "Setuju, mulai"). Gerbang 1–3 terpenuhi; gerbang 4 (mesin bebas dari S3) belum, jadi tes dengan database, migrasi, eval model, dan email belum dijalankan. Task 1 dan 2: kode dan dokumen selesai, bagian tanpa database lulus; menunggu gerbang 4. Task 3 dan 4 selesai bagian tanpa database dan tanpa model. Task 5 sampai 8: kode dan tes ditulis, tes database belum dijalankan. Task 9 sedang dikerjakan.
+> **Status:** Disetujui pemilik 13 Desember 2026 (chat: "Setuju, mulai"). Gerbang 1–3 terpenuhi; gerbang 4 (mesin bebas dari S3) belum, jadi tes dengan database, migrasi, eval model, dan email belum dijalankan. Task 1 dan 2: kode dan dokumen selesai, bagian tanpa database lulus; menunggu gerbang 4. Task 3 dan 4 selesai bagian tanpa database dan tanpa model. Task 5 sampai 9: kode dan tes ditulis, tes database belum dijalankan. Task 10 menunggu pekerjaan pemilik (alias Gmail dan token).
 > **Tanggal:** 13 Desember 2026
 > **Sistem:** `s4-procurement`
 > **Untuk:** pemilik proyek (persetujuan), lalu implementer
@@ -159,6 +159,10 @@ Fungsi tanpa database di `src/systems/s4-procurement/domain/`, sehingga sebagian
 - Runbook `docs/runbooks/s4-procurement-operations.md`: menyalakan S4 (termasuk memeriksa `currency`, `number_format`, dan `date_order` sama dengan S2), pekerjaan harian, alasan antrean, PO belum terkirim, PO tertahan, vendor tidak menjawab, vendor salah di S1, view rusak, alamat vendor salah, pantulan, LLM mati, SMTP mati, dan **versi final katalog chaos S4** (19 percobaan, `design.md` §13) beserta kueri rekonsiliasi AC-7 dan kueri audit AC-1.
 
 **Bukti:** tes alert dengan jam palsu (setiap alert menyala dan tidak menyala di sekitar ambangnya, AC-10); laporan mingguan dan metrik dari data uji; retensi 179 dan 181 hari, dan pesan RFQ `open` tidak dikosongkan.
+
+> **Status Task 9 (13 Desember 2026): kode selesai dan lolos typecheck; tes ditulis tetapi belum dijalankan** (butuh PostgreSQL). Berkas: `alerts.ts` (sepuluh alert; setiap ambang dibaca dari konfigurasi tenant), `report.ts` (angka mingguan PRD §8 berlabel SIMULATION tanpa "penghematan", metrik design §12 di `GET /internal/procurement/metrics`, dan retensi), `system.ts` (alert, laporan mingguan, dan retensi didaftarkan), runbook `docs/runbooks/s4-procurement-operations.md` dengan katalog chaos final 19 percobaan, kueri AC-7, dan kueri AC-1. Tes: `__tests__/alerts.test.ts` (4 tes, jam palsu di kedua sisi setiap ambang), `__tests__/report.test.ts` (2 tes). Temuan dan keputusan:
+> - **Berkas lampiran dipakai bersama.** Penyimpanan platform menamai berkas menurut checksum, jadi PDF yang sama di S1, S2, dan S4 adalah satu berkas. Retensi S4 menghapus berkas hanya bila tidak ada baris lain di S1, S2, atau S4 yang masih menunjuknya. Retensi S2 belum punya penjaga ini: S2 bisa menghapus PDF yang masih dipakai pesan S4. Akibatnya kecil (tautan "open the original PDF" di S4 menulis "the stored document is gone"; teks PDF sudah tersimpan di S4), tetapi dicatat sebagai tindak lanjut di luar S4.
+> - `design.md` §12 menyebut `npm run alerts`; perintah yang ada adalah `node scripts/alerts.ts` (juga dijalankan `npm run session` setiap 15 menit). Design diperbaiki.
 
 ## Task 10 — Bukti alamat pengirim dan simulator vendor
 

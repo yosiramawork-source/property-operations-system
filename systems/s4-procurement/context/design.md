@@ -441,7 +441,7 @@ Pola ADR-0008: dirender server, tanpa JavaScript, setiap form memanggil fungsi a
 
 **Metrik minimum:** `s4_rfqs_total` (per status), `s4_vendor_response_ratio`, `s4_time_to_second_quote_hours`, `s4_quotes_auto_recorded_ratio`, `s4_review_open`, `s4_review_oldest_hours`, `s4_pos_total` (per status), `s4_reply_processing_seconds`, `s4_reminders_sent`, `s4_llm_cost_usd`.
 
-**Alert S4** (direncanakan di `src/systems/s4-procurement/alerts.ts`, lewat `npm run alerts`):
+**Alert S4** (di `src/systems/s4-procurement/alerts.ts`, lewat `node scripts/alerts.ts`, yang juga dijalankan `npm run session` setiap 15 menit):
 
 | Alert | Kondisi | Tingkat |
 |---|---|---|

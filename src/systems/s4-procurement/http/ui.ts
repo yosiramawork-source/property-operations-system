@@ -15,6 +15,7 @@ import { readOpenWorkOrders, readVendors, readWorkOrder } from '../state/contrac
 import { comparable, currentListVersion, loadPo, quotesOf } from '../state/orders.ts';
 import { invitationsOf, loadRfq } from '../state/rfqs.ts';
 import { inviteData, poIssueData } from '../steps/email.ts';
+import { s4Metrics } from '../report.ts';
 import { S4_SYSTEM_KEY } from '../system-key.ts';
 import {
   answer,
@@ -559,6 +560,9 @@ export function registerS4Http(app: express.Express, deps: ServerDeps): void {
   });
 
   // The internal JSON API: the same actions as the forms (ADR-0008).
+  app.get('/internal/procurement/metrics', async (_request, response) => {
+    response.json({ system: S4_SYSTEM_KEY, tenant_id: deps.config.tenantId, metrics: await s4Metrics(deps.db, deps.config.tenantId) });
+  });
   app.get('/internal/procurement/rfqs', async (request, response) => {
     const status = typeof request.query.status === 'string' ? request.query.status : null;
     const rows = await deps.db.query(
