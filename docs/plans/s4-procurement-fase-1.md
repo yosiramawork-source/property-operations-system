@@ -1,6 +1,6 @@
 # Rencana Implementasi S4 — Vendor Quotes & Purchase Orders (Fase 1)
 
-> **Status:** Disetujui pemilik 13 Desember 2026 (chat: "Setuju, mulai"). Gerbang 1–3 terpenuhi; gerbang 4 (mesin bebas dari S3) belum, jadi tes dengan database, migrasi, eval model, dan email belum dijalankan. Task 1 dan 2: kode dan dokumen selesai, bagian tanpa database lulus; menunggu gerbang 4. Task 3 dan 4 selesai bagian tanpa database dan tanpa model. Task 5 dan 6: kode dan tes ditulis, tes database belum dijalankan. Task 7 sedang dikerjakan.
+> **Status:** Disetujui pemilik 13 Desember 2026 (chat: "Setuju, mulai"). Gerbang 1–3 terpenuhi; gerbang 4 (mesin bebas dari S3) belum, jadi tes dengan database, migrasi, eval model, dan email belum dijalankan. Task 1 dan 2: kode dan dokumen selesai, bagian tanpa database lulus; menunggu gerbang 4. Task 3 dan 4 selesai bagian tanpa database dan tanpa model. Task 5, 6, dan 7: kode dan tes ditulis, tes database belum dijalankan. Task 8 sedang dikerjakan.
 > **Tanggal:** 13 Desember 2026
 > **Sistem:** `s4-procurement`
 > **Untuk:** pemilik proyek (persetujuan), lalu implementer
@@ -134,6 +134,12 @@ Fungsi tanpa database di `src/systems/s4-procurement/domain/`, sehingga sebagian
 - Persetujuan ditolak bila ada pesan vendor itu yang belum selesai, penawaran asalnya sudah tidak aktif, S1 tidak sah, vendor tidak aktif atau alamatnya tidak terdaftar lagi, atau token bootstrap.
 
 **Bukti:** tes integrasi: tombol setujui 5× dan dua orang memilih vendor berbeda bersamaan → 1 PO, 1 email (AC-1); dua worker untuk satu PO → 1 email; matriks persetujuan lewat aksi (AC-3); baca balik isi PO terkirim = data tersimpan (AC-3); work order ditugaskan atau ditutup di S1 antara persetujuan dan kirim → PO ditahan, tidak terkirim (AC-9); koreksi harga vendor saat menunggu persetujuan → persetujuan ditolak; PO dibatalkan lalu PO baru ke vendor yang sama → email kedua benar-benar terkirim; membatalkan saat run kirim `EXECUTING` → ditolak, coba lagi; kabar penutupan hanya untuk undangan yang berhak; RFQ `completed` kembali `open` saat PO diterima lalu dibatalkan.
+
+> **Status Task 7 (13 Desember 2026): kode selesai dan lolos typecheck; tes database ditulis tetapi belum dijalankan** (mesin belum dinyatakan bebas). Berkas: `state/orders.ts` (aksi `selectQuote`, `approvePo`, `answerPo`, `cancelPo`, `cancelRfq`, `notifyClosed`, `markMismatchHandled`, satu transaksi masing-masing) dan `steps/email.ts` (template `po_issue`, `po_cancel`, `rfq_closed`, dan penahanan PO di langkah `recheck`). Tes: `__tests__/orders.test.ts` (11 tes, semua bukti di atas); pembantu bersama `__tests__/flow.ts` juga dipakai tes Task 6. Catatan:
+> - **PO ditahan** memakai tugas HITL di langkah `recheck`. `approve` membaca S1 lagi dan menahan lagi dengan tugas baru bila S1 masih menolak; `reject` membatalkan PO. Tombol batalkan di halaman PO menjawab tugas itu dengan `reject`, jadi tidak ada tugas yang tertinggal.
+> - **Kabar penutupan** punya satu run per penutupan (`<rfq_id>#closed#<waktu tutup>`). Bila RFQ dibuka lagi lalu ditutup lagi, tombolnya bekerja lagi, tetapi vendor yang sudah dikabari tidak dikabari dua kali (satu baris notifikasi per undangan).
+> - **Pesan vendor yang dinilai "bukan penawaran"** kini mengakhiri run dengan `REJECTED`, untuk `handled` maupun `dismissed`, sesuai tabel `design.md` §1.5.
+> - Mencatat jawaban vendor, membatalkan, dan "sudah ditangani" butuh peran `coordinator` atau `admin`. Token bootstrap hanya dilarang memilih dan menyetujui (aturan §1.6).
 
 ## Task 8 — Halaman `/ui`
 

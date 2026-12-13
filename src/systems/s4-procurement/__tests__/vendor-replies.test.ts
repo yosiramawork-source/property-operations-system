@@ -1,26 +1,16 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, test } from 'node:test';
-import type { InboundEmail } from '../../../platform/adapters/email/normalize.ts';
-import { routeEmail } from '../../../platform/adapters/email/router.ts';
-import { FakeMailSender } from '../../../platform/adapters/email/smtp-sender.ts';
 import { decideTask } from '../../../platform/hitl/service.ts';
 import { FakeLlmProvider, type LlmRequest } from '../../../platform/llm/types.ts';
 import { replayDlq } from '../../../platform/orchestration/dlq.ts';
-import { runOnce } from '../../../platform/orchestration/worker.ts';
-import { emailHandlersOf, pipelinesOf } from '../../../platform/system-module.ts';
 import { resetDb, testDb } from '../../../platform/state/__tests__/test-db.ts';
 import type { Db } from '../../../platform/state/db.ts';
 import { TransientError } from '../../../shared/errors.ts';
 import { buildPdf, linesToPdf } from '../../../dev/pdf-writer.ts';
-import { SYSTEMS } from '../../registry.ts';
-import { loadS4Config } from '../domain/config.ts';
-import type { VendorReplyExtraction } from '../domain/extraction-schema.ts';
-import { ownAddresses } from '../state/own-addresses.ts';
 import { recordQuote } from '../state/quotes.ts';
-import { createRfqDraft, sendRfq } from '../state/rfqs.ts';
 import { unreconciledEmails } from '../steps/decide.ts';
-import { S1_ADDRESS, S2_ADDRESS, S4_ADDRESS, addOpenWorkOrder, s4TestConfig, seedS4 } from './harness.ts';
+import { BUDI, COOLAIR, QUOTE_TEXT, SPARK, attachment, flow, openRfq as openFlowRfq, quote, vendorEmail } from './flow.ts';
+import { S1_ADDRESS, S2_ADDRESS, S4_ADDRESS } from './harness.ts';
 
 const TENANT = 'tnt_s4reply';
 let db: Db;
@@ -34,109 +24,8 @@ afterEach(async () => {
   await db.close();
 });
 
-const BUDI = 'quotes@budiplumbing.example';
-const SPARK = 'quotes@spark.example';
-const COOLAIR = 'quotes@coolair.example';
-
-type Invite = { id: string; code: string; messageId: string };
-type Opened = { rfqId: string; code: string; invites: Record<string, Invite> };
-
-/** The model's answer: a perfect copy of a quote unless told otherwise. */
-function quote(overrides: Partial<VendorReplyExtraction> = {}): string {
-  const value: VendorReplyExtraction = {
-    message_kind: 'quote',
-    total_as_written: '450.00',
-    subtotal_as_written: null,
-    tax_as_written: null,
-    lines: [],
-    currency_as_written: 'USD',
-    tax_statement_as_written: 'including GST',
-    price_condition_as_written: null,
-    available_from_as_written: null,
-    valid_until_as_written: null,
-    confidence: { message_kind: 0.95 },
-    ...overrides,
-  };
-  return JSON.stringify(value);
-}
-
-const QUOTE_TEXT = 'Hi,\n\nOur price for the cartridge replacement is USD 450.00 including GST.\n\nRegards,\nBudi';
-
-let counter = 0;
-function vendorEmail(input: { from?: string; to?: string[]; subject?: string | null; text?: string | null; inReplyTo?: string | null; messageId?: string; attachments?: InboundEmail['attachments']; date?: Date } = {}): InboundEmail {
-  counter += 1;
-  return {
-    messageId: input.messageId ?? `reply.${counter}.${Date.now()}@vendor.example`,
-    from: { address: input.from ?? BUDI, name: null },
-    to: (input.to ?? [S4_ADDRESS]).map((address) => ({ address, name: null })),
-    subject: input.subject === undefined ? 'Re: Request for quote' : input.subject,
-    date: input.date ?? new Date(),
-    text: input.text === undefined ? QUOTE_TEXT : input.text,
-    html: null,
-    inReplyTo: input.inReplyTo === undefined ? null : input.inReplyTo,
-    references: [],
-    autoSubmitted: null,
-    precedence: null,
-    listId: null,
-    contentType: null,
-    attachments: input.attachments ?? [],
-  };
-}
-
-function attachment(content: Buffer, filename: string, mimeType = 'application/pdf'): InboundEmail['attachments'][number] {
-  return { filename, mimeType, bytes: content.length, checksumSha256: createHash('sha256').update(content).digest('hex'), content };
-}
-
-function harness(llm: FakeLlmProvider = new FakeLlmProvider([quote()])) {
-  const config = s4TestConfig(TENANT);
-  const mail = new FakeMailSender();
-  return {
-    llm,
-    mail,
-    send: (email: InboundEmail) => routeEmail({ db, config }, email, emailHandlersOf(SYSTEMS)),
-    async drain() {
-      for (let round = 0; round < 10; round += 1) {
-        const outcomes = await runOnce({ db, config, llm, mail }, pipelinesOf(SYSTEMS), { limit: 20 });
-        if (outcomes.length === 0) return;
-      }
-      throw new Error('pipeline did not settle');
-    },
-  };
-}
-
-/** A sent request for quotes to Budi, Spark and Coolair, with the Message-ID of each invitation. */
-async function openRfq(): Promise<Opened> {
-  const { propertyId } = await seedS4(db, TENANT, { fromAlias: true });
-  const { workOrderId } = await addOpenWorkOrder(db, TENANT, { propertyId });
-  const vendors = await db.query<{ vendor_id: string; name: string }>('SELECT vendor_id, name FROM s2_vendor_lookup_v1 WHERE tenant_id = $1', [TENANT]);
-  const id = (name: string) => vendors.find((v) => v.name === name)!.vendor_id;
-  const created = await createRfqDraft(db, {
-    tenantId: TENANT,
-    workOrderId,
-    scope: 'Replace the kitchen mixer tap cartridge; the tap drips under the sink.',
-    vendors: [
-      { vendorId: id('Budi Plumbing Services'), email: BUDI },
-      { vendorId: id('Spark Electrical Pty Ltd'), email: SPARK },
-      { vendorId: id('Coolair HVAC'), email: COOLAIR },
-    ],
-    actor: 'Sari (tok_sari)',
-    ownAddresses: await ownAddresses(db, [S1_ADDRESS]),
-  });
-  assert.equal(created.ok, true, JSON.stringify(created));
-  const { rfqId, code } = created as { rfqId: string; code: string };
-  const sent = await sendRfq(db, { tenantId: TENANT, rfqId, deadlineHours: 72, actor: 'Sari (tok_sari)', config: await loadS4Config(db, TENANT) });
-  assert.equal(sent.ok, true);
-  const h = harness(new FakeLlmProvider([]));
-  await h.drain();
-  const rows = await db.query<{ id: string; code: string; vendor_email: string }>('SELECT id, code, vendor_email FROM s4_rfq_vendors WHERE rfq_id = $1', [rfqId]);
-  const invites: Record<string, Invite> = {};
-  for (const row of rows) {
-    const mail = h.mail.sent.find((m) => m.to === row.vendor_email);
-    assert.ok(mail, `invitation to ${row.vendor_email} was sent`);
-    invites[row.vendor_email] = { id: row.id, code: row.code, messageId: `<${mail.messageId}>` };
-  }
-  return { rfqId, code, invites };
-}
+const harness = (llm?: FakeLlmProvider) => flow(db, TENANT, llm);
+const openRfq = () => openFlowRfq(db, TENANT);
 
 async function messages(): Promise<{ id: string; status: string; review_reasons: string[]; rfq_vendor_id: string | null; sender_verified: boolean; is_late: boolean }[]> {
   return db.query('SELECT id, status, review_reasons, rfq_vendor_id, sender_verified, is_late FROM s4_messages WHERE tenant_id = $1 ORDER BY received_at, created_at, id', [TENANT]);

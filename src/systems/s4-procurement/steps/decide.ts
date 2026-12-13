@@ -233,8 +233,10 @@ async function applyReject(ctx: StepContext, message: MessageRow, payload: Messa
       [tenantId, message.id, status, reason, payload.note ?? null, decidedBy, payload.rfq_vendor_id ?? null],
     );
   });
-  if (status === 'dismissed') return { kind: 'reject', reason: 'hitl_rejected', output: { final: status, reason_code: reason } };
-  return readBack(ctx, message.id, status);
+  // Design §1.5: "a person says it is not a quote" ends the run REJECTED, for handled and dismissed alike.
+  const check = await loadMessage(ctx.db, tenantId, message.id);
+  if (check?.status !== status) throw new PermanentError(`read-back failed for message ${message.id}: ${check?.status ?? 'missing'}, expected ${status}`);
+  return { kind: 'reject', reason: 'hitl_rejected', output: { final: status, reason_code: reason } };
 }
 
 /**
@@ -284,7 +286,7 @@ export const resolveDecisionStep: Step = {
     const shape = decisionShapeProblem({ decision: task.decision, payload });
     if (shape) throw new BusinessRuleError(shape);
     if (message.status === 'recorded') return readBack(ctx, message.id, 'recorded');
-    if (message.status === 'handled' || message.status === 'dismissed') return { kind: 'done', output: { final: message.status } };
+    if (message.status === 'handled' || message.status === 'dismissed') return { kind: 'reject', reason: 'hitl_rejected', output: { final: message.status } };
     await addS4Event(ctx.db, { tenantId, messageId: message.id, rfqVendorId: message.rfq_vendor_id, eventType: 'message_decided', actorType: 'human', actorId: decidedBy, reason: task.decision, payload });
 
     if (task.decision === 'reject') {
@@ -361,4 +363,3 @@ export async function unreconciledEmails(db: Db, tenantId: string): Promise<{ ev
   return rows[0]!;
 }
 
-export { loadMessage };
