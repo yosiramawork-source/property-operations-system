@@ -2,6 +2,7 @@
  * Money as integers (context/schema.md §1.5, S2 rules §1). The model copies an
  * amount exactly as written; this code turns it into minor units, or refuses.
  * No floating point anywhere: digits are joined as strings and read as BigInt.
+ * Moved from S2 for S4 (ADR-0017 item 5); behaviour unchanged.
  */
 
 /** ISO 4217 minor-unit exponents for the currencies a tenant can be configured with. */

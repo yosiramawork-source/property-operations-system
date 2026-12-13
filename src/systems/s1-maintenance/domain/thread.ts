@@ -1,6 +1,8 @@
 import type { Db } from '../../../platform/state/db.ts';
 import type { InboundEmail } from '../../../platform/adapters/email/normalize.ts';
 import { normalizeMessageId } from '../../../platform/adapters/email/normalize.ts';
+import { findNotificationsByMessageIds } from '../../../platform/notifications/send-once.ts';
+import { S1_NOTIFICATIONS } from '../services/notification-service.ts';
 
 export type ThreadResolution = {
   requestId: string;
@@ -27,13 +29,9 @@ export async function resolveThread(
 
   for (const candidate of candidates) {
     if (!candidate.messageId) continue;
-    const notification = await db.query<{ request_id: string }>(
-      `SELECT request_id FROM s1_notifications
-        WHERE tenant_id = $1 AND provider_message_id = $2
-        LIMIT 1`,
-      [tenantId, candidate.messageId],
-    );
-    if (notification[0]) return { requestId: notification[0].request_id, via: 'notification' };
+    // The Message-ID lookup is the platform's (ADR-0017 item 6); the order of the clues is S1's.
+    const notification = await findNotificationsByMessageIds(db, S1_NOTIFICATIONS, tenantId, [candidate.messageId]);
+    if (notification[0]) return { requestId: notification[0].ownerId, via: 'notification' };
 
     // An earlier follow-up carries the request id in its payload. The email
     // that *opened* a request does not (the request did not exist yet), so that

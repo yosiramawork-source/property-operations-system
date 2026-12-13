@@ -4,7 +4,7 @@ import type { Step, StepContext } from '../../../platform/orchestration/types.ts
 import { PermanentError } from '../../../shared/errors.ts';
 import { newId } from '../../../shared/ids.ts';
 import type { TextStatus } from '../domain/checks.ts';
-import { readBodyText, readPdfText } from '../documents/pdf-text.ts';
+import { readBodyText, readPdfText } from '../../../platform/documents/pdf-text.ts';
 import { addInvoiceEvent } from '../state/invoices.ts';
 import type { S2EventPayload } from './ingest-email.ts';
 

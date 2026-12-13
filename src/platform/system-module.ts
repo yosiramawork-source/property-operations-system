@@ -59,6 +59,14 @@ export function assertSystems(systems: readonly SystemModule[]): void {
   }
 }
 
+/** A declared notification table with the system it belongs to, for platform alerts. */
+export type SystemNotificationTable = { systemKey: string; table: NotificationTable };
+
+/** Every notification table the systems declare: what `notification_failure_rate` reads (ADR-0017 item 1). */
+export function notificationTablesOf(systems: readonly SystemModule[]): SystemNotificationTable[] {
+  return systems.flatMap((system) => (system.notificationTables ?? []).map((table) => ({ systemKey: system.key, table })));
+}
+
 export function pipelinesOf(systems: readonly SystemModule[]): Pipeline[] {
   return systems.flatMap((system) => [...system.pipelines]);
 }

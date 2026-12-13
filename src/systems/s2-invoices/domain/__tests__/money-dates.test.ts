@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { csvCell } from '../csv-export.ts';
-import { parseInvoiceDate } from '../dates.ts';
-import { formatMinor, lineProductMatches, parseAmount, resolveCurrency } from '../money.ts';
-import { containsWritten, containsWrittenAmount, findMrReferences, normalizeInvoiceNumber, normalizeVendorName } from '../normalize.ts';
+import { parseInvoiceDate } from '../../../../shared/dates.ts';
+import { formatMinor, lineProductMatches, parseAmount, resolveCurrency } from '../../../../shared/money.ts';
+import { normalizeVendorName } from '../../../../shared/vendor-name.ts';
+import { containsWritten, containsWrittenAmount } from '../../../../shared/written.ts';
+import { findMrReferences, normalizeInvoiceNumber } from '../normalize.ts';
 
 const US = { decimal: '.', group: ',' } as const;
 const EU = { decimal: ',', group: '.' } as const;

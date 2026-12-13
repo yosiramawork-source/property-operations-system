@@ -18,7 +18,7 @@ import { loadConfig } from '../src/platform/config.ts';
 import { createProvider } from '../src/platform/llm/index.ts';
 import { parseCsv } from '../src/shared/csv.ts';
 import { renderInvoice, type InvoiceSpec } from '../src/dev/invoice-render.ts';
-import { readBodyText, readPdfText } from '../src/systems/s2-invoices/documents/pdf-text.ts';
+import { readBodyText, readPdfText } from '../src/platform/documents/pdf-text.ts';
 import { parseS2Config } from '../src/systems/s2-invoices/domain/config.ts';
 import {
   evaluateChecks,
@@ -29,7 +29,8 @@ import {
   type WorkOrderRow,
 } from '../src/systems/s2-invoices/domain/checks.ts';
 import { validateInvoiceExtraction, type InvoiceExtraction } from '../src/systems/s2-invoices/domain/extraction-schema.ts';
-import { findMrReferences, normalizeInvoiceNumber, normalizeVendorName } from '../src/systems/s2-invoices/domain/normalize.ts';
+import { normalizeVendorName } from '../src/shared/vendor-name.ts';
+import { findMrReferences, normalizeInvoiceNumber } from '../src/systems/s2-invoices/domain/normalize.ts';
 import {
   INVOICE_PROMPT_VERSION,
   INVOICE_SYSTEM_PROMPT,

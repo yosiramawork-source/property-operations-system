@@ -2,7 +2,7 @@ import { unlink } from 'node:fs/promises';
 import path from 'node:path';
 import type { Db } from '../../platform/state/db.ts';
 import { parseS2Config } from './domain/config.ts';
-import { exponentOf, formatMinor } from './domain/money.ts';
+import { exponentOf, formatMinor } from '../../shared/money.ts';
 import { S2_SYSTEM_KEY } from './system-key.ts';
 
 /** S2's numbers for a window (PRD §7). Numbers only; reading them is a separate step. */

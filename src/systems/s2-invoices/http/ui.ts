@@ -6,7 +6,7 @@ import { authOf, type ServerDeps } from '../../../platform/http/server.ts';
 import { expireOverdue } from '../../../platform/hitl/service.ts';
 import { loadS2Config } from '../domain/config.ts';
 import { REJECT_REASON_CODES } from '../domain/decision.ts';
-import { exponentOf, formatMinor, parseAmount } from '../domain/money.ts';
+import { exponentOf, formatMinor, parseAmount } from '../../../shared/money.ts';
 import { toNumber, type InvoiceRow } from '../state/invoices.ts';
 import { createExportBatch, decideInvoice, exportCsv, openTaskOf, rejectMatched } from './actions.ts';
 

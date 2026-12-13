@@ -1,7 +1,7 @@
 import { newId } from '../../../shared/ids.ts';
 import type { Db } from '../../../platform/state/db.ts';
 import type { CheckResult, InvoiceFields, VendorRef, WorkOrderRow } from '../domain/checks.ts';
-import { normalizeVendorName } from '../domain/normalize.ts';
+import { normalizeVendorName } from '../../../shared/vendor-name.ts';
 
 export type InvoiceStatus = 'received' | 'needs_review' | 'matched' | 'exported' | 'duplicate' | 'rejected';
 

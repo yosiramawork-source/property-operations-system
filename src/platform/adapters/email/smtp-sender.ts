@@ -14,6 +14,12 @@ export type OutboundMail = {
    * answer goes to the mailbox's base address, which belongs to S1.
    */
   replyTo?: string;
+  /**
+   * The sender, when it is not SMTP_FROM (ADR-0018 item 4). Gmail keeps it
+   * only for an address registered as a "Send mail as" alias of the account;
+   * otherwise Gmail writes the account address instead.
+   */
+  from?: string;
 };
 
 export type SendResult = { providerMessageId: string | null };
@@ -62,7 +68,7 @@ export function createSmtpSender(config: SmtpConfig): MailSender {
     async send(mail: OutboundMail): Promise<SendResult> {
       try {
         const info = await transport.sendMail({
-          from: config.from,
+          from: mail.from ?? config.from,
           to: mail.to,
           subject: mail.subject,
           text: mail.text,

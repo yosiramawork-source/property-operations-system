@@ -1,4 +1,5 @@
 import { normalizeMessageId } from '../../../platform/adapters/email/normalize.ts';
+import { findNotificationsByMessageIds } from '../../../platform/notifications/send-once.ts';
 import type { Db, Queryable } from '../../../platform/state/db.ts';
 import { PermanentError } from '../../../shared/errors.ts';
 import { newId } from '../../../shared/ids.ts';
@@ -6,6 +7,7 @@ import type { CheckResult, IdentityHint } from '../domain/checks.ts';
 import { normalizeEmail, normalizeName, phoneKey } from '../domain/identity.ts';
 import type { ListingRef, PropertyRef } from '../domain/listing-match.ts';
 import type { ListingSnapshot } from '../domain/templates.ts';
+import { S3_NOTIFICATIONS } from './notifications-table.ts';
 import { readProperties } from './property-lookup.ts';
 
 export type InquiryStatus = 'received' | 'needs_review' | 'attached' | 'not_a_lead';
@@ -171,6 +173,21 @@ export async function threadIds(db: Queryable, inquiry: InquiryRow): Promise<str
 }
 
 /**
+ * The lead of the newest of our lead replies this email answers, with that
+ * lead's status; `null` when it answers none. The Message-ID lookup is the
+ * platform's (ADR-0017 item 6); which lead it means is S3's.
+ */
+export async function threadLead(db: Queryable, tenantId: string, ids: readonly string[]): Promise<{ lead_id: string; status: string } | null> {
+  for (const sent of await findNotificationsByMessageIds(db, S3_NOTIFICATIONS, tenantId, ids)) {
+    const leadId = sent.extra['lead_id'];
+    if (!leadId) continue;
+    const lead = await db.query<{ status: string }>('SELECT status FROM s3_leads WHERE tenant_id = $1 AND id = $2', [tenantId, leadId]);
+    if (lead[0]) return { lead_id: leadId, status: lead[0].status };
+  }
+  return null;
+}
+
+/**
  * Which lead this email belongs to, as the data says now (design §7): a thread
  * to one of our replies, else an open lead with the same reply address, else a
  * new one. The lead is decided for good, under a lock, when it is recorded.
@@ -178,13 +195,8 @@ export async function threadIds(db: Queryable, inquiry: InquiryRow): Promise<str
 export async function identityHint(db: Queryable, tenantId: string, inquiry: InquiryRow, replyTarget: string | null): Promise<IdentityHint> {
   const ids = await threadIds(db, inquiry);
   if (ids.length > 0) {
-    const thread = await db.query<{ lead_id: string; status: string }>(
-      `SELECT n.lead_id, l.status FROM s3_notifications n JOIN s3_leads l ON l.id = n.lead_id AND l.tenant_id = n.tenant_id
-        WHERE n.tenant_id = $1 AND n.provider_message_id = ANY($2::text[]) AND n.lead_id IS NOT NULL
-        ORDER BY n.created_at DESC LIMIT 1`,
-      [tenantId, ids],
-    );
-    if (thread[0] && ['new', 'contacted', 'viewing_scheduled', 'applied'].includes(thread[0].status)) return { reason: 'thread', leadId: thread[0].lead_id };
+    const thread = await threadLead(db, tenantId, ids);
+    if (thread && ['new', 'contacted', 'viewing_scheduled', 'applied'].includes(thread.status)) return { reason: 'thread', leadId: thread.lead_id };
   }
   const contact = normalizeEmail(replyTarget);
   if (contact) {

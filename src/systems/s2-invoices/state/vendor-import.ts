@@ -3,7 +3,7 @@ import { newId } from '../../../shared/ids.ts';
 import { collapseWhitespace } from '../../../shared/text.ts';
 import type { Db } from '../../../platform/state/db.ts';
 import { writeAudit } from '../../../platform/tenancy/tenant-context.ts';
-import { normalizeVendorName } from '../domain/normalize.ts';
+import { normalizeVendorName } from '../../../shared/vendor-name.ts';
 
 /**
  * Loads a tenant's vendor master from CSV (S2 rules §6.2: the master changes

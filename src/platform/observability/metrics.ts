@@ -1,3 +1,4 @@
+import type { NotificationTable } from '../notifications/send-once.ts';
 import type { Db } from '../state/db.ts';
 import { lastBeat } from '../orchestration/heartbeat.ts';
 import { MAILBOX_UNREACHABLE_MINUTES, POLLER_STALE_MINUTES, pollerStatus } from './poller-status.ts';
@@ -83,11 +84,20 @@ export async function kpi(
 
 export type Alert = { code: string; severity: 'warn' | 'critical'; detail: string };
 
+export type AlertOptions = {
+  /**
+   * The notification tables the registered systems declare
+   * (`notificationTablesOf(SYSTEMS)`). The platform does not import systems,
+   * so the caller passes them in; without them no failed-email rate is computed.
+   */
+  notificationTables?: readonly { systemKey: string; table: NotificationTable }[];
+};
+
 /**
  * The four alerts required by systems/s1-maintenance/context/design.md §10,
  * plus the platform ones: unresolved DLQ items and a stale worker.
  */
-export async function checkAlerts(db: Db, now: Date = new Date()): Promise<Alert[]> {
+export async function checkAlerts(db: Db, now: Date = new Date(), options: AlertOptions = {}): Promise<Alert[]> {
   const alerts: Alert[] = [];
 
   const properties = await db.query<{ count: string }>(
@@ -117,19 +127,27 @@ export async function checkAlerts(db: Db, now: Date = new Date()): Promise<Alert
     });
   }
 
-  const notifications = await db.query<{ attempts: string; failures: string }>(
-    `SELECT count(*)::text AS attempts,
-            count(*) FILTER (WHERE status IN ('failed','undeliverable'))::text AS failures
-       FROM s1_notifications
-      WHERE created_at >= now() - interval '1 hour'`,
-  );
-  const attempts = Number(notifications[0]!.attempts);
-  const failures = Number(notifications[0]!.failures);
-  if (attempts >= 10 && failures / attempts > 0.05) {
+  // Every system's outgoing email, not only S1's (ADR-0017 item 1): until
+  // 13 December 2026 a mass failure of S3 replies raised nothing. The rate is
+  // per system, with the same threshold; one alert names every system over it.
+  const failing: string[] = [];
+  for (const { systemKey, table } of options.notificationTables ?? []) {
+    const notifications = await db.query<{ attempts: string; failures: string }>(
+      `SELECT count(*)::text AS attempts,
+              count(*) FILTER (WHERE status IN ('failed','undeliverable'))::text AS failures
+         FROM ${table.table}
+        WHERE created_at >= $1::timestamptz - interval '1 hour'`,
+      [now],
+    );
+    const attempts = Number(notifications[0]!.attempts);
+    const failures = Number(notifications[0]!.failures);
+    if (attempts >= 10 && failures / attempts > 0.05) failing.push(`${systemKey}: ${failures}/${attempts}`);
+  }
+  if (failing.length > 0) {
     alerts.push({
       code: 'notification_failure_rate',
       severity: 'critical',
-      detail: `${failures}/${attempts} notifications failed in the last hour`,
+      detail: `notifications failed in the last hour (${failing.join('; ')})`,
     });
   }
 
@@ -188,11 +206,13 @@ export async function checkAlerts(db: Db, now: Date = new Date()): Promise<Alert
     });
   }
 
-  // Layer 3: work is waiting and nobody is picking it up.
+  // Layer 3: work is waiting and nobody is picking it up. A run that sleeps on
+  // purpose until `resume_at` (an S4 reminder, days ahead) is not waiting yet
+  // (ADR-0017 item 7); it counts from the moment it is due.
   const pending = await db.query<{ count: string }>(
     `SELECT count(*)::text AS count FROM workflow_runs
       WHERE status IN ('RECEIVED','READY')
-        AND created_at < $1::timestamptz - interval '2 minutes'`,
+        AND COALESCE(resume_at, created_at) < $1::timestamptz - interval '2 minutes'`,
     [now],
   );
   const pendingCount = Number(pending[0]!.count);

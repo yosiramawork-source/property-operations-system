@@ -30,6 +30,8 @@ Jika terjadi konflik antara dokumen ini dan `rules.md`, `rules.md` menang.
 │  │  ├─ hitl/               # pembuatan & keputusan tugas manusia
 │  │  ├─ observability/      # logger, tracer, metrik, alert
 │  │  ├─ storage/            # penyimpanan lampiran di luar database (ADR-0011)
+│  │  ├─ documents/          # pembaca teks PDF bersama (ADR-0017 butir 5)
+│  │  ├─ notifications/      # email keluar sekali saja, pencarian kiriman dari Message-ID (ADR-0014, ADR-0017)
 │  │  ├─ llm/                # router model, validasi output, cost ledger
 │  │  └─ system-module.ts    # bentuk modul sistem yang dibaca worker, poller, server
 │  ├─ systems/
@@ -39,7 +41,8 @@ Jika terjadi konflik antara dokumen ini dan `rules.md`, `rules.md` menang.
 │  │     ├─ domain/          # aturan bisnis & state machine
 │  │     ├─ steps/           # langkah orkestrasi
 │  │     └─ __tests__/
-│  └─ shared/                # tipe & util lintas, tanpa dependensi ke systems/*
+│  └─ shared/                # tipe & util lintas, tanpa dependensi ke systems/*: teks, ID, error, CSV,
+│                            # uang, tanggal tertulis, nama vendor, "benar-benar tertulis", hitungan (ADR-0017)
 ├─ migrations/               # SQL migrasi berurutan (001–011)
 ├─ scripts/                  # utilitas dev & operasi (worker, poller, migrate, demo, eval)
 ├─ fixtures/                 # email contoh + golden dataset untuk evaluasi
@@ -223,6 +226,8 @@ Aturan waktu: tugas HITL kedaluwarsa setelah batas yang disepakati per tenant; s
 Lapis 4 adalah yang paling penting dan paling sering dilupakan; keberadaannya adalah alasan utama sistem ini punya nilai.
 
 Alert platform `hitl_expired` (critical, sejak 19 November 2026): ada run `EXPIRED`, artinya tugas manusia habis waktunya dan tidak ada yang menangani. Sebelumnya run itu berhenti diam-diam. Jalan keluarnya tanpa SQL: `npm run hitl -- expired` untuk melihat, `npm run hitl -- reopen <run_id>|--all --actor <nama>` untuk membuat tugas baru dengan pertanyaan yang sama dan tenggat baru. Alert milik satu sistem disumbangkan lewat modul sistemnya (`SystemModule.checkAlerts`, ADR-0011).
+
+Alert platform `notification_failure_rate` (critical) menghitung **setiap** tabel notifikasi yang dideklarasikan sistem terdaftar (`notificationTablesOf`), per sistem: minimal 10 kiriman dan lebih dari 5% gagal atau `undeliverable` dalam 1 jam. Detailnya menyebut sistem yang melewati ambang. Sebelum 13 Desember 2026 hanya `s1_notifications` yang dibaca (ADR-0017 butir 1). Alert `worker_stale` menghitung run `RECEIVED`/`READY` sejak jatuh temponya (`resume_at`, atau `created_at` bila kosong), sehingga run yang sengaja tidur sampai waktu tertentu tidak dianggap macet (ADR-0017 butir 7).
 
 **Pemisahan:** log teknis (`execution`) dipisahkan dari angka bisnis (`kpi`). Dashboard klien hanya menampilkan KPI, bukan log.
 

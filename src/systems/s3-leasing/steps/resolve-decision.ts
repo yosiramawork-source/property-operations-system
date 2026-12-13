@@ -5,7 +5,7 @@ import type { GateDecision } from '../domain/checks.ts';
 import { loadS3Config, type S3Config } from '../domain/config.ts';
 import { S3DecisionPayloadSchema, type S3DecisionPayload } from '../domain/decision.ts';
 import { keepWrittenValues, validateLeasingExtraction } from '../domain/extraction-schema.ts';
-import { isNoReply, isOwnAddress } from '../domain/reply-target.ts';
+import { isNoReply, isOwnAddress } from '../../../platform/adapters/email/addresses.ts';
 import type { TemplateData } from '../domain/templates.ts';
 import { sourceText, writtenIn } from '../domain/text.ts';
 import { addLeadEvent } from '../state/events.ts';

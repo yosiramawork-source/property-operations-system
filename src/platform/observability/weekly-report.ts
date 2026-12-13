@@ -1,6 +1,6 @@
 import type { MailSender } from '../adapters/email/smtp-sender.ts';
 import type { Db } from '../state/db.ts';
-import { checkAlerts, kpi, type Kpi } from './metrics.ts';
+import { checkAlerts, kpi, type AlertOptions, type Kpi } from './metrics.ts';
 
 /**
  * T-E3: the weekly numbers behind context/prd.md §8, for the operator. Numbers
@@ -18,7 +18,10 @@ export type WeeklyNumbers = {
   criticalAlertsNow: string[];
 };
 
-export async function weeklyNumbers(db: Db, input: { tenantId: string; to: Date; days?: number }): Promise<WeeklyNumbers> {
+export async function weeklyNumbers(
+  db: Db,
+  input: { tenantId: string; to: Date; days?: number; alerts?: AlertOptions },
+): Promise<WeeklyNumbers> {
   const to = input.to;
   const from = new Date(to.getTime() - (input.days ?? 7) * 86_400_000);
   const params = [input.tenantId, from, to];
@@ -48,7 +51,7 @@ export async function weeklyNumbers(db: Db, input: { tenantId: string; to: Date;
          FROM dlq_items WHERE tenant_id = $1`,
       params,
     ),
-    checkAlerts(db, to),
+    checkAlerts(db, to, input.alerts ?? {}),
   ]);
 
   return {

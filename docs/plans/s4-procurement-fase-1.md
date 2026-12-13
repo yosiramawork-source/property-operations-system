@@ -1,6 +1,6 @@
 # Rencana Implementasi S4 — Vendor Quotes & Purchase Orders (Fase 1)
 
-> **Status:** Disetujui pemilik 13 Desember 2026 (chat: "Setuju, mulai"). Gerbang 1–3 terpenuhi; gerbang 4 (mesin bebas dari S3) belum, jadi tes dengan database, migrasi, eval model, dan email belum dijalankan. Task 1 sedang dikerjakan.
+> **Status:** Disetujui pemilik 13 Desember 2026 (chat: "Setuju, mulai"). Gerbang 1–3 terpenuhi; gerbang 4 (mesin bebas dari S3) belum, jadi tes dengan database, migrasi, eval model, dan email belum dijalankan. Task 1: kode dan dokumen selesai, bagian tanpa database lulus; menunggu gerbang 4. Task 2 sedang dikerjakan.
 > **Tanggal:** 13 Desember 2026
 > **Sistem:** `s4-procurement`
 > **Untuk:** pemilik proyek (persetujuan), lalu implementer
@@ -32,6 +32,8 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3, `systems/s4-p
 ## Task 1 — Platform untuk sistem keempat (ADR-0017, ADR-0018 butir 4)
 
 **Tujuan:** S1, S2, dan S3 berjalan persis seperti sebelumnya, tetapi semua yang dibutuhkan S4 sudah menjadi milik platform.
+
+> **Status Task 1 (13 Desember 2026):** kode dan dokumen selesai. Lulus tanpa database: `npm run typecheck`; 55 tes unit (uang, tanggal, tertulis, hitungan, alamat sendiri, domain S2 dan S3, registry); `node scripts/eval-invoices.ts --offline` tetap 23/23 dengan 0 cocok salah diam-diam. Jumlah deklarasi tes 375 → 382 (7 tes baru: 2 unit bersama, 1 alamat, 2 alert, 2 send-once); tes lama hanya berubah jalur impornya. **Belum dijalankan** (menunggu gerbang 4): `npm test` lengkap termasuk 4 tes baru yang butuh PostgreSQL, gelombang pendek S1 dan S2 di mailbox sungguhan, dan cek `notification_failure_rate` terhadap data uji. Catatan: `systems/s2-invoices/context/schema.md` tidak menyebut letak pembaca PDF, jadi tidak diubah.
 
 - **Pembaca dokumen dan pengurai nilai naik dari S2** (pemindahan berkas, perilaku tetap):
   - `src/systems/s2-invoices/documents/pdf-text.ts` → `src/platform/documents/pdf-text.ts`, beserta tipe `TextStatus`.

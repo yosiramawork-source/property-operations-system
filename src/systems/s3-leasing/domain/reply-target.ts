@@ -4,6 +4,8 @@
  * direct email, or the single Reply-To of a registered portal. Never an
  * address that is only written in the body, never our own, never no-reply.
  */
+import { isNoReply, isOwnAddress } from '../../../platform/adapters/email/addresses.ts';
+
 export type Channel = 'direct' | 'portal';
 
 export type ReplyTarget = {
@@ -21,28 +23,6 @@ export type ReplyTarget = {
   /** A direct email whose Reply-To differs from From: kept for staff, not used. */
   replyToDiffers?: string[];
 };
-
-const NO_REPLY_LOCALS = new Set(['no-reply', 'noreply', 'donotreply', 'do-not-reply']);
-
-/** `Name+tag@Domain` -> `name@domain`. */
-export function baseAddress(address: string): string {
-  const [local = '', domain = ''] = address.trim().toLowerCase().split('@');
-  return `${local.split('+')[0]}@${domain}`;
-}
-
-export function isNoReply(address: string): boolean {
-  const local = address.trim().toLowerCase().split('@')[0] ?? '';
-  return NO_REPLY_LOCALS.has(local.split('+')[0] ?? '');
-}
-
-/**
- * Ours: the platform's SELF_ADDRESSES and every system's inbound addresses,
- * with any plus variant of them (one mailbox receives them all).
- */
-export function isOwnAddress(address: string, ownAddresses: readonly string[]): boolean {
-  const base = baseAddress(address);
-  return ownAddresses.some((own) => baseAddress(own) === base);
-}
 
 export function resolveReplyTarget(input: {
   channel: Channel;

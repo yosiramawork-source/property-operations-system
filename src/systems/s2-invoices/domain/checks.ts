@@ -6,12 +6,16 @@
  */
 import type { HitlReason } from '../../../platform/orchestration/types.ts';
 import type { S2Config } from './config.ts';
-import { addDays, parseInvoiceDate } from './dates.ts';
+import { addDays, parseInvoiceDate } from '../../../shared/dates.ts';
 import type { InvoiceExtraction } from './extraction-schema.ts';
-import { exponentOf, lineProductMatches, parseAmount, resolveCurrency, type AmountResult } from './money.ts';
-import { containsWrittenAmount, findMrReferences, normalizeInvoiceNumber, normalizeVendorName } from './normalize.ts';
+import { checkArithmetic } from '../../../shared/arithmetic.ts';
+import { exponentOf, parseAmount, resolveCurrency, type AmountResult } from '../../../shared/money.ts';
+import { normalizeVendorName } from '../../../shared/vendor-name.ts';
+import { containsWrittenAmount } from '../../../shared/written.ts';
+import type { TextStatus } from '../../../platform/documents/pdf-text.ts';
+import { findMrReferences, normalizeInvoiceNumber } from './normalize.ts';
 
-export type TextStatus = 'ok' | 'no_text' | 'encrypted' | 'corrupt' | 'too_large' | 'too_long' | 'not_read';
+export type { TextStatus };
 
 export const CHECK_KEYS = [
   'text_readable',
@@ -304,31 +308,10 @@ export function resolveVendor(facts: InvoiceFacts): { vendor: VendorRef | null; 
 }
 
 function arithmetic(fields: InvoiceFields): CheckResult {
-  const { subtotalMinor: subtotal, taxMinor: tax, totalMinor: total } = fields;
-  if (total === null) return { key: 'arithmetic', result: 'skip', detail: { why: 'no total' } };
-  const problems: string[] = [];
-  const skipped: string[] = [];
-  if (total <= 0) problems.push('total must be more than 0');
-  if (subtotal !== null && tax !== null && subtotal + tax !== total) {
-    problems.push(`subtotal ${subtotal} + tax ${tax} = ${subtotal + tax}, not total ${total}`);
-  }
-  if (subtotal !== null && tax === null && subtotal !== total) {
-    problems.push(`subtotal ${subtotal} without tax is not total ${total}`);
-  }
-  if (fields.lines.length > 0) {
-    if (fields.lines.every((line) => line.amountMinor !== null)) {
-      const sum = fields.lines.reduce((acc, line) => acc + line.amountMinor!, 0);
-      const expected = subtotal ?? total;
-      if (sum !== expected) problems.push(`lines add up to ${sum}, not ${subtotal !== null ? 'subtotal' : 'total'} ${expected}`);
-    } else {
-      skipped.push('line sum (a line has no amount)');
-    }
-    fields.lines.forEach((line, index) => {
-      if (line.quantity === null || line.unitPriceMinor === null || line.amountMinor === null) return;
-      const matches = lineProductMatches(line.quantity, line.unitPriceMinor, line.amountMinor);
-      if (matches === false) problems.push(`line ${index + 1}: ${line.quantity} x ${line.unitPriceMinor} is not ${line.amountMinor}`);
-    });
-  }
+  // The rule itself is shared with S4 (src/shared/arithmetic.ts, ADR-0017 item 5).
+  const outcome = checkArithmetic(fields);
+  if (outcome === null) return { key: 'arithmetic', result: 'skip', detail: { why: 'no total' } };
+  const { problems, skipped } = outcome;
   if (problems.length > 0) return { key: 'arithmetic', result: 'fail', reason: 'arithmetic_mismatch', detail: { problems } };
   return { key: 'arithmetic', result: 'pass', ...(skipped.length > 0 ? { detail: { skipped } } : {}) };
 }

@@ -103,7 +103,7 @@ Menyimpan event yang sudah diverifikasi di L1, sebelum diolah.
 |---|---|---|
 | `id` | `TEXT PK` | `evt_…` |
 | `tenant_id` | `TEXT FK NOT NULL` | — |
-| `source` | `TEXT NOT NULL` | `whatsapp`, `email`, `webhook`, `manual` |
+| `source` | `TEXT NOT NULL` | `whatsapp`, `email`, `webhook`, `manual` (tombol manusia), `schedule` (run yang tidur sampai `resume_at`, mis. pengingat S4; ADR-0017 butir 7) |
 | `type` | `TEXT NOT NULL` | `maintenance.request.received`, … |
 | `schema_version` | `INTEGER NOT NULL` | — |
 | `external_id` | `TEXT` | ID dari provider, mis. `wamid` |

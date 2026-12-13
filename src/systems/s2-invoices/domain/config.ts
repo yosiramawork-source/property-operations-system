@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { Db } from '../../../platform/state/db.ts';
 import { readTenantSystemConfig } from '../../../platform/tenancy/tenant-context.ts';
 import { S2_SYSTEM_KEY } from '../system-key.ts';
-import { SUPPORTED_CURRENCIES } from './money.ts';
+import { SUPPORTED_CURRENCIES } from '../../../shared/money.ts';
 
 /**
  * S2 settings in `tenant_systems.config` (schema §12). Thresholds and windows

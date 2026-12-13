@@ -1,7 +1,7 @@
 import { loadConfig } from '../src/platform/config.ts';
 import { createDb } from '../src/platform/state/db.ts';
 import { checkAlerts, type Alert } from '../src/platform/observability/metrics.ts';
-import { systemAlertsOf } from '../src/platform/system-module.ts';
+import { notificationTablesOf, systemAlertsOf } from '../src/platform/system-module.ts';
 import { SYSTEMS } from '../src/systems/registry.ts';
 import { notifyAlertCheckFailed, notifyAlerts } from '../src/platform/observability/alert-notify.ts';
 import { createSmtpSender } from '../src/platform/adapters/email/smtp-sender.ts';
@@ -32,7 +32,10 @@ function smtpOrExplain(): ReturnType<typeof createSmtpSender> | null {
 try {
   let alerts: Alert[] | null = null;
   try {
-    alerts = [...(await checkAlerts(db, checkedAt)), ...(await systemAlertsOf(SYSTEMS, db, checkedAt))];
+    alerts = [
+      ...(await checkAlerts(db, checkedAt, { notificationTables: notificationTablesOf(SYSTEMS) })),
+      ...(await systemAlertsOf(SYSTEMS, db, checkedAt)),
+    ];
   } catch (error) {
     // Every alert is read from the database; when it cannot be read, that is
     // the alert. Chaos test C4 (18 November 2026): this script used to crash

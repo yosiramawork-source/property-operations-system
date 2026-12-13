@@ -1,6 +1,7 @@
 import { loadConfig } from '../src/platform/config.ts';
 import { createDb } from '../src/platform/state/db.ts';
 import { renderWeeklyReport, sendWeeklyReport, weeklyNumbers } from '../src/platform/observability/weekly-report.ts';
+import { notificationTablesOf } from '../src/platform/system-module.ts';
 import { SYSTEMS } from '../src/systems/registry.ts';
 import { createSmtpSender } from '../src/platform/adapters/email/smtp-sender.ts';
 
@@ -20,7 +21,8 @@ const db = createDb(config.databaseUrl);
 
 try {
   const now = new Date();
-  const report = renderWeeklyReport(await weeklyNumbers(db, { tenantId: config.tenantId, to: now }), config.tenantId);
+  const numbers = await weeklyNumbers(db, { tenantId: config.tenantId, to: now, alerts: { notificationTables: notificationTablesOf(SYSTEMS) } });
+  const report = renderWeeklyReport(numbers, config.tenantId);
   // Each system adds its own section (ADR-0011); the platform report stays first.
   const from = new Date(now.getTime() - 7 * 86_400_000);
   for (const system of SYSTEMS) {

@@ -16,7 +16,7 @@ import type { Config } from '../../../platform/config.ts';
 import { deliverNotification, reserveNotification } from '../../../platform/notifications/send-once.ts';
 import type { Db } from '../../../platform/state/db.ts';
 import { PermanentError } from '../../../shared/errors.ts';
-import { isOwnAddress } from '../domain/reply-target.ts';
+import { isOwnAddress } from '../../../platform/adapters/email/addresses.ts';
 import { renderTemplate, type TemplateData, type TemplateKey } from '../domain/templates.ts';
 import { S3_NOTIFICATIONS } from './notifications-table.ts';
 

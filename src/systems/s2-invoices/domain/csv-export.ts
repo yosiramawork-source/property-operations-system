@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { exponentOf, formatMinor } from './money.ts';
+import { exponentOf, formatMinor } from '../../../shared/money.ts';
 
 /**
  * The CSV a person loads into accounting (design §12). Built only from stored

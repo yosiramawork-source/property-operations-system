@@ -13,7 +13,7 @@ import { BusinessRuleError, isUniqueViolation } from '../../../shared/errors.ts'
 import { newId } from '../../../shared/ids.ts';
 import { normalizeEmail, normalizeName } from '../domain/identity.ts';
 import { addLeadEvent } from './events.ts';
-import { changeInquiryStatus, threadIds, type InquiryRow } from './inquiries.ts';
+import { changeInquiryStatus, threadIds, threadLead, type InquiryRow } from './inquiries.ts';
 
 const OPEN = ['new', 'contacted', 'viewing_scheduled', 'applied'];
 
@@ -62,17 +62,12 @@ async function attachWithin(
 
   const ids = await threadIds(tx, inquiry);
   if (ids.length > 0) {
-    const thread = await tx.query<{ lead_id: string; status: string }>(
-      `SELECT n.lead_id, l.status FROM s3_notifications n JOIN s3_leads l ON l.id = n.lead_id AND l.tenant_id = n.tenant_id
-        WHERE n.tenant_id = $1 AND n.provider_message_id = ANY($2::text[]) AND n.lead_id IS NOT NULL
-        ORDER BY n.created_at DESC LIMIT 1`,
-      [input.tenantId, ids],
-    );
-    if (thread[0] && OPEN.includes(thread[0].status)) {
-      leadId = thread[0].lead_id;
+    const thread = await threadLead(tx, input.tenantId, ids);
+    if (thread && OPEN.includes(thread.status)) {
+      leadId = thread.lead_id;
       reason = 'thread';
-    } else if (thread[0]) {
-      previousLeadId = thread[0].lead_id;
+    } else if (thread) {
+      previousLeadId = thread.lead_id;
     }
   }
   if (!leadId && contact) {

@@ -1,7 +1,8 @@
 /**
- * Dates on an invoice, read by code (S2 design §5). The model copies the date
- * as written; this turns it into YYYY-MM-DD or gives up. A date it cannot read
- * is treated as missing, never guessed.
+ * Dates written in a vendor's document, read by code (S2 design §5, S4 design
+ * §6; moved from S2 by ADR-0017 item 5). The model copies the date as
+ * written; this turns it into YYYY-MM-DD or gives up. A date it cannot read is
+ * treated as missing, never guessed.
  */
 
 const MONTHS: Record<string, number> = {
@@ -19,7 +20,7 @@ function isoIfValid(year: number, month: number, day: number): string | null {
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
-export function parseInvoiceDate(written: string | null, order: DateOrder): string | null {
+export function parseWrittenDate(written: string | null, order: DateOrder): string | null {
   if (!written) return null;
   const value = written.trim().replace(/\s+/g, ' ').replace(/(\d)(st|nd|rd|th)\b/gi, '$1');
 
@@ -51,6 +52,9 @@ export function parseInvoiceDate(written: string | null, order: DateOrder): stri
 
   return null;
 }
+
+/** S2's name for the same parser: invoice and due dates. */
+export const parseInvoiceDate = parseWrittenDate;
 
 /** The calendar date of an instant in a time zone, as YYYY-MM-DD. */
 export function dateInZone(instant: Date, timeZone: string): string {

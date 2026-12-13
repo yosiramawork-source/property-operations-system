@@ -4,8 +4,9 @@ import { BusinessRuleError } from '../../../shared/errors.ts';
 import { applyHumanEdit, type GateDecision, type ReviewReason } from '../domain/checks.ts';
 import { loadS2Config } from '../domain/config.ts';
 import { S2DecisionPayloadSchema, type S2DecisionPayload } from '../domain/decision.ts';
-import { exponentOf, formatMinor } from '../domain/money.ts';
-import { findMrReferences, normalizeVendorName } from '../domain/normalize.ts';
+import { exponentOf, formatMinor } from '../../../shared/money.ts';
+import { normalizeVendorName } from '../../../shared/vendor-name.ts';
+import { findMrReferences } from '../domain/normalize.ts';
 import {
   addInvoiceEvent,
   candidateWorkOrders,

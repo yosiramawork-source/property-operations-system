@@ -95,7 +95,7 @@ Rinciannya di ADR-0011. Ringkasnya:
 | Dependensi | Wajib untuk fase 1? | Bila tidak tersedia |
 |---|---|---|
 | Mailbox Gmail uji yang sama dengan S1 | Ya | Tidak ada intake |
-| Pustaka teks PDF lokal: `unpdf` 2.1.0 (dikunci persis; pembungkus pdf.js, MIT, ±3,2 MB, tanpa dependensi lain; disetujui pemilik 19 November 2026) | Ya. Biaya: nol. Data yang dikirim: tidak ada, berjalan di mesin sendiri. Cara keluar: satu berkas, `src/systems/s2-invoices/documents/pdf-text.ts`; ganti dengan `pdfjs-dist` tanpa mengubah bagian lain | PDF tidak bisa dibaca; semua invoice PDF masuk antrean manusia |
+| Pustaka teks PDF lokal: `unpdf` 2.1.0 (dikunci persis; pembungkus pdf.js, MIT, ±3,2 MB, tanpa dependensi lain; disetujui pemilik 19 November 2026) | Ya. Biaya: nol. Data yang dikirim: tidak ada, berjalan di mesin sendiri. Cara keluar: satu berkas, `src/platform/documents/pdf-text.ts` (dipindah dari kode S2 untuk S4, ADR-0017 butir 5); ganti dengan `pdfjs-dist` tanpa mengubah bagian lain | PDF tidak bisa dibaca; semua invoice PDF masuk antrean manusia |
 | Gateway LLM laptop, DeepSeek-V4.1-Flash (ADR-0007) | Ya | Run tertunda (`RETRY_SCHEDULED`), lalu DLQ; invoice tidak hilang |
 | Data work order S1 lewat view | Ya | Semua invoice masuk antrean dengan alasan `reference_not_found` |
 | Master vendor (CSV) | Ya | Semua invoice masuk antrean dengan alasan `unknown_vendor` |

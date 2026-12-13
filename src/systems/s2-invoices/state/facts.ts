@@ -1,8 +1,8 @@
 import type { Db } from '../../../platform/state/db.ts';
 import type { InvoiceFacts, InvoiceFields } from '../domain/checks.ts';
 import type { S2Config } from '../domain/config.ts';
-import { dateInZone } from '../domain/dates.ts';
-import { normalizeVendorName } from '../domain/normalize.ts';
+import { dateInZone } from '../../../shared/dates.ts';
+import { normalizeVendorName } from '../../../shared/vendor-name.ts';
 import {
   findDuplicates,
   sameFileAs,

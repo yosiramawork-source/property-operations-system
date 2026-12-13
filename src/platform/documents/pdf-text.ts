@@ -1,11 +1,17 @@
 /**
  * Reads the text layer of a PDF on this machine, with unpdf (a pdf.js build,
- * ADR-0010; chosen in S2 task 3). Nothing is sent anywhere. A PDF without a
- * text layer (a scan or a photo), a locked one, or a broken one is reported as
- * such, so the invoice goes to a person instead of disappearing (design §3).
+ * ADR-0010; chosen in S2 task 3, moved to the platform for S4 by ADR-0017
+ * item 5). Nothing is sent anywhere. A PDF without a text layer (a scan or a
+ * photo), a locked one, or a broken one is reported as such, so the document
+ * goes to a person instead of disappearing (S2 design §3, S4 design §6).
  */
 import { extractText, getDocumentProxy } from 'unpdf';
-import type { TextStatus } from '../domain/checks.ts';
+
+/**
+ * What could be read from a document. `not_read` is a document that was
+ * stored but not read (S2 keeps it for a second attachment).
+ */
+export type TextStatus = 'ok' | 'no_text' | 'encrypted' | 'corrupt' | 'too_large' | 'too_long' | 'not_read';
 
 export const MAX_PAGES = 20;
 export const MAX_CHARS = 20_000;
@@ -44,7 +50,7 @@ export async function readPdfText(bytes: Uint8Array | Buffer): Promise<PdfTextRe
   }
 }
 
-/** The body of an email read as an invoice: the same "too little text" rule as a PDF. */
+/** The body of an email read as a document: the same "too little text" rule as a PDF. */
 export function readBodyText(text: string | null): PdfTextResult {
   const value = (text ?? '').trim();
   if (value.length > MAX_CHARS) return { status: 'too_long', text: null, pages: null, detail: `${value.length} characters` };

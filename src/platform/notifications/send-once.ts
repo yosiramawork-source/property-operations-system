@@ -134,9 +134,58 @@ export function notificationMessageId(config: Config, notificationId: string): s
   return `${notificationId}@${senderDomain(config.mail.smtp?.from ?? config.mail.selfAddresses[0])}`.toLowerCase();
 }
 
+/** A sent notification found by its Message-ID: what it was about, newest first. */
+export type SentNotification = {
+  id: string;
+  ownerId: string;
+  templateKey: string;
+  messageId: string;
+  /** The table's extra columns (S3: `lead_id`), as stored. */
+  extra: Record<string, string | null>;
+  createdAt: Date;
+};
+
+/**
+ * Which of our sent notifications an inbound email answers (ADR-0017 item 6):
+ * the rows of one declared table whose Message-ID is among `messageIds`
+ * (In-Reply-To and References, already in canonical form), newest first. The
+ * order a system tries its clues in stays the system's own.
+ */
+export async function findNotificationsByMessageIds(
+  db: Queryable,
+  table: NotificationTable,
+  tenantId: string,
+  messageIds: readonly string[],
+): Promise<SentNotification[]> {
+  assertDeclared(table);
+  const ids = [...new Set(messageIds.filter((id) => id !== ''))];
+  if (ids.length === 0) return [];
+  const extras = table.extraColumns.map((column) => `, ${column}`).join('');
+  const rows = await db.query<Record<string, unknown> & { id: string; owner_id: string; template_key: string; provider_message_id: string; created_at: Date }>(
+    `SELECT id, ${table.ownerColumn} AS owner_id, template_key, provider_message_id, created_at${extras}
+       FROM ${table.table}
+      WHERE tenant_id = $1 AND provider_message_id = ANY($2::text[])
+      ORDER BY created_at DESC, id DESC`,
+    [tenantId, ids],
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    ownerId: row.owner_id,
+    templateKey: row.template_key,
+    messageId: row.provider_message_id,
+    extra: Object.fromEntries(table.extraColumns.map((column) => [column, (row[column] as string | null | undefined) ?? null])),
+    createdAt: row.created_at,
+  }));
+}
+
 export type OutgoingContent = {
   subject: string;
   text: string;
+  /**
+   * The sender, when a system sends from its own address (ADR-0018 item 4: S4
+   * from its `+procurement` alias). Without it the platform's SMTP_FROM is used.
+   */
+  from?: string | null;
   inReplyTo?: string | null;
   references?: string[];
   /** Where the recipient's answer should go (ADR-0014 item 2). */
@@ -164,6 +213,7 @@ export async function deliverNotification(
       messageId: `<${messageId}>`,
       inReplyTo: input.content.inReplyTo ?? undefined,
       references: input.content.references ?? [],
+      ...(input.content.from ? { from: input.content.from } : {}),
       ...(input.content.replyTo ? { replyTo: input.content.replyTo } : {}),
     });
   } catch (error) {

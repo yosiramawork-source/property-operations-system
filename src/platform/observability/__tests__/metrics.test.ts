@@ -3,10 +3,13 @@ import { afterEach, beforeEach, test } from 'node:test';
 import { resetDb, seedTenant, testDb } from '../../../platform/state/__tests__/test-db.ts';
 import type { Db } from '../../../platform/state/db.ts';
 import { checkAlerts, kpi } from '../metrics.ts';
+import { defineNotificationTable } from '../../notifications/send-once.ts';
+import { S1_NOTIFICATIONS } from '../../../systems/s1-maintenance/services/notification-service.ts';
 import { ingestEmail } from '../../../systems/s1-maintenance/steps/ingest-email.ts';
 import { extractionJson, harness, loadEmail, seedProperty, testConfig } from '../../../systems/s1-maintenance/__tests__/harness.ts';
 
 const TENANT = 'tnt_metrics';
+const S8_NOTIFICATIONS = defineNotificationTable({ table: 's8_notifications', ownerColumn: 'thing_id', idPrefix: 's8ntf' });
 let db: Db;
 
 afterEach(async () => {
@@ -167,4 +170,55 @@ test('alerts: a mailbox nobody has tried to read for ten minutes means the polle
   const codes = (await checkAlerts(db, now)).map((a) => a.code);
   assert.ok(codes.includes('poller_stale'));
   assert.ok(!codes.includes('mailbox_unreachable'), 'one alert per cause');
+});
+
+test('alerts: failed emails are counted for every declared table, per system (ADR-0017 item 1)', async () => {
+  // A table only this test declares stands in for a second system (S3, S4).
+  await db.query(`CREATE TABLE IF NOT EXISTS s8_notifications (
+    id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    thing_id TEXT NOT NULL, template_key TEXT NOT NULL, channel TEXT NOT NULL DEFAULT 'email',
+    to_ref TEXT NOT NULL, status TEXT NOT NULL, provider_message_id TEXT, error TEXT, sent_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE (tenant_id, thing_id, template_key, to_ref))`);
+  try {
+    await runOne();
+    const tables = [
+      { systemKey: 's1-maintenance', table: S1_NOTIFICATIONS },
+      { systemKey: 's8-test', table: S8_NOTIFICATIONS },
+    ];
+    for (let i = 0; i < 10; i += 1) {
+      await db.query(
+        `INSERT INTO s8_notifications (id, tenant_id, thing_id, template_key, to_ref, status) VALUES ($1, $2, $3, 'hello', 'a@example.com', $4)`,
+        [`s8ntf_${i}`, TENANT, `thing_${i}`, i < 2 ? 'failed' : 'sent'],
+      );
+    }
+    const alert = (await checkAlerts(db, new Date(), { notificationTables: tables })).find((a) => a.code === 'notification_failure_rate');
+    assert.ok(alert, 'two failures in ten for the second system raise the alert');
+    assert.equal(alert.severity, 'critical');
+    assert.match(alert.detail, /s8-test: 2\/10/);
+    assert.doesNotMatch(alert.detail, /s1-maintenance/, 'a healthy system is not named');
+
+    await db.query(`UPDATE s8_notifications SET status = 'sent' WHERE id = 's8ntf_0'`);
+    assert.equal(
+      (await checkAlerts(db, new Date(), { notificationTables: tables })).some((a) => a.code === 'notification_failure_rate'),
+      true,
+      '1 in 10 is still above 5%',
+    );
+    await db.query(`UPDATE s8_notifications SET status = 'sent'`);
+    assert.equal((await checkAlerts(db, new Date(), { notificationTables: tables })).some((a) => a.code === 'notification_failure_rate'), false);
+  } finally {
+    await db.query('DROP TABLE IF EXISTS s8_notifications');
+  }
+});
+
+test('alerts: a run sleeping until a future resume_at is not work waiting; once due, it is (ADR-0017 item 7)', async () => {
+  await runOne();
+  await db.query(`UPDATE worker_heartbeats SET last_seen_at = now() - interval '10 minutes'`);
+  await db.query(
+    `INSERT INTO workflow_runs (id, tenant_id, system_key, status, created_at, resume_at)
+     VALUES ('run_sleeping', $1, 's1-maintenance', 'RECEIVED', now() - interval '3 days', now() + interval '1 day')`,
+    [TENANT],
+  );
+  assert.equal((await checkAlerts(db)).some((alert) => alert.code === 'worker_stale'), false, 'a reminder due tomorrow is not stuck');
+  await db.query(`UPDATE workflow_runs SET resume_at = now() - interval '3 minutes' WHERE id = 'run_sleeping'`);
+  assert.equal((await checkAlerts(db)).some((alert) => alert.code === 'worker_stale'), true, 'due three minutes ago with no worker: stuck');
 });

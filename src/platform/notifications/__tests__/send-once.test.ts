@@ -5,7 +5,7 @@ import { parseEml } from '../../adapters/email/normalize.ts';
 import { loadConfig, type Config } from '../../config.ts';
 import type { Db } from '../../state/db.ts';
 import { resetDb, seedTenant, testDb, TEST_DATABASE_URL } from '../../state/__tests__/test-db.ts';
-import { defineNotificationTable, reserveNotification, sendOnce } from '../send-once.ts';
+import { defineNotificationTable, findNotificationsByMessageIds, reserveNotification, sendOnce } from '../send-once.ts';
 import { TransientError } from '../../../shared/errors.ts';
 
 /**
@@ -122,4 +122,25 @@ test('normalize: Reply-To is read as a lower-case list', async () => {
   assert.deepEqual(email.replyTo, ['jordan.lee@example.com', 'second@example.com']);
   const plain = await parseEml(Buffer.from('From: a@example.com\r\nTo: b@example.com\r\nMessage-ID: <p@x>\r\n\r\nhi'));
   assert.deepEqual(plain.replyTo, []);
+});
+
+test('send-once: a system may send from its own address (ADR-0018 item 4); without one, SMTP_FROM stays', async () => {
+  const mail = new FakeMailSender();
+  await sendOnce({ db, config, mail }, TEST_TABLE, { ...input, content: { ...input.content, from: 'ops+procurement@example.com' } });
+  await sendOnce({ db, config, mail }, TEST_TABLE, { ...input, ownerId: 'thing_2' });
+  assert.equal(mail.sent[0]!.from, 'ops+procurement@example.com');
+  assert.equal(mail.sent[1]!.from, undefined, 'the SMTP sender then uses SMTP_FROM');
+});
+
+test('send-once: a sent notification is found by the Message-ID an answer carries, newest first (ADR-0017 item 6)', async () => {
+  const mail = new FakeMailSender();
+  const first = await sendOnce({ db, config, mail }, TEST_TABLE, input);
+  const second = await sendOnce({ db, config, mail }, TEST_TABLE, { ...input, ownerId: 'thing_2', extra: { note: 'second' } });
+  await db.query(`UPDATE s9_notifications SET created_at = now() - interval '1 hour' WHERE id = $1`, [first.notificationId]);
+  const found = await findNotificationsByMessageIds(db, TEST_TABLE, 'tnt_send', [first.messageId!, second.messageId!, 'unknown@x']);
+  assert.deepEqual(found.map((row) => [row.ownerId, row.extra['note'], row.templateKey]), [['thing_2', 'second', 'hello'], ['thing_1', 'first', 'hello']]);
+  assert.deepEqual(await findNotificationsByMessageIds(db, TEST_TABLE, 'tnt_other', [first.messageId!]), [], 'another tenant sees nothing');
+  assert.deepEqual(await findNotificationsByMessageIds(db, TEST_TABLE, 'tnt_send', []), []);
+  const forged = { table: 's9_notifications', ownerColumn: 'thing_id', idPrefix: 's9ntf', extraColumns: [] };
+  await assert.rejects(findNotificationsByMessageIds(db, forged, 'tnt_send', [first.messageId!]), /not declared/);
 });
