@@ -15,7 +15,7 @@ import type { EmailRequest } from '../state/requests.ts';
 import { addS4Event } from '../state/events.ts';
 import { loadPo, s1Problem, type PoRow } from '../state/orders.ts';
 import { requestEmail } from '../state/requests.ts';
-import { invitationsOf, loadRfq } from '../state/rfqs.ts';
+import { invitationsOf, loadRfq, type InvitationRow, type RfqRow } from '../state/rfqs.ts';
 
 const TEMPLATES = ['rfq_invite', 'rfq_closed', 'po_issue', 'po_cancel'] as const;
 
@@ -39,6 +39,38 @@ export const loadStep: Step = {
 
 export type Plan = { sendable: boolean; skipReason: string | null; emails: PlannedEmail[] };
 
+/** The invitation as the vendor receives it. Also the preview staff check before sending (design §2, AC-8). */
+export function inviteData(rfq: Pick<RfqRow, 'scope_text' | 'property_snapshot'>, invitation: Pick<InvitationRow, 'code'>, deadlineAt: Date, timeZone: string, config: S4Config): TemplateData {
+  return {
+    key: 'rfq_invite',
+    code: invitation.code,
+    scope: rfq.scope_text,
+    property: rfq.property_snapshot,
+    deadlineAt,
+    timeZone,
+    replyAddress: config.inboundAddresses[0]!,
+    office: config.officeContact,
+  };
+}
+
+/** The PO as the vendor receives it. Also the preview the approver reads (design §10.3). */
+export function poIssueData(po: PoRow, code: string, config: S4Config): TemplateData {
+  return {
+    key: 'po_issue',
+    poCode: po.reference_code,
+    code,
+    requestReference: po.request_reference,
+    scope: po.scope_text,
+    property: po.property_snapshot,
+    amountMinor: Number(po.amount_minor),
+    currency: po.currency,
+    taxBasis: po.tax_basis,
+    startDate: po.start_date,
+    replyAddress: config.inboundAddresses[0]!,
+    office: config.officeContact,
+  };
+}
+
 /** The emails one request stands for, as the state is now. */
 export async function planEmails(ctx: StepContext, config: S4Config, request: EmailRequest): Promise<Plan> {
   const tenantId = ctx.tenant.tenantId;
@@ -50,16 +82,7 @@ export async function planEmails(ctx: StepContext, config: S4Config, request: Em
       if (!rfq) throw new PermanentError(`request for quotes ${request.rfq_id} not found`);
       const invitations = await invitationsOf(ctx.db, tenantId, rfq.id);
       const emails = invitations.map((invitation): PlannedEmail => {
-        const data: TemplateData = {
-          key: 'rfq_invite',
-          code: invitation.code,
-          scope: rfq.scope_text,
-          property: rfq.property_snapshot,
-          deadlineAt: rfq.deadline_at ?? new Date(0),
-          timeZone: ctx.tenant.timezone,
-          replyAddress,
-          office,
-        };
+        const data = inviteData(rfq, invitation, rfq.deadline_at ?? new Date(0), ctx.tenant.timezone, config);
         return { rfqId: rfq.id, rfqVendorId: invitation.id, purchaseOrderId: null, templateKey: 'rfq_invite', to: invitation.vendor_email, requestedBy: request.requested_by, data, thread: null };
       });
       return { sendable: rfq.status === 'open' && rfq.deadline_at !== null, skipReason: rfq.status === 'open' ? null : `rfq_${rfq.status}`, emails };
@@ -69,23 +92,7 @@ export async function planEmails(ctx: StepContext, config: S4Config, request: Em
       const po = await loadPo(ctx.db, tenantId, request.purchase_order_id);
       if (!po) throw new PermanentError(`purchase order ${request.purchase_order_id} not found`);
       const code = await invitationCode(ctx, po.rfq_vendor_id);
-      const data: TemplateData =
-        request.template === 'po_issue'
-          ? {
-              key: 'po_issue',
-              poCode: po.reference_code,
-              code,
-              requestReference: po.request_reference,
-              scope: po.scope_text,
-              property: po.property_snapshot,
-              amountMinor: Number(po.amount_minor),
-              currency: po.currency,
-              taxBasis: po.tax_basis,
-              startDate: po.start_date,
-              replyAddress,
-              office,
-            }
-          : { key: 'po_cancel', poCode: po.reference_code, code, replyAddress, office };
+      const data: TemplateData = request.template === 'po_issue' ? poIssueData(po, code, config) : { key: 'po_cancel', poCode: po.reference_code, code, replyAddress, office };
       // A PO that is (or was) on its way: a `sent` one only completes its bookkeeping.
       const sendable = request.template === 'po_issue' ? ['approved', 'sent', 'accepted'].includes(po.status) : po.status === 'cancelled';
       return {

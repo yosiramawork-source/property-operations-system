@@ -274,7 +274,7 @@ export async function approvePo(db: Db, input: { tenantId: string; poId: string;
     if (po.status === 'approved' || po.status === 'sent' || po.status === 'accepted') {
       const run = await tx.query<{ id: string }>(`SELECT r.id FROM events e JOIN workflow_runs r ON r.event_id = e.id WHERE e.tenant_id = $1 AND e.source = 'manual' AND e.external_id = $2`, [
         input.tenantId,
-        `${po.id}#issue`,
+        `${po.id}#send`,
       ]);
       return { ok: true as const, alreadyApproved: true, runId: run[0]?.id ?? null };
     }
@@ -319,7 +319,7 @@ export async function approvePo(db: Db, input: { tenantId: string; poId: string;
       actorId: input.actor.actorId,
       payload: { amount_minor: Number(po.amount_minor), role: input.actor.role },
     });
-    const run = await requestEmail(tx, input.tenantId, `${po.id}#issue`, { template: 'po_issue', purchase_order_id: po.id, requested_by: input.actor.actorId });
+    const run = await requestEmail(tx, input.tenantId, `${po.id}#send`, { template: 'po_issue', purchase_order_id: po.id, requested_by: input.actor.actorId });
     return { ok: true as const, alreadyApproved: false, runId: run.runId };
   });
 }
@@ -401,7 +401,7 @@ export async function cancelPo(
       const run = await tx.query<{ id: string; status: string }>(
         `SELECT r.id, r.status FROM events e JOIN workflow_runs r ON r.event_id = e.id
           WHERE e.tenant_id = $1 AND e.source = 'manual' AND e.external_id = $2 FOR UPDATE OF r`,
-        [input.tenantId, `${po.id}#issue`],
+        [input.tenantId, `${po.id}#send`],
       );
       if (run[0]?.status === 'EXECUTING') return refuse(409, 'sending_now', 'the PO is being sent right now; try again in a moment');
       if (run[0]?.status === 'NEEDS_HUMAN') {
@@ -477,7 +477,7 @@ export async function notifyClosed(db: Db, input: { tenantId: string; rfqId: str
     if (!rfq) return refuse(404, 'not_found', 'request for quotes not found');
     const closedAt = rfq.status === 'completed' ? rfq.completed_at : rfq.status === 'cancelled' ? rfq.cancelled_at : null;
     if (!closedAt) return refuse(409, 'rfq_not_closed', `${rfq.reference_code} is ${rfq.status}; the closing notice is sent after it is completed or cancelled`);
-    const run = await requestEmail(tx, input.tenantId, `${rfq.id}#closed#${closedAt.toISOString()}`, { template: 'rfq_closed', rfq_id: rfq.id, requested_by: input.actor.actorId });
+    const run = await requestEmail(tx, input.tenantId, `${rfq.id}#close#${closedAt.toISOString()}`, { template: 'rfq_closed', rfq_id: rfq.id, requested_by: input.actor.actorId });
     return { ok: true as const, created: run.created, runId: run.runId };
   });
 }

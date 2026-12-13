@@ -81,7 +81,7 @@ const SUBJECT = { issue: /^\[PO-\d{4}-\d{4}\] Purchase order$/, cancel: /^\[PO-\
 const poEmails = (h: Flow, template: keyof typeof SUBJECT) => h.mail.sent.filter((m) => SUBJECT[template].test(m.subject));
 
 async function issueRun(poId: string): Promise<{ id: string; status: string } | undefined> {
-  const rows = await db.query<{ id: string; status: string }>(`SELECT r.id, r.status FROM events e JOIN workflow_runs r ON r.event_id = e.id WHERE e.tenant_id = $1 AND e.external_id = $2`, [TENANT, `${poId}#issue`]);
+  const rows = await db.query<{ id: string; status: string }>(`SELECT r.id, r.status FROM events e JOIN workflow_runs r ON r.event_id = e.id WHERE e.tenant_id = $1 AND e.external_id = $2`, [TENANT, `${poId}#send`]);
   return rows[0];
 }
 
@@ -97,7 +97,7 @@ test('two people choose different vendors at once and approve is pressed 5 times
   assert.equal(approvals.filter((r) => r.ok && !r.alreadyApproved).length, 1);
   await q.h.drain();
   assert.equal(poEmails(q.h, 'issue').length, 1);
-  const runs = await db.query(`SELECT 1 FROM events WHERE tenant_id = $1 AND external_id LIKE '%#issue'`, [TENANT]);
+  const runs = await db.query(`SELECT 1 FROM events WHERE tenant_id = $1 AND external_id LIKE 's4po%#send'`, [TENANT]);
   assert.equal(runs.length, 1);
   const pos = await db.query<{ status: string }>('SELECT status FROM s4_purchase_orders WHERE tenant_id = $1', [TENANT]);
   assert.deepEqual(pos.map((p) => p.status), ['sent']);

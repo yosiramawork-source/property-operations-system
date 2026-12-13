@@ -1,6 +1,6 @@
 # Rencana Implementasi S4 — Vendor Quotes & Purchase Orders (Fase 1)
 
-> **Status:** Disetujui pemilik 13 Desember 2026 (chat: "Setuju, mulai"). Gerbang 1–3 terpenuhi; gerbang 4 (mesin bebas dari S3) belum, jadi tes dengan database, migrasi, eval model, dan email belum dijalankan. Task 1 dan 2: kode dan dokumen selesai, bagian tanpa database lulus; menunggu gerbang 4. Task 3 dan 4 selesai bagian tanpa database dan tanpa model. Task 5, 6, dan 7: kode dan tes ditulis, tes database belum dijalankan. Task 8 sedang dikerjakan.
+> **Status:** Disetujui pemilik 13 Desember 2026 (chat: "Setuju, mulai"). Gerbang 1–3 terpenuhi; gerbang 4 (mesin bebas dari S3) belum, jadi tes dengan database, migrasi, eval model, dan email belum dijalankan. Task 1 dan 2: kode dan dokumen selesai, bagian tanpa database lulus; menunggu gerbang 4. Task 3 dan 4 selesai bagian tanpa database dan tanpa model. Task 5 sampai 8: kode dan tes ditulis, tes database belum dijalankan. Task 9 sedang dikerjakan.
 > **Tanggal:** 13 Desember 2026
 > **Sistem:** `s4-procurement`
 > **Untuk:** pemilik proyek (persetujuan), lalu implementer
@@ -137,7 +137,7 @@ Fungsi tanpa database di `src/systems/s4-procurement/domain/`, sehingga sebagian
 
 > **Status Task 7 (13 Desember 2026): kode selesai dan lolos typecheck; tes database ditulis tetapi belum dijalankan** (mesin belum dinyatakan bebas). Berkas: `state/orders.ts` (aksi `selectQuote`, `approvePo`, `answerPo`, `cancelPo`, `cancelRfq`, `notifyClosed`, `markMismatchHandled`, satu transaksi masing-masing) dan `steps/email.ts` (template `po_issue`, `po_cancel`, `rfq_closed`, dan penahanan PO di langkah `recheck`). Tes: `__tests__/orders.test.ts` (11 tes, semua bukti di atas); pembantu bersama `__tests__/flow.ts` juga dipakai tes Task 6. Catatan:
 > - **PO ditahan** memakai tugas HITL di langkah `recheck`. `approve` membaca S1 lagi dan menahan lagi dengan tugas baru bila S1 masih menolak; `reject` membatalkan PO. Tombol batalkan di halaman PO menjawab tugas itu dengan `reject`, jadi tidak ada tugas yang tertinggal.
-> - **Kabar penutupan** punya satu run per penutupan (`<rfq_id>#closed#<waktu tutup>`). Bila RFQ dibuka lagi lalu ditutup lagi, tombolnya bekerja lagi, tetapi vendor yang sudah dikabari tidak dikabari dua kali (satu baris notifikasi per undangan).
+> - **Kabar penutupan** punya satu run per penutupan (`<rfq_id>#close#<waktu tutup>`; desain §3 menulis `<rfq_id>#close`, waktu tutup ditambahkan supaya RFQ yang dibuka lagi bisa ditutup dan dikabari lagi). Bila RFQ dibuka lagi lalu ditutup lagi, tombolnya bekerja lagi, tetapi vendor yang sudah dikabari tidak dikabari dua kali (satu baris notifikasi per undangan).
 > - **Pesan vendor yang dinilai "bukan penawaran"** kini mengakhiri run dengan `REJECTED`, untuk `handled` maupun `dismissed`, sesuai tabel `design.md` §1.5.
 > - Mencatat jawaban vendor, membatalkan, dan "sudah ditangani" butuh peran `coordinator` atau `admin`. Token bootstrap hanya dilarang memilih dan menyetujui (aturan §1.6).
 
@@ -147,6 +147,10 @@ Fungsi tanpa database di `src/systems/s4-procurement/domain/`, sehingga sebagian
 - Tautan "Procurement" di navigasi. Setiap formulir memanggil fungsi aksi yang sama dengan API JSON `/internal/procurement/…` (ADR-0008). Tanpa JavaScript.
 
 **Bukti:** tes halaman dan aksi: semua nilai di-escape; `property_manager` hanya membaca (403 untuk aksi); pratinjau sama dengan email yang terkirim; tabel perbandingan menulis "harga belum bisa dibandingkan langsung" beserta sebabnya bila tidak ada yang jelas termurah; formulir dan API memakai aksi yang sama.
+
+> **Status Task 8 (13 Desember 2026): kode selesai dan lolos typecheck; tes halaman ditulis tetapi belum dijalankan** (butuh PostgreSQL). Berkas: `http/actions.ts` (aksi untuk halaman dan API, peran dicek di sini dan lagi di transaksi), `http/ui.ts` (halaman `/ui/procurement`, "Minta penawaran", draf dengan pratinjau, detail RFQ dengan tabel perbandingan dan form pilih per penawaran, detail PO dengan pratinjau email PO dan keadaan S1, antrean dan detail pesan vendor dengan form approve/edit/reject, unduhan PDF asli, dan API JSON `/internal/procurement/…`). Pratinjau memakai fungsi data yang sama dengan worker (`inviteData`, `poIssueData` di `steps/email.ts`), jadi isinya tidak bisa berbeda dari email yang terkirim. Tes: `__tests__/ui.test.ts` (4 tes). Catatan:
+> - PO yang ditahan punya tombol "Check S1 again" (keputusan `approve` atas tugasnya) dan tombol batalkan (keputusan `reject`), jadi staf tidak perlu ke antrean HITL umum.
+> - Nama run kirim PO disamakan dengan `design.md` §3: `<po_id>#send`.
 
 ## Task 9 — Observability, retensi, runbook
 
