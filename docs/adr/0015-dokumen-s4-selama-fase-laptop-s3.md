@@ -1,6 +1,6 @@
 # ADR-0015 — Dokumen S4 boleh ditulis selama fase laptop S3 berjalan
 
-- **Status:** Diterima (13 Desember 2026). Keputusan pemilik di sesi Discovery S4.
+- **Status:** Diterima (13 Desember 2026). Keputusan pemilik di sesi Discovery S4. Butir 2 diubah oleh ADR-0018 (13 Desember 2026): kode S4 dimulai sebelum milestone S3; butir 3–5 tetap berlaku.
 - **Tanggal:** 13 Desember 2026
 - **Mengubah:** ADR-0013 butir 3 (Discovery S4 menunggu milestone fase laptop S3), hanya untuk pekerjaan dokumen. Butir lain ADR-0013 tetap berlaku.
 - **Terkait:** ADR-0006 (membangun sistem berikutnya selama sistem sebelumnya diuji), ADR-0009 (fase laptop), ADR-0012 dan ADR-0014 (S3)

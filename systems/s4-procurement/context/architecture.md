@@ -1,6 +1,6 @@
 # Arsitektur Sistem S4 — Vendor Quotes & Purchase Orders
 
-> **Status:** Disetujui bersama ruang lingkup S4 (13 Desember 2026). **Belum dibangun**; kode menunggu milestone fase laptop S3 (ADR-0015). Bagian email ditinjau ulang setelah hasil S3 ada.
+> **Status:** Disetujui bersama ruang lingkup S4 (13 Desember 2026). Bagian email ditinjau ulang terhadap hasil S3 pada 13 Desember 2026 (ADR-0018 butir 4; `design.md` §16). Implementasi dimulai sebelum milestone S3 atas keputusan pemilik (ADR-0018).
 > **Tanggal:** 13 Desember 2026
 > **Context induk:** `context/architecture.md` (lapisan, stack, komponen bersama)
 
@@ -102,6 +102,7 @@ Rinciannya di ADR-0017. Ringkasnya:
 | Alert `worker_stale` mengabaikan run yang sengaja tidur | Pengingat menunggu berhari-hari dengan status `RECEIVED` | Tidak ada; S1–S3 tidak memakai run tidur |
 | Pembaca PDF, pengurai uang dan tanggal, normalisasi nama vendor, cek "tertulis" naik dari S2 | S4 pemakai kedua; menyalin dilarang | Jalur impor S2 berubah; perilaku tetap |
 | Pencarian notifikasi dari Message-ID dan `isOwnAddress` naik ke platform | S4 pemakai berikutnya | S1 dan S3 memanggil fungsi platform; perilaku tetap |
+| `OutboundMail.from` opsional (ADR-0018 butir 4) | Email S4 dikirim dari alias `+procurement` | Tidak ada: tanpa nilai, pengirim tetap `SMTP_FROM` |
 | View `s1_work_order_lookup_v2` | S4 butuh urgensi, kategori, dan deskripsi | View baru milik S1; `v1` tetap untuk S2 |
 | View `s2_vendor_lookup_v1` | S4 butuh nama dan email vendor | View baru milik S2; tabel S2 tetap |
 | Registry sistem, navigasi `/ui`, alert, laporan mingguan, retensi, penghapusan tenant | Mekanisme yang sudah ada | Satu baris di `src/systems/registry.ts`; tabel `s4_*` ditambahkan ke daftar penghapusan tenant |
@@ -117,7 +118,8 @@ Rinciannya di ADR-0017. Ringkasnya:
 | SMTP Gmail | Ya | Run kirim `RETRY_SCHEDULED`, lalu DLQ; PO tetap `approved` dan alert `s4_po_not_sent` menyala |
 | Gateway LLM laptop, DeepSeek-V4.1-Flash (ADR-0007) | Ya | Balasan tertunda, lalu DLQ; tidak hilang. Mengirim RFQ dan PO **tidak** membutuhkan LLM |
 | Pustaka `unpdf` (ADR-0010, sudah ada) | Ya | — |
-| Alamat pengirim berbeda untuk setiap vendor simulasi | Ya, untuk fase laptop | Temuan S3 (12 Desember 2026): Gmail mempertahankan alamat plus sebagai `From` hanya bila alamat itu didaftarkan sebagai alias "Send mail as". Pemilik perlu menambah 3–4 alias di akun simulasi. Dibuktikan sebelum simulator ditulis |
+| Alamat pengirim berbeda untuk setiap vendor simulasi | Ya, untuk fase laptop | Temuan S3 (12 Desember 2026): Gmail mempertahankan alamat plus sebagai `From` hanya bila alamat itu didaftarkan sebagai alias "Send mail as". Pemilik perlu menambah 3–4 alias di akun simulasi. Setiap alias juga ditulis di `INBOUND_SENDER_ALLOWLIST` dan di master vendor S2. Dibuktikan sebelum simulator ditulis |
+| Alias "Send mail as" `+procurement` di mailbox operator | Tidak wajib; tanpa alias, email S4 hanya punya Reply-To | `from_address` dikosongkan, dan risiko vendor membalas ke alamat dasar (S3-C12) tetap ada dan dicatat di laporan. Dibuktikan dengan probe sebelum `from_address` diisi |
 | Dua token operator dengan orang berbeda | Ya, untuk menguji PO di atas batas | Aturan dua orang tidak bisa diuji |
 | Dependensi npm baru | Tidak | Tidak ada yang direncanakan |
 
@@ -136,12 +138,13 @@ Rinciannya di ADR-0017. Ringkasnya:
 | S4-A9 | S1 dibaca ulang tepat sebelum PO dikirim, bukan hanya saat tombol ditekan | Jeda antara dipilih, disetujui, dan dikirim bisa berhari-hari |
 | S4-A10 | Beda vendor dengan S1 dihitung saat dibaca; S4 tidak menulis ke S1 | ADR-0011, D2 |
 | S4-A11 | Status domain tidak memakai tugas HITL untuk pemilihan dan persetujuan. HITL platform hanya untuk pesan yang tidak jelas dan PO yang tertahan | Memilih vendor bukan menjawab pertanyaan sistem; itu pekerjaan utama staf. Pola yang sama dengan antrean lead S3 |
+| S4-A12 | Email S4 dikirim **dari** alias `+procurement` bila `from_address` diisi, dengan Reply-To dan alamat di isi email tetap ada (ADR-0018 butir 4) | S3-C12: balasan ke alamat dasar menjadi permintaan S1 dan S1 membalas pengirimnya. Untuk vendor, penawarannya hilang dari S4 |
 
 ## 8. Keputusan Terbuka
 
 | # | Pertanyaan | Bergantung pada |
 |---|---|---|
-| S4-D1 | Apakah email S4 dikirim **dari** alamat `+procurement` (alias "Send mail as" di mailbox operator), bukan hanya Reply-To? Itu akan menutup kasus vendor yang mengabaikan Reply-To | Hasil percobaan C12 di fase laptop S3. Butuh `OutboundMail.from` di platform |
+| S4-D1 | ~~Apakah email S4 dikirim dari alamat `+procurement`?~~ **Diputuskan 13 Desember 2026: ya** (S4-A12, ADR-0018 butir 4) | — |
 | S4-D2 | View milik S4 untuk harga PO, dibaca S2 | PRD Q1; ADR sendiri |
 | S4-D3 | Master vendor naik ke platform | Pemicu di ADR-0017 butir 2 |
 | S4-D4 | Peran khusus pembelian (`purchaser`, `approver`) | Pengguna nyata |
@@ -152,8 +155,8 @@ Rinciannya di ADR-0017. Ringkasnya:
 
 | Risiko | Dampak | Mitigasi |
 |---|---|---|
-| Vendor mengabaikan Reply-To dan balasannya masuk S1 | Penawaran menjadi permintaan perbaikan; S1 membalas vendor; staf mengira vendor tidak menjawab | Alamat `+procurement` juga ditulis di isi email; diukur di chaos; S4-D1 |
-| Email penolakan kiriman (bounce) yang datang belakangan dibuang filter L1 | Vendor dengan alamat salah terlihat seperti "belum menjawab" | Pengingat dan batas waktu tetap memunculkannya; halaman menampilkan alamat tujuan; diukur di chaos |
+| Balasan vendor masuk S1 (terjadi pada calon penyewa di S3-C12) | Penawaran menjadi permintaan perbaikan, bisa dinilai mendesak; S1 membalas vendor; staf mengira vendor tidak menjawab | Email dikirim dari alias `+procurement` (S4-A12), sehingga tombol "Reply" menuju S4; Reply-To dan alamat di isi email tetap ada. Sisanya (vendor mengetik alamat dasar) diukur di chaos 12. Untuk klien nyata: alamat terpisah per sistem |
+| Email penolakan kiriman (bounce) yang datang belakangan dibuang filter L1 (terbukti di S3-C3d, temuan 3) | Vendor dengan alamat salah terlihat seperti "belum menjawab"; PO yang terpantul terlihat "belum dijawab" | Pengingat, batas waktu, dan `s4_po_unanswered` tetap memunculkannya; halaman menampilkan alamat tujuan; diukur di chaos 13. Mengaitkan pantulan adalah pekerjaan platform sebelum pengguna nyata |
 | Worker mati tepat setelah SMTP menerima PO | Vendor menerima PO yang sama dua kali | Nomor PO dan Message-ID-nya sama, dan template menyatakan satu nomor berarti satu pesanan. Batas yang sudah diketahui sejak S1 |
 | Harga dibaca benar tetapi syaratnya terlewat ("belum termasuk suku cadang") | PO lebih murah dari tagihan sebenarnya | Daftar kata bersyarat; penyetuju melihat email asli; S2 tetap memeriksa invoice menurut aturannya |
 | Vendor mengirim koreksi harga saat PO sedang disetujui | PO terkirim dengan harga lama | PO tidak bisa disetujui selama ada pesan vendor itu yang belum dibaca |

@@ -1,10 +1,10 @@
 # PRD Sistem S4 — Vendor Quotes & Purchase Orders
 
-> **Status:** Disetujui pemilik pada 13 Desember 2026: ruang lingkup fase 1, keputusan D1–D11, dan kriteria penerimaan AC-1 sampai AC-14. **Belum dibangun.** Kode menunggu milestone fase laptop S3 (ADR-0015).
+> **Status:** Disetujui pemilik pada 13 Desember 2026: ruang lingkup fase 1, keputusan D1–D11, dan kriteria penerimaan AC-1 sampai AC-14. **Implementasi dimulai sebelum milestone S3** atas keputusan pemilik (ADR-0018); rencana: `docs/plans/s4-procurement-fase-1.md`.
 > **Tanggal:** 13 Desember 2026
 > **Sistem:** `s4-procurement` (Sistem 4 dari roadmap platform)
 > **Context induk:** `context/prd.md` §7
-> **Keputusan:** ADR-0016 (ruang lingkup dan batas dengan S1 dan S2), ADR-0017 (perubahan platform), ADR-0015 (dokumen S4 selama fase laptop S3)
+> **Keputusan:** ADR-0016 (ruang lingkup dan batas dengan S1 dan S2), ADR-0017 (perubahan platform), ADR-0015 (dokumen S4 selama fase laptop S3), ADR-0018 (kode S4 sebelum milestone S3; tinjauan email)
 
 ---
 
@@ -160,6 +160,7 @@ Angka di AC-10 dan AC-14 adalah **target awal**, bukan janji ke klien. Selain AC
 - Batas waktu dihitung 24 jam sehari, termasuk malam dan hari libur (Q4).
 - Batas Gmail (ADR-0009 butir 4) berlaku bersama untuk empat sistem: sekitar 30 email masuk per gelombang dan sekitar 100 per hari. Satu permintaan harga menghabiskan sekitar 10 email (masuk dan keluar), jadi 35 permintaan butuh minimal dua hari uji.
 - Pengirim yang diterima tetap dibatasi `INBOUND_SENDER_ALLOWLIST` selama mailbox uji juga menerima email lain. Alamat vendor simulasi harus terdaftar di sana.
+- Alamat plus membuat satu mailbox melayani empat sistem, tetapi vendor yang mengetik alamat dasar tetap masuk S1 (S3-C12). **Sebelum klien nyata, setiap sistem mendapat alamat terpisah** (misalnya `procurement@…`), sesuai saran laporan fase laptop S3 (ADR-0018 butir 4).
 - S4 bukan sistem akuntansi. PO tidak otomatis menjadi utang di buku klien.
 - Bukti fase laptop adalah bukti simulasi: vendor, harga, dan balasan buatan (`context/rules.md` §1.7, ADR-0009).
 
@@ -189,4 +190,4 @@ Angka di AC-10 dan AC-14 adalah **target awal**, bukan janji ke klien. Selain AC
 - Sistem yang dibaca: `systems/s1-maintenance/context/` (work order, master properti), `systems/s2-invoices/context/` (master vendor)
 - Rancangan sistem ini: `architecture.md`, `design.md`, `rules.md`, `schema.md` (satu folder)
 - Keputusan: `docs/adr/0015-dokumen-s4-selama-fase-laptop-s3.md`, `docs/adr/0016-s4-permintaan-harga-dan-po-fase-1.md`, `docs/adr/0017-platform-sistem-keempat.md`
-- Rencana implementasi: belum ditulis (atas permintaan pemilik, ADR-0016 butir 6)
+- Rencana implementasi: `docs/plans/s4-procurement-fase-1.md` (ADR-0018)

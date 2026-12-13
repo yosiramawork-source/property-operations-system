@@ -18,9 +18,10 @@ Catatan keputusan arsitektur untuk Operator Platform. Satu keputusan material, s
 | [0012](0012-s3-leasing-lead-intake-fase-1.md) | S3 = Leasing Lead Intake & Response, batasnya dengan S1, dan ruang lingkup fase 1 | Diterima (11 Des 2026); belum dibangun |
 | [0013](0013-sistem-sebelum-vps-s1-s4.md) | Sistem yang direncanakan sebelum VPS: S1 sampai S4 | Diterima (11 Des 2026); butir 3 diubah oleh 0015 untuk pekerjaan dokumen |
 | [0014](0014-platform-sistem-ketiga.md) | Platform untuk sistem ketiga: email keluar bertemplate, Reply-To, kontrak data properti | Diterima (11 Des 2026); butir 1–4 diimplementasi 12 Des 2026; diperluas oleh 0017 |
-| [0015](0015-dokumen-s4-selama-fase-laptop-s3.md) | Dokumen S4 boleh ditulis selama fase laptop S3 berjalan | Diterima (13 Des 2026) |
+| [0015](0015-dokumen-s4-selama-fase-laptop-s3.md) | Dokumen S4 boleh ditulis selama fase laptop S3 berjalan | Diterima (13 Des 2026); butir 2 diubah oleh 0018 |
 | [0016](0016-s4-permintaan-harga-dan-po-fase-1.md) | S4 = Vendor Quotes & Purchase Orders, batasnya dengan S1 dan S2, dan ruang lingkup fase 1 | Diterima (13 Des 2026); belum dibangun |
-| [0017](0017-platform-sistem-keempat.md) | Platform untuk sistem keempat: tabel notifikasi tetap terpisah, kontrak master vendor, pembaca dokumen bersama | Diterima (13 Des 2026); belum diimplementasi |
+| [0017](0017-platform-sistem-keempat.md) | Platform untuk sistem keempat: tabel notifikasi tetap terpisah, kontrak master vendor, pembaca dokumen bersama | Diterima (13 Des 2026); belum diimplementasi; diperluas oleh 0018 |
+| [0018](0018-kode-s4-sebelum-milestone-s3.md) | Kode S4 dimulai sebelum milestone S3, dengan aturan keamanan run; email S4 dikirim dari alias `+procurement` (hasil tinjauan terhadap S3) | Diterima (13 Des 2026); butir 4 bersama persetujuan rencana S4 |
 
 ADR tidak diubah setelah diterima. Jika keputusan berubah, buat ADR baru yang menggantikan yang lama, dan tandai yang lama sebagai `Digantikan oleh NNNN`.
 

@@ -1,6 +1,6 @@
 # ADR-0016 — S4 = Vendor Quotes & Purchase Orders, batasnya dengan S1 dan S2, dan ruang lingkup fase 1
 
-- **Status:** Diterima (13 Desember 2026). Pemilik memilih D1–D11, lalu menyetujui ruang lingkup dan kriteria penerimaan secara keseluruhan. Belum dibangun; kode menunggu milestone S3 (ADR-0015).
+- **Status:** Diterima (13 Desember 2026). Pemilik memilih D1–D11, lalu menyetujui ruang lingkup dan kriteria penerimaan secara keseluruhan. Butir 6 diubah oleh ADR-0018: implementasi dimulai sebelum milestone S3.
 - **Tanggal:** 13 Desember 2026
 - **Mengubah:** `context/prd.md` §7 (nama dan status S4)
 - **Terkait:** ADR-0010 dan ADR-0012 (S4 ditolak sebagai sistem kedua dan ketiga karena rumit), ADR-0011 (kontrak baca antar sistem), ADR-0013 (S4 sebelum VPS), ADR-0015 (dokumen S4 selama fase laptop S3), ADR-0017 (perubahan platform untuk S4)

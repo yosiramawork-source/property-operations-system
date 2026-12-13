@@ -1,6 +1,6 @@
 # ADR-0017 — Platform untuk sistem keempat: tabel notifikasi tetap terpisah, kontrak master vendor, dan pembaca dokumen bersama
 
-- **Status:** Diterima (13 Desember 2026), bersama ruang lingkup S4. Turunan teknis dari keputusan D2, D4, D9, D10, dan D11 di ADR-0016. Belum diimplementasi; kode menunggu milestone S3 (ADR-0015).
+- **Status:** Diterima (13 Desember 2026), bersama ruang lingkup S4. Turunan teknis dari keputusan D2, D4, D9, D10, dan D11 di ADR-0016. Belum diimplementasi; dikerjakan sebagai Task 1 rencana S4 (ADR-0018). Diperluas oleh ADR-0018 butir 4 (`OutboundMail.from`).
 - **Tanggal:** 13 Desember 2026
 - **Mengubah (saat diimplementasi, pada pekerjaan yang sama):** `context/architecture.md` §5 (komponen bersama: pembaca dokumen), `context/design.md` §2 (struktur folder) dan §7 (cakupan alert notifikasi), `context/schema.md` §3.4 (sumber event `schedule`), `systems/s1-maintenance/context/schema.md` (view baru), `systems/s2-invoices/context/{architecture,schema}.md` (letak pembaca PDF, view baru)
 - **Memperluas:** ADR-0011 dan ADR-0014. Menjawab dua pemicu peninjauan di ADR-0014 (tabel notifikasi bersama, master properti)

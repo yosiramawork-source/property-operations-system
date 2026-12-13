@@ -207,3 +207,13 @@ The owner accepted these three records on 13 December 2026. No code implements t
 **Rejected.** One outbound table for every system. A second vendor list in S4. Adding columns to the existing S1 contract. Copying the PDF and money code. A separate scheduler, `cron`, or timers in memory.
 
 **Cost.** S2 code changes after its laptop phase, so its tests, its offline evaluation and a short invoice wave must pass again, and the S1 and S3 tests with them. The chain of systems that read each other grows to three.
+
+### ADR-0018 — S4 code starts before the S3 milestone; S4 emails come from the S4 address
+
+**Decision.** On 13 December 2026 the owner asked for S4 to be built now, before the S3 laptop milestone is decided. S3 still comes first whenever it needs the owner, the machine or the mailbox. Until the S3 session or the owner says the machine is free, the S4 session does not start, stop or restart Docker, the database, the poller or the worker, runs no migrations, no database tests and no model evaluation, and sends no email; S3 reaches `main` before S4. The email part of S4 was reviewed against the S3 results, as ADR-0015 required: S4's emails will be sent from the `+procurement` address as a Gmail "Send mail as" alias (a new optional `From` per email in the platform), a resumed run completes its bookkeeping after a send without sending again, undeliverable emails appear on the timeline, and late bounces remain a known limit.
+
+**Why.** In S3's chaos test C12 a reply to the mailbox's base address became an S1 repair request and S1 wrote back to the sender. For a vendor that would lose the quote and could even look like an urgent repair. Gmail keeps a plus address as the sender only for a registered alias, which S3 proved.
+
+**Rejected.** Waiting for the milestone (not the owner's choice). Starting without a record. Letting the S4 session use the machine and the mailbox at once. Keeping Reply-To only. Rerouting replies by thread at the router, which would change S1. Linking bounces to sends in S4's first phase.
+
+**Cost.** Two laptop phases share one machine, one mailbox and one Gmail quota, so S4's database and mailbox work waits for S3. Platform code changes again before the S3 code is on `main`. The owner adds one alias to the operator mailbox and three or four to the simulator account. For a real client, each system still needs its own address.

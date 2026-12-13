@@ -1,6 +1,6 @@
 # Aturan Sistem S4 — Vendor Quotes & Purchase Orders
 
-> **Status:** Disetujui bersama ruang lingkup S4 (13 Desember 2026). Normatif untuk sistem ini. **Belum dibangun**; kode menunggu milestone fase laptop S3 (ADR-0015).
+> **Status:** Disetujui bersama ruang lingkup S4 (13 Desember 2026). Normatif untuk sistem ini. Implementasi dimulai sebelum milestone S3 (ADR-0018). §4.4 diubah setelah tinjauan email terhadap S3 (13 Desember 2026).
 > **Tanggal:** 13 Desember 2026
 > **Context induk:** `context/rules.md`
 
@@ -43,7 +43,7 @@ Seluruh aturan di `context/rules.md` berlaku penuh untuk sistem ini dan **tidak 
 1. **WAJIB** — satu-satunya email tanpa tombol manusia adalah `rfq_reminder`, paling banyak satu per vendor per permintaan. Email lain mencatat siapa yang memintanya (`requested_by`).
 2. **WAJIB** — setiap email punya satu penerima. Tidak ada CC atau BCC.
 3. **WAJIB** — semua email memakai template tetap dan data terstruktur. Satu-satunya teks bebas adalah rincian kerja dan catatan yang ditulis staf.
-4. **WAJIB** — semua email memakai Reply-To ke alamat masuk S4, dan alamat itu juga ditulis di isi email.
+4. **WAJIB** — semua email memakai Reply-To ke alamat masuk S4, dan alamat itu juga ditulis di isi email. Setelah probe alias lolos, email juga dikirim **dari** alamat itu (`from_address`, ADR-0018 butir 4).
 5. **DILARANG** — menyebut nama, jumlah, atau harga vendor lain kepada vendor.
 6. **DILARANG** — mengirim email atau telepon penyewa, pesan asli penyewa, atau foto dari penyewa. Nomor unit hanya ditulis di PO, tidak di permintaan harga.
 7. **WAJIB** — staf melihat isi email permintaan harga dan PO sebelum mengirimnya. Nama penyewa tidak bisa dikenali kode, jadi pemeriksaan ini tugas manusia.
@@ -83,7 +83,7 @@ Seluruh aturan di `context/rules.md` berlaku penuh untuk sistem ini dan **tidak 
 
 Tambahan dari `context/rules.md` §8:
 
-- [ ] Bagian email ditinjau ulang terhadap hasil S3 (C2, C3, C8, C12) sebelum rencana implementasi disetujui (ADR-0015 butir 4).
+- [x] Bagian email ditinjau ulang terhadap hasil S3 (C2, C3, C8, C12) sebelum rencana implementasi disetujui (ADR-0015 butir 4). Selesai 13 Desember 2026: `design.md` §16, ADR-0018 butir 4.
 - [ ] Cara memberi setiap vendor simulasi alamat pengirim sendiri dibuktikan dan dicatat sebelum simulator ditulis.
 - [ ] Golden dataset ≥ 20 balasan vendor sintetis tersedia, dibuat sebelum prompt final.
 - [ ] Uji konkurensi: dua orang memilih vendor berbeda, tombol 5×, dan dua worker untuk satu PO.

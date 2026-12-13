@@ -1,6 +1,6 @@
 # Skema Sistem S4 — Vendor Quotes & Purchase Orders
 
-> **Status:** Disetujui bersama ruang lingkup S4 (13 Desember 2026). Desain tabel; **belum ada migrasi**. Kode menunggu milestone fase laptop S3 (ADR-0015).
+> **Status:** Disetujui bersama ruang lingkup S4 (13 Desember 2026). Desain tabel; **belum ada migrasi**. Implementasi dimulai sebelum milestone S3 (ADR-0018). Kunci `from_address` ditambahkan setelah tinjauan email terhadap S3 (13 Desember 2026).
 > **Tanggal:** 13 Desember 2026
 > **Context induk:** `context/schema.md` (konvensi, prefiks, aturan integritas)
 
@@ -369,6 +369,7 @@ Baru (ADR-0017 butir 2): milik S2, dibuat oleh migrasi S2, dibaca S4. Satu baris
 | Kunci | Nilai awal (simulasi) | Dipakai di |
 |---|---|---|
 | `inbound_addresses` | `["<mailbox>+procurement@gmail.com"]` | Router email; yang pertama juga menjadi Reply-To |
+| `from_address` | `null`; setelah probe alias lolos: `"<mailbox>+procurement@gmail.com"` | Header `From` email S4 (`design.md` §7, ADR-0018 butir 4). Harus salah satu `inbound_addresses`. `null` = `SMTP_FROM` platform |
 | `currency` | `"USD"` | Penawaran dan PO |
 | `number_format` | `{ "decimal": ".", "group": "," }` | Pengurai angka |
 | `date_order` | `"MDY"` | Pengurai tanggal |
@@ -400,7 +401,7 @@ Pesan yang belum selesai (`received` atau `needs_review`) dan pesan milik RFQ ya
 
 ## 17. Urutan Migrasi
 
-Nomor mengikuti urutan saat dikerjakan (migrasi terakhir saat ini: `015`). Semuanya menunggu milestone S3 (ADR-0015).
+Nomor mengikuti urutan saat dikerjakan (migrasi terakhir saat ini: `015`). Implementasi dimulai sebelum milestone S3 (ADR-0018); migrasi baru dijalankan setelah sesi S3 atau pemilik menyatakan mesin bebas (ADR-0018 butir 3).
 
 1. **S1:** view `s1_work_order_lookup_v2`.
 2. **S2:** view `s2_vendor_lookup_v1`.
