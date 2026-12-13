@@ -382,7 +382,7 @@ Baru (ADR-0017 butir 2): milik S2, dibuat oleh migrasi S2, dibaca S4. Satu baris
 | `approval_alert_hours` | `24` | `s4_po_awaiting_approval` |
 | `assignment_alert_hours` | `4` | `s4_assignment_mismatch` |
 | `kind_confidence_min` | `0.80` | Cek `is_quote` |
-| `conditional_price_terms` | `["estimate", "estimated", "approx", "approximately", "starting at", "starting from", "per hour", "hourly", "/hr", "call-out", "callout", "plus parts", "parts extra", "excluding parts", "subject to", "depending on", "depends on"]` | Cek `price_firm` |
+| `conditional_price_terms` | `["estimate", "estimated", "approx", "approximately", "starting at", "starting from", "per hour", "hourly", "/hr", "call-out", "callout", "plus parts", "parts extra", "excluding parts", "subject to", "depending on", "depends on", "assumes", "assuming", "provided that", "if no"]` | Cek `price_firm` |
 | `office_contact` | `{ "name": …, "phone": …, "email": … }` (simulasi) | Template |
 | `review_alert_hours` / `review_expiry_hours` | `8` / `72` | Antrean |
 | `document_retention_days` | `180` | Retensi (§16) |

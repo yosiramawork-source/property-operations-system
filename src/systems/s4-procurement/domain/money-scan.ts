@@ -42,10 +42,16 @@ function hasCurrencyBefore(text: string, start: number): boolean {
   return !/^[A-Z]{3}$/.test(word) || CODE_WORDS.has(word);
 }
 
+/**
+ * A code or symbol after the number, unless another number follows it: in a
+ * table row "1    USD 380.00" the code belongs to the price, not to the
+ * quantity before it.
+ */
 function hasCurrencyAfter(text: string, end: number): boolean {
   const after = text.slice(end, end + 5);
   const match = after.match(CURRENCY_AFTER);
   if (!match) return false;
+  if (/^\s?(?:[A-Z]{3}|[$€£¥])\s?[-(]?\s?\d/i.test(text.slice(end, end + 9))) return false;
   const word = match[0].trim().toUpperCase();
   return !/^[A-Z]{3}$/.test(word) || CODE_WORDS.has(word);
 }

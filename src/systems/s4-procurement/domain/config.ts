@@ -54,6 +54,7 @@ export const S4_DEFAULTS = {
   conditional_price_terms: [
     'estimate', 'estimated', 'approx', 'approximately', 'starting at', 'starting from', 'per hour', 'hourly', '/hr',
     'call-out', 'callout', 'plus parts', 'parts extra', 'excluding parts', 'subject to', 'depending on', 'depends on',
+    'assumes', 'assuming', 'provided that', 'if no',
   ],
   review_alert_hours: 8,
   review_expiry_hours: 72,

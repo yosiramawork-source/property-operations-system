@@ -72,6 +72,11 @@ test('money scan: currency or two decimals make money; plain numbers, dates, pho
   const negatives = scanMoney('Credit -450.00, refund (450.00), balance 450.00 CR, -$80.00, and $90.00.', US, 2).tokens;
   assert.deepEqual(negatives.map((t) => [t.written, t.negative]), [['450.00', true], ['450.00', true], ['450.00', true], ['80.00', true], ['90.00', false]]);
   assert.deepEqual(scanMoney('Range 400.00-650.00', US, 2).tokens.map((t) => t.negative), [false, false], 'a range is not a minus sign');
+  assert.deepEqual(
+    scanMoney('Replace RCD    1    USD 380.00    USD 380.00\nTotal 450 USD.', US, 2).tokens.map((t) => t.written),
+    ['380.00', '380.00', '450'],
+    'a quantity before a priced column is not money; a code after the last number still is',
+  );
 });
 
 test('check 7: the total must be written as a whole, positive money amount (S2 78bd673 gap closed)', () => {
@@ -88,6 +93,9 @@ test('check 7: the total must be written as a whole, positive money amount (S2 7
   assert.equal(run('Our price: USD 450.00', { total_as_written: null }).results.find((r) => r.key === 'total_in_text')?.reason, 'missing_total');
   assert.equal(run('Our price: USD 0.00', { total_as_written: '0.00' }).results.find((r) => r.key === 'total_in_text')?.reason, 'missing_total');
   assert.equal(run('Our price: USD 450.00', { total_as_written: '-450.00' }).results.find((r) => r.key === 'total_in_text')?.reason, 'amount_not_in_text');
+  // Blank lines and runs of spaces before the price: positions are compared in one text.
+  assert.equal(run('Hi,\n\n\nThanks   for asking.\n\n   Our price:    USD 450.00 incl. GST').results.find((r) => r.key === 'total_in_text')?.result, 'pass');
+  assert.equal(run('Hi,\n\n\nThanks   for asking.\n\n   Our price:    -450.00 incl. GST', { total_as_written: '450.00' }).results.find((r) => r.key === 'total_in_text')?.detail?.why, 'negative');
 });
 
 test('checks 8 and 9: two prices, extra charges and invented totals go to a person', () => {
@@ -138,6 +146,8 @@ test('checks 6, 10, 11, 12 and 5: kind, currency, conditional words, revised quo
   assert.equal(run('USD 450.00 incl. GST', {}, { receivedAt: new Date('2026-12-19T00:00:00Z') }).values?.isLate, true);
   assert.deepEqual(conditionalTermsIn('Approx. USD 400', ['approx', 'hour']), ['approx']);
   assert.deepEqual(conditionalTermsIn('Approximately USD 400', ['approx']), [], 'whole words only');
+  assert.deepEqual(conditionalTermsIn('The price assumes roof access, if no parts are needed.', S4_DEFAULTS.conditional_price_terms), ['assumes', 'if no']);
+  assert.deepEqual(conditionalTermsIn('If not, call us. Notify us if anything changes.', S4_DEFAULTS.conditional_price_terms), []);
 });
 
 test('values: what the model invented is dropped and recorded; tax status and dates come from the text', () => {

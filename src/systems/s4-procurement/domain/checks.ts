@@ -364,6 +364,7 @@ export function checkIsQuote(extraction: VendorReplyExtraction, minimum: number)
  * 78bd673, closed here from the start).
  */
 export function checkTotalInText(amounts: ParsedAmounts, source: string, tokens: readonly MoneyToken[], format: NumberFormat): CheckResult {
+  // Both scanMoney and findWrittenAmount give positions in the whitespace-collapsed source, so they compare.
   const { written, minor, problem } = amounts.total;
   if (written === null) return { key: 'total_in_text', result: 'fail', reason: 'missing_total', detail: { why: 'no total' } };
   if (problem === 'negative') return { key: 'total_in_text', result: 'fail', reason: 'amount_not_in_text', detail: { written, why: 'negative' } };

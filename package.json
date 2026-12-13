@@ -36,7 +36,8 @@
     "s3:enable": "node scripts/enable-s3.ts",
     "s4:enable": "node scripts/enable-s4.ts",
     "listings": "node scripts/import-listings.ts",
-    "eval:leasing": "node scripts/eval-leasing.ts"
+    "eval:leasing": "node scripts/eval-leasing.ts",
+    "eval:procurement": "node scripts/eval-procurement.ts"
   },
   "dependencies": {
     "express": "^5.1.0",
