@@ -582,7 +582,37 @@ export function registerS4Http(app: express.Express, deps: ServerDeps): void {
       quotes,
       list_version: await currentListVersion(deps.db, deps.config.tenantId, rfq.id),
       clearly_cheapest: clearlyCheapest(quotes.filter((q) => q.status === 'active').map(comparable)),
+      purchase_orders: await deps.db.query(
+        'SELECT id, reference_code, status, rfq_vendor_id, vendor_email, amount_minor, currency, sent_at FROM s4_purchase_orders WHERE tenant_id = $1 AND rfq_id = $2 ORDER BY created_at',
+        [deps.config.tenantId, rfq.id],
+      ),
     });
+  });
+  // What the "Request quotes" page offers, without the S1 description (it may hold the tenant's words).
+  app.get('/internal/procurement/work-orders', async (_request, response) => {
+    const [orders, existing] = await Promise.all([
+      readOpenWorkOrders(deps.db, deps.config.tenantId),
+      deps.db.query<{ id: string; work_order_id: string }>(`SELECT id, work_order_id FROM s4_rfqs WHERE tenant_id = $1 AND status <> 'cancelled'`, [deps.config.tenantId]),
+    ]);
+    response.json({
+      system: S4_SYSTEM_KEY,
+      work_orders: orders.map((o) => {
+        const eligible = quoteEligibility(o);
+        return {
+          work_order_id: o.work_order_id,
+          reference_code: o.reference_code,
+          issue_category: o.issue_category,
+          urgency: o.urgency,
+          eligible: eligible.ok,
+          reason: eligible.ok ? null : eligible.reason,
+          rfq_id: existing.find((r) => r.work_order_id === o.work_order_id)?.id ?? null,
+        };
+      }),
+    });
+  });
+  app.get('/internal/procurement/vendors', async (_request, response) => {
+    const vendors = await readVendors(deps.db, deps.config.tenantId, { activeOnly: true });
+    response.json({ system: S4_SYSTEM_KEY, vendors: vendors.filter((v) => v.emails.length > 0).map((v) => ({ vendor_id: v.vendor_id, name: v.name, emails: v.emails })) });
   });
   app.post('/internal/procurement/rfqs', async (request, response) => {
     const body = bodyOf(request) as { work_order_id?: string; scope?: string; vendors?: { vendor_id?: string; email?: string }[] };

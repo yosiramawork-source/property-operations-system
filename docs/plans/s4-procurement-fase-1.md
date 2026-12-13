@@ -1,6 +1,6 @@
 # Rencana Implementasi S4 — Vendor Quotes & Purchase Orders (Fase 1)
 
-> **Status:** Disetujui pemilik 13 Desember 2026 (chat: "Setuju, mulai"). Gerbang 1–3 terpenuhi; gerbang 4 (mesin bebas dari S3) belum, jadi tes dengan database, migrasi, eval model, dan email belum dijalankan. Task 1 dan 2: kode dan dokumen selesai, bagian tanpa database lulus; menunggu gerbang 4. Task 3 dan 4 selesai bagian tanpa database dan tanpa model. Task 5 sampai 9: kode dan tes ditulis, tes database belum dijalankan. Task 10 menunggu pekerjaan pemilik (alias Gmail dan token).
+> **Status:** Disetujui pemilik 13 Desember 2026 (chat: "Setuju, mulai"). Gerbang 1–3 terpenuhi; gerbang 4 (mesin bebas dari S3) belum, jadi tes dengan database, migrasi, eval model, dan email belum dijalankan. Task 1 dan 2: kode dan dokumen selesai, bagian tanpa database lulus; menunggu gerbang 4. Task 3 dan 4 selesai bagian tanpa database dan tanpa model. Task 5 sampai 9: kode dan tes ditulis, tes database belum dijalankan (PostgreSQL belum menyala). Task 10: kode simulator selesai; probe dan gelombang menunggu pekerjaan pemilik (alias Gmail dan token).
 > **Tanggal:** 13 Desember 2026
 > **Sistem:** `s4-procurement`
 > **Untuk:** pemilik proyek (persetujuan), lalu implementer
@@ -180,6 +180,12 @@ Langkah persisnya ditulis ulang di runbook dan diberikan di chat saat task ini d
 - `npm run simulate:procurement -- run | reply | report [--inbox] | chaos <nama>`: sebagai staf, membuat RFQ, memilih, dan menyetujui lewat API JSON dengan dua token; sebagai vendor, membaca undangan di kotak masuk simulator dan membalas dari alias yang benar (generator `src/dev/quote-scenarios.ts`, seed bisa diulang, variasi `design.md` §14); `report` membandingkan hasil dengan harapan, mengukur AC-14, dan menghitung rekonsiliasi AC-7. Log hanya berisi tag (`vendora`), tanpa alamat.
 
 **Bukti:** hasil probe; tes generator (harapan = keputusan cek S4 untuk salinan sempurna); satu gelombang kecil (3 RFQ, sekitar 9 balasan) diproses dan dilaporkan.
+
+> **Status Task 10 (14 Desember 2026): kode selesai; tes tanpa database lolos; probe dan gelombang belum dijalankan** (butuh mailbox dan pekerjaan pemilik). Berkas:
+> - `src/dev/quote-scenarios.ts`: generator balasan vendor dengan seed, 14 jenis (meniru kasus golden dengan nominal sendiri). Tes `src/dev/__tests__/quote-scenarios.test.ts` menjalankan setiap jenis pada lima nominal lewat cek S4 sendiri: harapan generator selalu sama dengan keputusan S4 untuk salinan sempurna (4 tes, lolos).
+> - `src/dev/procurement-sim.ts`: bagian murni simulator (mengenali email S4 menurut subjek dalam dua bahasa, membalas dari alias yang diundang di thread-nya, cara staf simulasi memilih penawaran, dan penilaian hasil S4 terhadap harapan). Tes `src/dev/__tests__/procurement-sim.test.ts` (5 tes, lolos).
+> - `scripts/simulate-procurement.ts` (`npm run simulate:procurement`): `probe`, `vendors-csv`, `run`, `reply`, `report [--inbox]`, dan `chaos <kasus>` untuk kasus email katalog chaos. Simulator menolak mengirim ke alamat `+leasing`.
+> - API dalam: `GET /internal/procurement/work-orders` (tanpa deskripsi S1), `GET /internal/procurement/vendors`, dan daftar PO di detail RFQ, supaya staf simulasi memakai jalur yang sama dengan halaman.
 
 ## Task 11 — Fase laptop (ADR-0009, ADR-0016 butir 5)
 
