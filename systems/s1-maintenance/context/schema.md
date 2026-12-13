@@ -283,7 +283,22 @@ Migrasi 014 (12 Desember 2026, ADR-0014 butir 4). Inilah satu-satunya jalan S3 (
 
 Aturannya sama dengan §13. Perubahan bentuk berarti `s1_property_lookup_v2`. Tes kontrak S3 (`systems/s3-leasing` → `src/systems/s3-leasing/__tests__/setup-contract.test.ts`) memeriksa nama dan tipe kolom, dan alert `s3_contract_broken` menyala bila view berubah.
 
-## 15. Rujukan
+## 15. View Kontrak untuk S4: `s1_work_order_lookup_v2`
+
+Migrasi 016 (13 Desember 2026, ADR-0017 butir 3). S4 (permintaan harga dan PO) membaca work order yang menunggu vendor, dan memeriksa S1 sekali lagi tepat sebelum PO dikirim. S4 butuh kategori, urgensi, dan deskripsi, yang tidak ada di `v1`. Satu baris per work order, sama seperti `v1`.
+
+| Kolom | Sumber |
+|---|---|
+| Semua kolom `s1_work_order_lookup_v1` | Nama, tipe, dan arti sama (§13) |
+| `issue_category` | `s1_requests.issue_category` |
+| `urgency` | `s1_requests.urgency` |
+| `description_normalized` | `s1_requests.description_normalized` |
+
+`description_normalized` bisa memuat kata-kata penyewa. S4 hanya menampilkannya ke staf di samping rincian kerja yang mereka tulis; tidak disalin ke tabel `s4_*` dan tidak dikirim ke vendor (`systems/s4-procurement/context/schema.md` §13).
+
+Aturannya sama dengan §13. `v1` tidak berubah dan tetap dipakai S2. Tes kontrak S4 (`src/systems/s4-procurement/__tests__/setup-contract.test.ts`) memeriksa nama dan tipe kolom, dan alert `s4_contract_broken` menyala bila view berubah.
+
+## 16. Rujukan
 
 - Ruang lingkup: `prd.md`
 - Komponen: `architecture.md`

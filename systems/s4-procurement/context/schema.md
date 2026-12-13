@@ -1,6 +1,6 @@
 # Skema Sistem S4 — Vendor Quotes & Purchase Orders
 
-> **Status:** Disetujui bersama ruang lingkup S4 (13 Desember 2026). Desain tabel; **belum ada migrasi**. Implementasi dimulai sebelum milestone S3 (ADR-0018). Kunci `from_address` ditambahkan setelah tinjauan email terhadap S3 (13 Desember 2026).
+> **Status:** Disetujui bersama ruang lingkup S4 (13 Desember 2026). Ditulis sebagai migrasi 016–018 (13 Desember 2026, rencana Task 2); **belum dijalankan** di database mana pun sampai mesin bebas dari S3 (ADR-0018 butir 3). Kunci `from_address` ditambahkan setelah tinjauan email terhadap S3 (13 Desember 2026).
 > **Tanggal:** 13 Desember 2026
 > **Context induk:** `context/schema.md` (konvensi, prefiks, aturan integritas)
 
@@ -401,7 +401,7 @@ Pesan yang belum selesai (`received` atau `needs_review`) dan pesan milik RFQ ya
 
 ## 17. Urutan Migrasi
 
-Nomor mengikuti urutan saat dikerjakan (migrasi terakhir saat ini: `015`). Implementasi dimulai sebelum milestone S3 (ADR-0018); migrasi baru dijalankan setelah sesi S3 atau pemilik menyatakan mesin bebas (ADR-0018 butir 3).
+Nomor mengikuti urutan saat dikerjakan: `016_s1_work_order_lookup_v2.sql`, `017_s2_vendor_lookup_v1.sql`, `018_s4_procurement.sql`. Implementasi dimulai sebelum milestone S3 (ADR-0018); migrasi baru dijalankan setelah sesi S3 atau pemilik menyatakan mesin bebas (ADR-0018 butir 3).
 
 1. **S1:** view `s1_work_order_lookup_v2`.
 2. **S2:** view `s2_vendor_lookup_v1`.

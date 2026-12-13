@@ -238,8 +238,25 @@ Nomor mengikuti urutan saat dikerjakan (migrasi terakhir saat ini: `010`).
 1. **Platform** (Task 1 rencana): alamat masuk per sistem; alamat S1 dipindah dari `tenants.settings` ke `tenant_systems.config` (ADR-0011).
 2. **S1** (Task 2): view `s1_work_order_lookup_v1`; `systems/s1-maintenance/context/schema.md` diperbarui pada pekerjaan yang sama.
 3. **S2** (Task 2): `s2_vendors`, `s2_vendor_emails`, `s2_export_batches`, `s2_invoices`, `s2_invoice_documents`, `s2_extractions`, `s2_invoice_checks`, `s2_invoice_matches`, `s2_invoice_events`.
+4. **S2 untuk S4** (rencana S4 Task 2, migrasi 017): view `s2_vendor_lookup_v1` (§15).
 
-## 15. Rujukan
+## 15. View Kontrak untuk S4: `s2_vendor_lookup_v1`
+
+Migrasi 017 (13 Desember 2026, ADR-0017 butir 2). Inilah satu-satunya jalan S4 membaca master vendor S2: vendor mana yang bisa diundang, ke alamat mana, dan apakah vendor itu masih aktif tepat sebelum PO disetujui. Satu baris per vendor.
+
+| Kolom | Sumber |
+|---|---|
+| `tenant_id` | `s2_vendors.tenant_id` |
+| `vendor_id` | `s2_vendors.id` |
+| `name` | `s2_vendors.name` |
+| `normalized_name` | `s2_vendors.normalized_name` |
+| `normalized_aliases` | `s2_vendors.normalized_aliases` |
+| `emails` | `s2_vendor_emails.email`, digabung menjadi `TEXT[]` terurut; `'{}'` bila tidak ada |
+| `is_active` | `s2_vendors.is_active` |
+
+Aturan untuk S2 sama dengan kontrak S1 (ADR-0011 butir 5): tabel S2 boleh diubah asalkan view ini tetap memberi kolom yang sama dengan tipe yang sama; perubahan bentuk berarti `s2_vendor_lookup_v2`. Tes kontrak S4 (`src/systems/s4-procurement/__tests__/setup-contract.test.ts`) memeriksa nama dan tipe kolom, dan alert `s4_contract_broken` menyala bila view berubah.
+
+## 16. Rujukan
 
 - Ruang lingkup: `prd.md`
 - Komponen: `architecture.md`

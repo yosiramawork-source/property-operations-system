@@ -26,6 +26,9 @@ test('migrations: applies the repository migrations once, then skips them', asyn
       '013_s2_invoices.sql',
       '014_s1_property_lookup_v1.sql',
       '015_s3_leasing.sql',
+      '016_s1_work_order_lookup_v2.sql',
+      '017_s2_vendor_lookup_v1.sql',
+      '018_s4_procurement.sql',
     ]);
 
     const tables = await db.query<{ table_name: string }>(

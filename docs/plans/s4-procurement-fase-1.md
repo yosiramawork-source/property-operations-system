@@ -1,6 +1,6 @@
 # Rencana Implementasi S4 — Vendor Quotes & Purchase Orders (Fase 1)
 
-> **Status:** Disetujui pemilik 13 Desember 2026 (chat: "Setuju, mulai"). Gerbang 1–3 terpenuhi; gerbang 4 (mesin bebas dari S3) belum, jadi tes dengan database, migrasi, eval model, dan email belum dijalankan. Task 1: kode dan dokumen selesai, bagian tanpa database lulus; menunggu gerbang 4. Task 2 sedang dikerjakan.
+> **Status:** Disetujui pemilik 13 Desember 2026 (chat: "Setuju, mulai"). Gerbang 1–3 terpenuhi; gerbang 4 (mesin bebas dari S3) belum, jadi tes dengan database, migrasi, eval model, dan email belum dijalankan. Task 1 dan 2: kode dan dokumen selesai, bagian tanpa database lulus; menunggu gerbang 4. Task 3 sedang dikerjakan.
 > **Tanggal:** 13 Desember 2026
 > **Sistem:** `s4-procurement`
 > **Untuk:** pemilik proyek (persetujuan), lalu implementer
@@ -60,6 +60,8 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3, `systems/s4-p
 **Selesai bila:** semua bukti di atas ada, dan `notification_failure_rate` sudah dicek sekali terhadap data uji yang ada (ADR-0017 konsekuensi kedua).
 
 ## Task 2 — View kontrak, skema S4, aktivasi
+
+> **Status Task 2 (13 Desember 2026):** migrasi 016–018, penghapusan tenant, `npm run s4:enable` (dengan `--from-alias [alamat|none]`), konfigurasi Zod, pembaca view kontrak (`state/contracts.ts`), kerangka modul yang terdaftar, dan bagian view baru di skema S1 dan S2 selesai. Lulus tanpa database: `npm run typecheck`, tes registry. **Belum dijalankan** (menunggu gerbang 4): migrasi itu sendiri dan 6 tes baru di `src/systems/s4-procurement/__tests__/setup-contract.test.ts` (tabel dan foreign key, tiga view dan isolasinya, view hilang = kontrak rusak, `s4:enable`, konfigurasi rusak, constraint, penghapusan tenant), juga daftar migrasi di `migrations.test.ts`.
 
 - **Migrasi S1** `016_s1_work_order_lookup_v2.sql`: semua kolom `v1` ditambah `issue_category`, `urgency`, `description_normalized` (`schema.md` §13). `v1` tidak berubah.
 - **Migrasi S2** `017_s2_vendor_lookup_v1.sql`: `tenant_id`, `vendor_id`, `name`, `normalized_name`, `normalized_aliases`, `emails` (`TEXT[]` terurut, `'{}'` bila kosong), `is_active` (`schema.md` §14).

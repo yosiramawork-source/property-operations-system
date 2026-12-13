@@ -1,0 +1,14 @@
+/**
+ * What S4 hands to the platform's processes (ADR-0011): its pipelines, its
+ * part of email intake, its pages, its alerts, its weekly section and its
+ * retention. Listed in src/systems/registry.ts.
+ */
+import type { SystemModule } from '../../platform/system-module.ts';
+import { S4_NOTIFICATIONS } from './state/notifications-table.ts';
+import { S4_SYSTEM_KEY } from './system-key.ts';
+
+export const s4System: SystemModule = {
+  key: S4_SYSTEM_KEY,
+  pipelines: [],
+  notificationTables: [S4_NOTIFICATIONS],
+};

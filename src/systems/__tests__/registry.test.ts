@@ -8,8 +8,8 @@ function pipeline(systemKey: string, eventType: string): Pipeline {
   return { systemKey, eventType, steps: [] };
 }
 
-test('registry: the deployment runs S1, S2 and S3, each with its pipelines and its email handler', () => {
-  assert.deepEqual(SYSTEMS.map((system) => system.key), ['s1-maintenance', 's2-invoices', 's3-leasing']);
+test('registry: the deployment runs S1 to S4, each with its pipelines and its email handler', () => {
+  assert.deepEqual(SYSTEMS.map((system) => system.key), ['s1-maintenance', 's2-invoices', 's3-leasing', 's4-procurement']);
   assert.deepEqual(
     pipelinesOf(SYSTEMS).map((p) => p.eventType).sort(),
     ['invoice.document.received', 'leasing.inquiry.received', 'maintenance.request.followup', 'maintenance.request.received'],
