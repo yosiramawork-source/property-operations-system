@@ -1,6 +1,6 @@
 # Rencana Implementasi S4 — Vendor Quotes & Purchase Orders (Fase 1)
 
-> **Status:** Draf, 13 Desember 2026. **Menunggu persetujuan pemilik di chat.** Belum ada kode S4. Gerbang 1 dan 2 terpenuhi; gerbang 3 dan 4 belum.
+> **Status:** Disetujui pemilik 13 Desember 2026 (chat: "Setuju, mulai"). Gerbang 1–3 terpenuhi; gerbang 4 (mesin bebas dari S3) belum, jadi tes dengan database, migrasi, eval model, dan email belum dijalankan. Task 1 sedang dikerjakan.
 > **Tanggal:** 13 Desember 2026
 > **Sistem:** `s4-procurement`
 > **Untuk:** pemilik proyek (persetujuan), lalu implementer
@@ -18,7 +18,7 @@
 
 1. **Terpenuhi 13 Desember 2026.** Pemilik menyetujui ruang lingkup dan AC-1 sampai AC-14 (ADR-0016), lalu meminta implementasi dimulai sebelum milestone S3 (ADR-0018).
 2. **Terpenuhi 13 Desember 2026.** Bagian email ditinjau terhadap hasil S3 C2, C3, C8, dan C12 (ADR-0015 butir 4; `design.md` §16; ADR-0018 butir 4).
-3. **Belum.** Pemilik menyetujui rencana ini di chat.
+3. **Terpenuhi 13 Desember 2026.** Pemilik menyetujui rencana ini di chat ("Setuju, mulai"), termasuk hasil tinjauan email (ADR-0018 butir 4).
 4. **Belum. Mesin bebas** (ADR-0018 butir 3): sesi S3 atau pemilik menyatakan pekerjaan S3 yang memakai Docker, database, mailbox, dan gateway LLM sudah selesai. Sebelum itu, setiap task hanya menulis kode, menjalankan typecheck dan tes tanpa database, dan **belum dianggap selesai**. Tes dengan PostgreSQL, migrasi, eval model, dan email menunggu gerbang ini, lalu dijalankan sebelum task ditutup.
 5. Setiap task berakhir dengan bukti uji (perintah dan hasil), bukan klaim, lalu pemilik menjelaskan kembali apa yang dibangun.
 6. Alert critical S1, S2, dan S3 tetap didahulukan (`systems/s4-procurement/context/rules.md` §8.4).

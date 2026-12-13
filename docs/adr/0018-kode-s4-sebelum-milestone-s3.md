@@ -1,6 +1,6 @@
 # ADR-0018 — Kode S4 dimulai sebelum milestone S3, dan hasil tinjauan email S4 terhadap S3
 
-- **Status:** Diterima (13 Desember 2026). Butir 1–3 adalah keputusan pemilik di chat. Butir 4 (hasil tinjauan email) diusulkan agent dan disetujui pemilik bersama rencana implementasi S4.
+- **Status:** Diterima (13 Desember 2026). Butir 1–3 adalah keputusan pemilik di chat. Butir 4 (hasil tinjauan email) diusulkan agent dan disetujui pemilik bersama rencana implementasi S4 pada hari yang sama ("Setuju, mulai").
 - **Tanggal:** 13 Desember 2026
 - **Mengubah:** ADR-0015 butir 2 (kode S4 menunggu milestone S3) dan ADR-0016 butir 6 (waktu mulai implementasi). ADR-0015 butir 3, 4, dan 5 tetap berlaku.
 - **Memperluas:** ADR-0017 (satu perubahan platform tambahan: alamat `From` per email, butir 4)

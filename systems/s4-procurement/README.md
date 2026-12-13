@@ -2,7 +2,7 @@
 
 For one repair job already recorded in S1, staff ask up to three vendors for a price (an RFQ), wait days for the answers, compare them side by side, and send one purchase order (PO) that a person has approved. A model copies prices out of emails and PDFs; code checks them; people choose, approve and commit the money.
 
-**Status:** scope and acceptance criteria accepted by the owner on 13 December 2026 ([ADR-0016](../../docs/adr/0016-s4-permintaan-harga-dan-po-fase-1.md)). On the same day the owner asked for the implementation to start before the S3 laptop milestone, and the email part was reviewed against the S3 results ([ADR-0018](../../docs/adr/0018-kode-s4-sebelum-milestone-s3.md)). **Nothing is built yet.** The implementation plan, [`docs/plans/s4-procurement-fase-1.md`](../../docs/plans/s4-procurement-fase-1.md), waits for the owner's approval.
+**Status:** scope and acceptance criteria accepted by the owner on 13 December 2026 ([ADR-0016](../../docs/adr/0016-s4-permintaan-harga-dan-po-fase-1.md)). On the same day the owner asked for the implementation to start before the S3 laptop milestone, and the email part was reviewed against the S3 results ([ADR-0018](../../docs/adr/0018-kode-s4-sebelum-milestone-s3.md)). The owner approved the implementation plan, [`docs/plans/s4-procurement-fase-1.md`](../../docs/plans/s4-procurement-fase-1.md), the same day. **Being built**; nothing is usable yet.
 
 ## Boundary with S1 and S2
 
