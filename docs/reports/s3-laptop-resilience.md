@@ -1,6 +1,6 @@
 # S3 — Uji ketahanan di laptop (beban + chaos)
 
-> **Status:** sementara, 13 Desember 2026. Beban, katalog chaos, gelombang campuran, gladi VPS, dan run kontinu yang dipersingkat atas keputusan pemilik selesai. **Menunggu:** 4 email lagi sampai 100, minimal satu ditulis pemilik; tinjauan pemilik (§9); keputusan milestone (§10).
+> **Status:** sementara, 13 Desember 2026. Beban, katalog chaos, gelombang campuran, gladi VPS, run kontinu yang dipersingkat atas keputusan pemilik, dan 100 email (termasuk satu tulisan tangan pemilik) selesai. **Menunggu:** tinjauan pemilik (§9) dan keputusan milestone (§10).
 > **Dasar:** ADR-0009, ADR-0012, ADR-0014, runbook `docs/runbooks/s3-leasing-operations.md` §5, rencana `docs/plans/s3-leasing-fase-1.md` Task 11.
 > **Label:** semua angka berasal dari **simulasi**: calon penyewa, portal, dan unit buatan, akun Gmail uji. Bukan pemakaian klien, dan bukan bukti minat pasar.
 
@@ -28,8 +28,12 @@
 | Campuran | 12 S3 + 8 S1 + 6 S2 bersamaan (§5) | 12/12 |
 | Chaos lain | 21 email (S3-C3, C5, C6, C7, C9) | Semua berakhir di satu status |
 | Run kontinu pertama | 2 email sebelum laptop dimatikan (§6) | 2/2 |
+| Run kontinu kedua | 1 email (§6) | 1/1 |
+| Penutup | 3 email simulator (portal tanpa Reply-To, sangat panjang, kosong) dan 1 email tulisan tangan pemilik | 4/4 |
 
-Total di tenant uji di akhir run kontinu: **96 inquiry dari 96 event**. Target fase laptop 100, termasuk email tulisan tangan, jadi masih kurang 4. Dari 94 email yang tercatat di simulator, 91 sesuai harapan. Tiga sisanya: dua pertanyaan parkir, dan satu email yang sengaja dikirim saat data unit dibuat basi (S3-C6), sehingga balasan tanpa fakta memang benar.
+Total di tenant uji: **100 inquiry dari 100 event**, jadi target fase laptop (100 email termasuk tulisan tangan, ADR-0009 butir 1) tercapai. Dari 98 email yang tercatat di simulator, 95 sesuai harapan. Tiga sisanya: dua pertanyaan parkir, dan satu email yang sengaja dikirim saat data unit dibuat basi (S3-C6), sehingga balasan tanpa fakta memang benar.
+
+**Email tulisan tangan pemilik** (13 Desember 07:59 UTC, dari akun penyewa uji): pertanyaan pendek tanpa kode unit, dengan tanggal masuk "besok". Sistem memahaminya sebagai pertanyaan sewa, tidak mencocokkannya dengan unit mana pun (memang tidak menyebut unit), dan menggabungkannya ke lead yang sudah ada karena alamatnya sama. Balasan otomatis **sengaja tidak dikirim**, karena lead itu sudah dibalas kurang dari 24 jam sebelumnya (AC-2); linimasa mencatat `notification_skipped: ack_interval`. Ini benar menurut desain, tetapi memperlihatkan bahwa semua email langsung dari akun uji dihitung sebagai satu orang (§8). Percobaan pertama pemilik tidak pernah sampai karena alamat tujuan salah ketik (`…work+leasing` tanpa `01`) dan Gmail mengirimkannya ke akun lain tanpa pantulan. Salah ketik di sisi calon penyewa tidak terlihat oleh sistem sama sekali.
 
 **Waktu balas (AC-8)**, dari email tiba sampai balasan terkirim, hanya gelombang tanpa gangguan buatan:
 
@@ -42,17 +46,17 @@ Bila seluruh fase dihitung, termasuk percobaan yang sengaja mematikan LLM, worke
 
 **Biaya LLM S3:** 92 panggilan berhasil, USD 0,043 di ledger (harga per token masih harga default, ADR-0007).
 
-**Penjaga (SQL dan kotak masuk simulator, setelah gelombang campuran):**
+**Penjaga (SQL dan kotak masuk simulator, setelah email ke-100):**
 
 | Pemeriksaan | Hasil |
 |---|---|
-| Event S3 = inquiry (AC-7) | 95 = 95 |
+| Event S3 = inquiry (AC-7) | 100 = 100 |
 | Inquiry tanpa status akhir, run menggantung, DLQ terbuka | 0, 0, 0 |
 | Dua lead terbuka untuk satu alamat (AC-1) | 0 |
 | Dua balasan untuk satu inquiry; dua balasan lead dalam 24 jam; dua arahan dalam 24 jam (AC-2) | 0, 0, 0 |
 | Balasan ke alamat selain pengirim atau Reply-To portal (AC-3) | 0 |
 | Laporan kerusakan yang menjadi lead (AC-6) | 0 |
-| Balasan `sent` yang tiba di kotak masuk simulator | 54 dari 55, tidak ada yang tiba dua kali, 0 di Spam. Yang tidak tiba: alamat palsu untuk uji pantulan |
+| Balasan `sent` yang tiba di kotak masuk simulator | 55 dari 56, tidak ada yang tiba dua kali, 0 di Spam. Yang tidak tiba: alamat palsu untuk uji pantulan |
 | Harga, tanggal, dan unit di balasan yang tiba = data unit (AC-4) | 36 dari 36 |
 
 ## 4. Katalog chaos S3
@@ -139,7 +143,7 @@ Waktu proses menyala bersama, termasuk sesi chaos: 13:10–14:30 dan 21:14–22:
 | AC-4 | Terpenuhi | 36/36 balasan di kotak masuk; S3-C6; eval 0 salah |
 | AC-5 | Teknis terpenuhi, **menunggu tinjauan pemilik** | Skema tanpa field pribadi; 5/5 pasangan eval dan 1/1 pasangan live identik |
 | AC-6 | Terpenuhi | S3-C11; event S1 dari simulator leasing hanya dua, yaitu S3-C9 dan S3-C12, yang memang dikirim ke alamat S1 |
-| AC-7 | Terpenuhi | 95 = 95 |
+| AC-7 | Terpenuhi | 100 = 100 |
 | AC-8 | Terpenuhi | 23/23 ≤ 2 menit tanpa gangguan buatan |
 | AC-9 | Terpenuhi | §6, waktu sungguhan |
 | AC-10 | Terpenuhi | Tes isolasi |
@@ -149,8 +153,7 @@ Waktu proses menyala bersama, termasuk sesi chaos: 13:10–14:30 dan 21:14–22:
 
 ## 10. Milestone
 
-**Belum diputuskan.** Run kontinu sudah diputuskan: dipersingkat (§6). Yang tersisa sebelum pemilik bisa memutuskan:
+**Belum diputuskan.** Run kontinu dipersingkat (§6) dan 100 email tercapai (§3). Yang tersisa sebelum pemilik bisa memutuskan:
 
-1. **4 email lagi sampai 100**, minimal satu ditulis pemilik sendiri ke alamat leasing (ADR-0009 butir 1). Sisanya satu gelombang kecil simulator. Keduanya butuh gateway LLM dan Docker menyala.
-2. Tinjauan lima pasangan perlakuan setara di `fixtures/golden/leasing.json` (AC-5).
-3. Pemilik menjelaskan 20 kasus acak dari halaman `/ui/leads` (AC-12).
+1. Tinjauan lima pasangan perlakuan setara di `fixtures/golden/leasing.json` (AC-5).
+2. Pemilik menjelaskan 20 kasus acak dari halaman `/ui/leads` (AC-12).
