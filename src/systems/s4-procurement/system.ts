@@ -5,10 +5,11 @@
  */
 import type { SystemModule } from '../../platform/system-module.ts';
 import { S4_NOTIFICATIONS } from './state/notifications-table.ts';
+import { PIPELINES } from './steps/pipeline.ts';
 import { S4_SYSTEM_KEY } from './system-key.ts';
 
 export const s4System: SystemModule = {
   key: S4_SYSTEM_KEY,
-  pipelines: [],
+  pipelines: PIPELINES,
   notificationTables: [S4_NOTIFICATIONS],
 };
