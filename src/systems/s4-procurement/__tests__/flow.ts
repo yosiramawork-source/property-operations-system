@@ -18,6 +18,7 @@ import type { VendorReplyExtraction } from '../domain/extraction-schema.ts';
 import { ownAddresses } from '../state/own-addresses.ts';
 import { createRfqDraft, sendRfq } from '../state/rfqs.ts';
 import { S1_ADDRESS, S4_ADDRESS, addOpenWorkOrder, s4TestConfig, seedS4 } from './harness.ts';
+import { normalizeMessageId } from '../../../platform/adapters/email/normalize.ts';
 
 export const BUDI = 'quotes@budiplumbing.example';
 export const SPARK = 'quotes@spark.example';
@@ -70,7 +71,8 @@ export function vendorEmail(
     date: input.date ?? new Date(),
     text: input.text === undefined ? QUOTE_TEXT : input.text,
     html: null,
-    inReplyTo: input.inReplyTo === undefined ? null : input.inReplyTo,
+    // As the real adapter (parseEml) gives it: without brackets, lower case.
+    inReplyTo: input.inReplyTo ? normalizeMessageId(input.inReplyTo) || null : null,
     references: [],
     autoSubmitted: null,
     precedence: null,
@@ -140,7 +142,7 @@ export async function openRfq(db: Db, tenantId: string, options: { seed?: boolea
   for (const row of rows) {
     const mail = h.mail.sent.find((m) => m.to === row.vendor_email);
     assert.ok(mail, `invitation to ${row.vendor_email} was sent`);
-    invites[row.vendor_email] = { id: row.id, code: row.code, messageId: `<${mail.messageId}>` };
+    invites[row.vendor_email] = { id: row.id, code: row.code, messageId: `<${normalizeMessageId(mail.messageId)}>` };
   }
   return { rfqId, code, workOrderId, reference, invites };
 }

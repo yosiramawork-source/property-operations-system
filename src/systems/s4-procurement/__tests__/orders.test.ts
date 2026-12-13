@@ -157,7 +157,7 @@ test('the sent PO says what was stored, in the vendor\'s thread (AC-3)', async (
   assert.ok(po.sent_at);
   const [row] = await db.query<{ status: string; provider_message_id: string }>(`SELECT status, provider_message_id FROM s4_notifications WHERE purchase_order_id = $1 AND template_key = 'po_issue'`, [poId]);
   assert.equal(row!.status, 'sent');
-  assert.equal(row!.provider_message_id, mail!.messageId);
+  assert.equal(`<${row!.provider_message_id}>`, mail!.messageId, 'stored without brackets, sent with them');
 });
 
 test('S1 changes after approval: the PO is held and not sent; approve checks again; it goes once S1 agrees (AC-9)', async () => {

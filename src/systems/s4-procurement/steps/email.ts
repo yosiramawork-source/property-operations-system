@@ -182,6 +182,12 @@ export const recheckStep: Step = {
     const request = ctx.outputs.load as EmailRequest;
     const config = await loadS4Config(ctx.db, ctx.tenant.tenantId);
     const plan = await planEmails(ctx, config, request);
+    if (request.template === 'po_issue' && !plan.sendable) {
+      // Held, then cancelled from the PO page: cancelPo already cancelled the PO and answered the
+      // held task "reject". The run ends the same way as a reject from the review queue.
+      const task = await findTaskForRun(ctx.db, ctx.tenant.tenantId, ctx.runId, RECHECK);
+      if (task?.decision === 'reject') return { kind: 'reject', reason: 'hitl_rejected', output: { final: 'po_cancelled' } };
+    }
     if (request.template === 'po_issue' && plan.sendable) {
       const po = (await loadPo(ctx.db, ctx.tenant.tenantId, request.purchase_order_id))!;
       const row = await notificationOf(ctx.db, ctx.tenant.tenantId, plan.emails[0]!);

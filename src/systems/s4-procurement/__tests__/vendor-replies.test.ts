@@ -96,7 +96,7 @@ test('a quote in a PDF is read from the PDF and the file stays linked to the mes
   assert.equal(docs.length, 1);
   assert.equal(docs[0]!.text_status, 'ok');
   assert.ok(docs[0]!.storage_path);
-  assert.match(h.llm.requests[0]!.user, /PDF attachment name: quote\.pdf/);
+  assert.match(h.llm.requests[0]!.user, /PDF attachment quote\.pdf:\n"""\n[^]*Total USD 450\.00 including GST/);
 });
 
 test('identification: another vendor\'s code, the right thread from another address, code against thread, an unknown sender: all queued, no quote on a wrong invitation, the unknown sender never reaches the model (AC-5)', async () => {
@@ -150,8 +150,9 @@ test('a scanned PDF, a locked PDF, two PDFs, a Word file and an empty email each
   const thread = invites[BUDI]!.messageId;
   const scan = buildPdf([{ rects: [{ x: 50, y: 300, width: 400, height: 300 }] }]);
   const locked = linesToPdf(['Total USD 450.00 including GST'], { encrypted: true });
-  const one = linesToPdf(['Quote one', 'Total USD 450.00 including GST']);
-  const two = linesToPdf(['Quote two', 'Total USD 520.00 including GST']);
+  // Each above the platform reader's 50-character minimum, so only "two documents" is left.
+  const one = linesToPdf(['Budi Plumbing Services, quote one', 'Replace the mixer tap cartridge', 'Total USD 450.00 including GST']);
+  const two = linesToPdf(['Budi Plumbing Services, quote two', 'Replace the whole mixer tap', 'Total USD 520.00 including GST']);
   await h.send(vendorEmail({ inReplyTo: thread, text: 'Attached.', attachments: [attachment(scan, 'scan.pdf')] }));
   await h.send(vendorEmail({ inReplyTo: thread, text: 'Attached.', attachments: [attachment(locked, 'locked.pdf')] }));
   await h.send(vendorEmail({ inReplyTo: thread, text: 'Two options attached.', attachments: [attachment(one, 'one.pdf'), attachment(two, 'two.pdf')] }));

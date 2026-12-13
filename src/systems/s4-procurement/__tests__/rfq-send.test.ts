@@ -150,7 +150,10 @@ test('send button pressed 5 times: one run, three emails, one recipient each, no
 class FlakySender implements MailSender {
   readonly sent: OutboundMail[] = [];
   calls = 0;
-  constructor(private readonly failOnCall: number) {}
+  private readonly failOnCall: number;
+  constructor(failOnCall: number) {
+    this.failOnCall = failOnCall;
+  }
   async send(mail: OutboundMail) {
     this.calls += 1;
     if (this.calls === this.failOnCall) throw new TransientError('smtp connection reset (simulated)');

@@ -17,10 +17,12 @@ let db: Db;
 let server: Server;
 let baseUrl: string;
 let h: Flow;
+let propertyId: string | null;
 
 beforeEach(async () => {
   db = await testDb();
   await resetDb(db);
+  ({ propertyId } = await seedS4(db, TENANT, { fromAlias: true }));
   const config = s4TestConfig(TENANT);
   h = flow(db, TENANT, copyingModel());
   const app = createServer({ db, config }, registerHttpOf(SYSTEMS));
@@ -64,7 +66,6 @@ const get = async (path: string, cookie: string): Promise<string> => (await fetc
 
 /** A draft made through the form, as staff would. */
 async function draftThroughForm(cookie: string): Promise<{ rfqId: string; workOrderId: string }> {
-  const { propertyId } = await seedS4(db, TENANT, { fromAlias: true });
   const { workOrderId } = await addOpenWorkOrder(db, TENANT, { propertyId });
   const vendors = await db.query<{ vendor_id: string; name: string }>('SELECT vendor_id, name FROM s2_vendor_lookup_v1 WHERE tenant_id = $1', [TENANT]);
   const id = (name: string) => vendors.find((v) => v.name === name)!.vendor_id;
