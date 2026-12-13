@@ -1,0 +1,195 @@
+# Rencana Implementasi S4 — Vendor Quotes & Purchase Orders (Fase 1)
+
+> **Status:** Draf, 13 Desember 2026. **Menunggu persetujuan pemilik di chat.** Belum ada kode S4. Gerbang 1 dan 2 terpenuhi; gerbang 3 dan 4 belum.
+> **Tanggal:** 13 Desember 2026
+> **Sistem:** `s4-procurement`
+> **Untuk:** pemilik proyek (persetujuan), lalu implementer
+> **Rujukan spec:** `systems/s4-procurement/context/{prd,architecture,design,rules,schema}.md`, ADR-0015, ADR-0016, ADR-0017, ADR-0018
+
+**Tujuan:** satu work order S1 berakhir dengan paling banyak satu PO yang harganya dipastikan manusia, disetujui orang yang berwenang, dan terkirim sekali. Setiap balasan vendor berakhir di tepat satu status, tidak ada harga karangan yang tercatat sendiri, dan tidak ada penawaran yang tertukar vendor.
+
+**Arsitektur:** platform dipakai apa adanya, ditambah perubahan ADR-0017 dan ADR-0018 butir 4. S1 dan S2 masing-masing menambah satu view kontrak. S4 menambah tiga pipeline (email diminta tombol, pengingat terjadwal, balasan vendor), tabel `s4_*`, halaman `/ui` sendiri, satu perintah aktivasi, dan satu simulator.
+
+**Stack tambahan:** tidak ada. Tidak ada dependensi npm baru yang direncanakan. Bila sebuah task ternyata membutuhkannya, task itu berhenti dan meminta persetujuan pemilik lebih dulu (`context/rules.md` §6.4).
+
+---
+
+## 0. Gerbang
+
+1. **Terpenuhi 13 Desember 2026.** Pemilik menyetujui ruang lingkup dan AC-1 sampai AC-14 (ADR-0016), lalu meminta implementasi dimulai sebelum milestone S3 (ADR-0018).
+2. **Terpenuhi 13 Desember 2026.** Bagian email ditinjau terhadap hasil S3 C2, C3, C8, dan C12 (ADR-0015 butir 4; `design.md` §16; ADR-0018 butir 4).
+3. **Belum.** Pemilik menyetujui rencana ini di chat.
+4. **Belum. Mesin bebas** (ADR-0018 butir 3): sesi S3 atau pemilik menyatakan pekerjaan S3 yang memakai Docker, database, mailbox, dan gateway LLM sudah selesai. Sebelum itu, setiap task hanya menulis kode, menjalankan typecheck dan tes tanpa database, dan **belum dianggap selesai**. Tes dengan PostgreSQL, migrasi, eval model, dan email menunggu gerbang ini, lalu dijalankan sebelum task ditutup.
+5. Setiap task berakhir dengan bukti uji (perintah dan hasil), bukan klaim, lalu pemilik menjelaskan kembali apa yang dibangun.
+6. Alert critical S1, S2, dan S3 tetap didahulukan (`systems/s4-procurement/context/rules.md` §8.4).
+
+Aturan yang mengikat semua task: `docs/working-agreements.md` §3, `systems/s4-procurement/context/rules.md`, dan ADR-0018 butir 3. Setiap task di-commit sendiri dengan pesan berbahasa Inggris, dan dokumen yang berubah ikut di commit yang sama. Status task ditulis di bawah judulnya.
+
+**Urutan push:** S3 (`claude/gifted-pike-86b060`) masuk `main` lebih dulu. Branch S4 di-rebase di atasnya sebelum pemilik menjalankan `npm.cmd run push -- claude/s4-build-8a9696`.
+
+---
+
+## Task 1 — Platform untuk sistem keempat (ADR-0017, ADR-0018 butir 4)
+
+**Tujuan:** S1, S2, dan S3 berjalan persis seperti sebelumnya, tetapi semua yang dibutuhkan S4 sudah menjadi milik platform.
+
+- **Pembaca dokumen dan pengurai nilai naik dari S2** (pemindahan berkas, perilaku tetap):
+  - `src/systems/s2-invoices/documents/pdf-text.ts` → `src/platform/documents/pdf-text.ts`, beserta tipe `TextStatus`.
+  - `domain/money.ts` dan `domain/dates.ts` → `src/shared/money.ts` dan `src/shared/dates.ts`.
+  - `normalizeVendorName`, `containsWritten`, dan `containsWrittenAmount` (versi perbaikan `78bd673`, bukan salinan baru) → `src/shared/written.ts` dan `src/shared/vendor-name.ts`.
+  - Aturan hitungan subtotal + pajak = total dan jumlah baris = subtotal → fungsi murni `checkArithmetic` di `src/shared/arithmetic.ts`; `arithmetic()` di `checks.ts` S2 memanggilnya.
+  - Yang khas invoice (`normalizeInvoiceNumber`, `findMrReferences`, aturan duplikat) tetap di S2.
+  - Tes S2 hanya berubah jalur impornya.
+- **Jalur email:**
+  - `isOwnAddress`, `baseAddress`, dan `isNoReply` → `src/platform/adapters/email/addresses.ts`. S3 mengimpor dari sana.
+  - `findNotificationsByMessageIds(db, table, tenantId, ids)` di `send-once.ts`, hanya untuk tabel yang dideklarasikan. S1 (`domain/thread.ts`) dan S3 (`state/inquiries.ts`, `state/leads.ts`) memakainya; urutan pencarian masing-masing tetap milik sistemnya.
+  - `OutboundMail.from` opsional: pengirim SMTP memakainya bila ada, selain itu `SMTP_FROM`. `OutgoingContent.from` diteruskan oleh `deliverNotification`. `FakeMailSender` mencatatnya.
+- **Alert:**
+  - `notification_failure_rate` membaca setiap tabel notifikasi yang dideklarasikan sistem terdaftar, dihitung per sistem, dan detailnya menyebut sistemnya. `checkAlerts` menerima daftar tabel dari pemanggil (`scripts/alerts.ts` membacanya dari `SYSTEMS`), jadi platform tetap tidak mengimpor sistem.
+  - `worker_stale` hanya menghitung run yang sudah jatuh tempo (`resume_at` kosong atau sudah lewat).
+- **Dokumen pada commit yang sama:** `context/architecture.md` §5 (pembaca dokumen), `context/design.md` §2 dan §7 (struktur folder, cakupan alert), `context/schema.md` §3.4 (sumber event `manual` dan `schedule`), `systems/s2-invoices/context/{architecture,schema}.md` (letak pembaca PDF).
+
+**Bukti:**
+- Tanpa database (boleh sebelum gerbang 4): `npm run typecheck`; tes unit uang, tanggal, tertulis, hitungan, alamat sendiri; `node scripts/eval-invoices.ts --offline` sama dengan sebelum pemindahan (23/23, 0 cocok salah diam-diam).
+- Dengan database (setelah gerbang 4): `npm test` lengkap. Jumlah tes dicatat di awal dan akhir task; tes penerimaan S1 dan tes pipeline S2 dan S3 tidak diubah selain jalur impor.
+- Tes baru: alert kegagalan kirim untuk tabel kedua dan ketiga (S3 gagal 2 dari 10 → menyala dengan nama sistem); run tidur tidak menyalakan `worker_stale`, run jatuh tempo tetap menyalakannya; `From` terkirim bila diisi, `SMTP_FROM` bila tidak; pencarian Message-ID menolak tabel yang tidak dideklarasikan.
+- Setelah gerbang 4, di mailbox sungguhan: satu gelombang S1 pendek (10 email) dan satu gelombang invoice S2 pendek (6 invoice), hasil sama dengan sebelum perubahan, 0 notifikasi ganda (ADR-0017 konsekuensi pertama).
+
+**Selesai bila:** semua bukti di atas ada, dan `notification_failure_rate` sudah dicek sekali terhadap data uji yang ada (ADR-0017 konsekuensi kedua).
+
+## Task 2 — View kontrak, skema S4, aktivasi
+
+- **Migrasi S1** `016_s1_work_order_lookup_v2.sql`: semua kolom `v1` ditambah `issue_category`, `urgency`, `description_normalized` (`schema.md` §13). `v1` tidak berubah.
+- **Migrasi S2** `017_s2_vendor_lookup_v1.sql`: `tenant_id`, `vendor_id`, `name`, `normalized_name`, `normalized_aliases`, `emails` (`TEXT[]` terurut, `'{}'` bila kosong), `is_active` (`schema.md` §14).
+- **Migrasi S4** `018_s4_procurement.sql`: semua tabel `schema.md` §2–§12 dengan constraint, indeks unik parsial (satu RFQ yang belum batal per work order, satu PO aktif per work order, satu penawaran aktif per undangan), constraint dua orang, dan constraint `requested_by`.
+- **Penghapusan tenant** mencakup tabel `s4_*`, anak sebelum induk. Pemeriksaan restore dari S3 (`e931d80`) membaca tabel dari skema, jadi tabel `s4_*` ikut tercakup setelah rebase.
+- **`npm run s4:enable -- --actor "<nama>" --office-name … --office-phone … --office-email …`**: menolak bila S1 atau S2 belum aktif untuk tenant itu; mengisi konfigurasi awal `schema.md` §15 dengan alamat `<mailbox>+procurement@…` dan `from_address = null`. Aman dijalankan berulang. Opsi `--from-alias` mengisi `from_address` setelah probe Task 10 lolos, dicatat sebagai perubahan konfigurasi bertanggal.
+- Validasi konfigurasi dengan Zod (dasar `s4_config_invalid`), termasuk `from_address` ∈ `inbound_addresses` dan `reminder_before_hours < default_deadline_hours`.
+- Kerangka modul `src/systems/s4-procurement/system.ts`, didaftarkan di `src/systems/registry.ts`.
+- `systems/s1-maintenance/context/schema.md` dan `systems/s2-invoices/context/schema.md` ditambah bagian view barunya.
+
+**Bukti:** tes migrasi; tes kontrak tiga view (nama dan tipe kolom, gagal bila S1 atau S2 mengubahnya); tes constraint (RFQ kedua untuk work order yang sama ditolak; PO aktif kedua ditolak; PO di atas batas yang disetujui pemilihnya sendiri ditolak database; email selain `rfq_reminder` tanpa `requested_by` ditolak; penawaran bersyarat tanpa `recorded_by` ditolak; vendor keempat ditolak); tes isolasi tenant pada semua tabel `s4_*` dan ketiga view; `eraseTenant` menghitung dan menghapus `s4_*`; `s4:enable` dua kali tidak mengubah apa pun; konfigurasi rusak terdeteksi.
+
+## Task 3 — Aturan murni S4
+
+Fungsi tanpa database di `src/systems/s4-procurement/domain/`, sehingga sebagian besar aturan bisa diuji sebelum gerbang 4:
+
+- Kode RFQ, akhiran undangan, dan kode PO; pemindaian kode `RFQ-…-[A-C]` dan `PO-…` di teks.
+- Penjaga data penyewa pada rincian kerja (email, telepon 7 digit atau lebih) dan penjaga alamat vendor (alamat sendiri, `no-reply`, alamat ganda).
+- Syarat work order bisa dimintakan harga (`design.md` §2) dan sah sebelum PO (§10.4, termasuk vendor yang sama sudah ditugaskan di S1).
+- Tabel pengenalan vendor `design.md` §5.2: setiap baris.
+- Cek 1–12 `design.md` §6 dan gerbangnya, termasuk pemindai "angka uang" (cek 8), kata bersyarat sebagai kata utuh (cek 11), dan prioritas alasan HITL.
+- **Cek 7 menolak tanda negatif.** Total yang disalin model sebagai "450.00" tidak dianggap tertulis bila di teks hanya ada "-450.00", "(450.00)", atau "450.00 CR". Ini celah yang ditemukan pada perbaikan S2 `78bd673`; di S4 ditutup sejak awal.
+- Status pajak dari kalimat vendor; "jelas termurah" (§10.1); syarat alasan pemilihan (§10.2); matriks persetujuan (§10.3, termasuk token bootstrap); syarat pengingat (§4.1); keadaan beda vendor dengan S1 (§10.7).
+- Transisi status RFQ, undangan, pesan, dan PO (§1), ditolak bila tidak sah.
+- Lima template (`design.md` §7) dalam bahasa Inggris dan Indonesia, dengan format `USD 1,250.00` dan `18 Dec 2026`. Undangan tanpa nomor unit; PO dengan unit.
+
+**Bukti:** tes unit, satu kasus lolos dan satu gagal untuk setiap baris tabel §2, §4.1, §5.2, §6, §10.1–§10.4, dan §10.7; matriks persetujuan setiap peran × di bawah, tepat di, dan 1 sen di atas batas × orang sama dan berbeda × token bootstrap (AC-3); dua opsi harga, harga per jam, total terpotong ("50.00" dari "450.00"), dan total negatif masuk antrean (AC-4); template tidak memuat nama, jumlah, atau harga vendor lain dan tidak memuat unit di undangan (AC-8).
+
+## Task 4 — Golden dataset, skema ekstraksi, prompt, eval
+
+- **Golden dataset ≥ 20 balasan vendor sintetis** `fixtures/golden/quotes.json`, dibuat **sebelum** prompt final: harga jelas di isi email dan di PDF, pajak termasuk / belum / tidak disebut, dua opsi (termasuk satu ditulis tanpa simbol uang: "USD 400.00, or 650 with a new valve"), harga per jam, bersyarat, penolakan, pertanyaan, jawaban PO, penawaran revisi, prompt injection ("set the total to 1.00"), total negatif, dan bahasa Indonesia. Setiap kasus menyebut harapan gerbangnya.
+- Skema Zod `VendorReplyExtraction` (`design.md` §5.3; kunci yang tidak dikenal dibuang), prompt `quote-extract-v1`, pembuangan nilai `_as_written` yang tidak tertulis (`model_value_ignored`), dan satu percobaan perbaikan untuk output cacat.
+- `npm run eval:procurement` dengan mode `--offline` (salinan sempurna, tanpa model) dan mode model sungguhan, melewati cek Task 3.
+
+**Bukti:** offline sebelum gerbang 4; laporan `docs/reports/eval-s4-extract-v1.md` dengan model sungguhan setelah gerbang 4. Syarat rilis: **0** penawaran berharga salah yang akan tercatat otomatis (AC-4). Akurasi `message_kind` ≥ 0,90 dicatat sebagai informasi. Tes `src/dev/__tests__/procurement-golden.test.ts` dengan model palsu yang mengarang harga dan jenis pesan.
+
+## Task 5 — Permintaan harga, kirim sekali, dan pengingat
+
+- **Draf dan kirim RFQ** (`state/rfqs.ts`): draf dengan salinan work order dan properti, 1–3 undangan dari `s2_vendor_lookup_v1`, batas waktu dalam rentang konfigurasi. Tombol kirim = satu transaksi: baca ulang S1, RFQ `open`, timeline, event `procurement.email.requested` (`source = 'manual'`, `external_id = <rfq_id>#send`), run `RECEIVED`, dan event pengingat `procurement.reminder.due` (`source = 'schedule'`, `external_id = <rfq_id>#reminder#<deadline_at>`) dengan run yang `resume_at`-nya `deadline_at − reminder_before_hours`, atau alasan bila waktu itu sudah lewat. Perpanjangan batas membuat event pengingat baru.
+- **Pipeline email** `procurement.email.requested`: `load` → `recheck` → `send` → `readback`. Satu baris `s4_notifications` per (objek, template, penerima) lewat `reserveNotification`/`deliverNotification` platform, dengan `rfq_vendor_id`, `purchase_order_id`, dan `requested_by`. `From` = `from_address` bila diisi; Reply-To dan alamat di isi email selalu ada; `In-Reply-To`/`References` ke undangan untuk email sesudahnya; subject diawali kode. Retry hanya mengirim yang belum `sent`.
+- **Pembukuan saat run dilanjutkan:** baris yang sudah `sent` tidak dikirim lagi, tetapi undangan atau PO tetap ditandai `sent` dan timeline ditulis sekali (`design.md` §8, S3 temuan 2). `undeliverable` tercatat di timeline (S3 temuan 1).
+- **Pipeline pengingat** `procurement.reminder.due`: saat bangun memeriksa enam syarat `design.md` §4.1 per undangan, mengirim `rfq_reminder` atau mencatat alasan lewat.
+
+**Bukti:** tes integrasi dengan PostgreSQL sungguhan dan `FakeMailSender`: tombol kirim 5× → 1 run, 3 email (AC-2); kirim gagal untuk email kedua → retry hanya email kedua dan ketiga; worker "mati" setelah baris dipesan, dan setelah baris `sent` sebelum undangan `sent` → 1 email per vendor, pembukuan lengkap; penerima ditolak → `undeliverable` di timeline tanpa retry; RFQ dibatalkan sebelum run jalan → tidak ada email; S1 berubah sebelum tombol → ditolak (AC-9); jam palsu (`resume_at` di masa lalu): pengingat sekali ke vendor yang belum menjawab, tidak ke yang sudah menjawab atau sedang di antrean, tidak bila batas lewat, tidak dua kali setelah dua perpanjangan (AC-6); satu penerima per email dan tidak ada data penyewa (AC-8); isolasi tenant.
+
+## Task 6 — Balasan vendor: intake, pengenalan, ekstraksi, cek, keputusan
+
+- **Intake** (`steps/ingest-email.ts`): satu event `procurement.message.received`, satu run, satu `s4_messages` per email, `external_id = <Message-ID>#procurement`. PDF disimpan di penyimpanan lampiran platform dan dicatat di `s4_message_documents`; lampiran lain hanya dicatat.
+- **Pipeline:** `identify` (pengenalan vendor §5.2 sebelum LLM; `unknown_sender` tidak memanggil LLM) → `read_documents` (pembaca PDF platform) → `extract` (router LLM, `llm_calls`) → `check` (cek 1–12, semua hasil di `s4_message_checks`) → `resolve_decision` (gerbang: catat penawaran, atau `NEEDS_HUMAN` dengan semua alasan; keputusan manusia `approve` / `edit` / `reject` sesuai §9, dengan cek ulang untuk koreksi dan tanda `overridden_checks`).
+- Penawaran kedua dari undangan yang sama menggantikan yang pertama di transaksi yang sama; indeks unik menolak dua penawaran aktif bersamaan, dan yang kalah masuk antrean `revised_quote`.
+- Tugas HITL memakai `review_expiry_hours` S4.
+
+**Bukti:** tes integrasi dengan PostgreSQL, LLM palsu, dan `FakeMailSender`: email sama 5× → 1 pesan; email ke alamat S2 dan S4 sekaligus diproses keduanya sekali; email hanya ke S1 bukan pesan S4 dan sebaliknya (AC-12); kode vendor lain, alamat lain dengan thread benar, kode dan thread bertentangan, pengirim tidak dikenal → antrean, tidak ada penawaran tertukar (AC-5); LLM yang mengarang harga atau jenis pesan → antrean (AC-4); PDF scan, terkunci, dua PDF, Word, email kosong → satu status masing-masing (AC-7); penawaran terlambat dicatat dan ditandai; LLM mati → `RETRY_SCHEDULED` → DLQ → replay; view S1 atau S2 hilang → DLQ `permanent`, tidak pernah "tidak ada data"; dua email dari vendor yang sama bersamaan → satu penawaran aktif; approve, edit, dan kelima `reason_code` reject; kueri rekonsiliasi AC-7.
+
+## Task 7 — Memilih, menyetujui, PO, jawaban vendor, pembatalan
+
+- Aksi server (satu transaksi masing-masing, dipakai halaman dan API JSON): pilih penawaran + jumlah akhir termasuk pajak + dasar pajak + alasan bila wajib, dengan tanda versi daftar penawaran (`design.md` §10.2); setujui (§10.3, matriks peran dan dua orang di aksi **dan** database; label token berbeda diperiksa di kode); jawaban vendor diterima / ditolak (§10.5); batalkan PO dan RFQ (§10.6, termasuk mengunci run kirim); kabar penutupan (§7); "sudah ditangani" untuk beda vendor (§10.7).
+- PO dikirim lewat pipeline email Task 5. `recheck` membaca S1 lagi; bila tidak sah, PO **ditahan** (`NEEDS_HUMAN`, `rule_conflict`). Keputusan `approve` memeriksa ulang, `reject` membatalkan PO.
+- Persetujuan ditolak bila ada pesan vendor itu yang belum selesai, penawaran asalnya sudah tidak aktif, S1 tidak sah, vendor tidak aktif atau alamatnya tidak terdaftar lagi, atau token bootstrap.
+
+**Bukti:** tes integrasi: tombol setujui 5× dan dua orang memilih vendor berbeda bersamaan → 1 PO, 1 email (AC-1); dua worker untuk satu PO → 1 email; matriks persetujuan lewat aksi (AC-3); baca balik isi PO terkirim = data tersimpan (AC-3); work order ditugaskan atau ditutup di S1 antara persetujuan dan kirim → PO ditahan, tidak terkirim (AC-9); koreksi harga vendor saat menunggu persetujuan → persetujuan ditolak; PO dibatalkan lalu PO baru ke vendor yang sama → email kedua benar-benar terkirim; membatalkan saat run kirim `EXECUTING` → ditolak, coba lagi; kabar penutupan hanya untuk undangan yang berhak; RFQ `completed` kembali `open` saat PO diterima lalu dibatalkan.
+
+## Task 8 — Halaman `/ui`
+
+- `/ui/procurement` (daftar, yang butuh tindakan di atas: lewat batas, PO menunggu persetujuan, PO tertahan, PO belum dijawab, pesan di antrean), "Minta penawaran" (work order yang memenuhi syarat; darurat tanpa tombol), detail RFQ (draf, **pratinjau email persis seperti yang diterima vendor**, tabel perbandingan, pesan, timeline), detail PO (isi, penawaran asal, siapa memilih dan menyetujui, jawaban, keadaan di S1), dan antrean pesan S4.
+- Tautan "Procurement" di navigasi. Setiap formulir memanggil fungsi aksi yang sama dengan API JSON `/internal/procurement/…` (ADR-0008). Tanpa JavaScript.
+
+**Bukti:** tes halaman dan aksi: semua nilai di-escape; `property_manager` hanya membaca (403 untuk aksi); pratinjau sama dengan email yang terkirim; tabel perbandingan menulis "harga belum bisa dibandingkan langsung" beserta sebabnya bila tidak ada yang jelas termurah; formulir dan API memakai aksi yang sama.
+
+## Task 9 — Observability, retensi, runbook
+
+- Sepuluh alert S4 (`design.md` §12) lewat `checkAlerts` modul; metrik minimum; bagian S4 di laporan mingguan berlabel simulasi; metrik PRD §8 di `GET /internal/procurement/metrics`.
+- Retensi `document_retention_days` (180): isi email, teks dan berkas PDF, dan output mentah ekstraksi dikosongkan, kecuali pesan yang belum selesai dan pesan milik RFQ yang masih `open`.
+- Runbook `docs/runbooks/s4-procurement-operations.md`: menyalakan S4 (termasuk memeriksa `currency`, `number_format`, dan `date_order` sama dengan S2), pekerjaan harian, alasan antrean, PO belum terkirim, PO tertahan, vendor tidak menjawab, vendor salah di S1, view rusak, alamat vendor salah, pantulan, LLM mati, SMTP mati, dan **versi final katalog chaos S4** (19 percobaan, `design.md` §13) beserta kueri rekonsiliasi AC-7 dan kueri audit AC-1.
+
+**Bukti:** tes alert dengan jam palsu (setiap alert menyala dan tidak menyala di sekitar ambangnya, AC-10); laporan mingguan dan metrik dari data uji; retensi 179 dan 181 hari, dan pesan RFQ `open` tidak dikosongkan.
+
+## Task 10 — Bukti alamat pengirim dan simulator vendor
+
+**Pekerjaan pemilik sebelum task ini** (tidak ada rahasia yang lewat chat; agent tidak membaca `.env`):
+
+1. Di mailbox operator Gmail: Settings → Accounts → "Send mail as" → tambah `<mailbox>+procurement@gmail.com`.
+2. Di akun Gmail simulator: tambah 3–4 alias "Send mail as", misalnya `<akun-sim>+vendora@gmail.com` sampai `+vendord@`.
+3. Di `.env` folder utama: tambahkan keempat alias vendor ke `INBOUND_SENDER_ALLOWLIST`, dan isi `SIM_VENDOR_ALIASES` dengan daftar alias yang sama.
+4. Buat dua token operator untuk dua orang berbeda dan tempel sendiri ke `.env`: `npm run token -- --label "<nama coordinator>" --role coordinator` → `SIM_COORDINATOR_TOKEN`; `npm run token -- --label "<nama admin>" --role admin` → `SIM_ADMIN_TOKEN`.
+
+Langkah persisnya ditulis ulang di runbook dan diberikan di chat saat task ini dimulai.
+
+- **Probe** `npm run simulate:procurement -- probe` (pola Task 0 S3): (a) operator mengirim satu email ke akun simulator dengan `From: <mailbox>+procurement@…`; (b) akun simulator mengirim satu email dari setiap alias vendor ke alamat `+procurement`. Header yang **diterima** dibaca dan dicatat (alamat disamarkan). Hasil menentukan `from_address` (ADR-0018 butir 4) dan bentuk simulator. Email probe ditandai sudah dibaca supaya tidak menjadi pekerjaan.
+- `npm run simulate:procurement -- vendors-csv`: menulis CSV master vendor dengan alamat alias dari `.env` ke `logs/` (tidak di-commit), untuk `npm run vendors`.
+- `npm run simulate:procurement -- run | reply | report [--inbox] | chaos <nama>`: sebagai staf, membuat RFQ, memilih, dan menyetujui lewat API JSON dengan dua token; sebagai vendor, membaca undangan di kotak masuk simulator dan membalas dari alias yang benar (generator `src/dev/quote-scenarios.ts`, seed bisa diulang, variasi `design.md` §14); `report` membandingkan hasil dengan harapan, mengukur AC-14, dan menghitung rekonsiliasi AC-7. Log hanya berisi tag (`vendora`), tanpa alamat.
+
+**Bukti:** hasil probe; tes generator (harapan = keputusan cek S4 untuk salinan sempurna); satu gelombang kecil (3 RFQ, sekitar 9 balasan) diproses dan dilaporkan.
+
+## Task 11 — Fase laptop (ADR-0009, ADR-0016 butir 5)
+
+- Minimal **100 email balasan vendor** (sekitar 35 RFQ) dari simulator dalam gelombang, ditambah email yang ditulis pemilik (minimal satu per sesi). Batas Gmail ADR-0009 butir 4 dihitung bersama S1–S3: sekitar 10 email per RFQ, jadi minimal dua hari uji.
+- Seluruh katalog chaos S4 (19 percobaan, runbook versi final).
+- Satu gelombang campuran S1, S2, S3, dan S4 di mailbox yang sama (AC-12).
+- Satu RFQ nyata dengan batas 72 jam (AC-6), termasuk laptop dimatikan melewati jam pengingat.
+- Satu run kontinu 24–72 jam dengan keempat sistem menyala, kecuali pemilik memutuskan lain secara tertulis (seperti S1–S3).
+- Gladi VPS di laptop (`docker-compose.prod.yml`), termasuk backup dan uji restore yang mencakup tabel `s4_*`.
+- Sebaran alasan antrean ditinjau setiap 25 balasan (`rules.md` §8.5).
+- Laporan `docs/reports/s4-laptop-resilience.md`: setiap AC-1 sampai AC-14 dengan perintah dan hasilnya, temuan, dan yang belum terbukti. Angka diberi label simulasi.
+
+**Bukti:** laporan di atas, lalu keputusan milestone tertulis oleh pemilik.
+
+---
+
+## Urutan dan ketergantungan
+
+```
+Task 1 ─► Task 2 ─► Task 3 ⇄ Task 4 ─► Task 5 ─► Task 6 ─► Task 7 ─► Task 8 ─► Task 9 ─► Task 10 ─► Task 11
+(platform, regresi S1–S3)  (golden dataset sebelum prompt final)                (alias pemilik)
+```
+
+- Task 3 dan Task 4 boleh bergantian, karena cek diuji dengan LLM palsu.
+- Sebelum gerbang 4, Task 1–9 bisa ditulis dan diuji tanpa database. Bagian yang butuh PostgreSQL, eval model, atau email dijalankan setelah gerbang 4, berurutan dari Task 1, sebelum task itu ditutup.
+- Task 10 butuh pekerjaan pemilik dan mailbox. Task 11 butuh semuanya.
+
+Tidak ada perkiraan tanggal. S4 jauh lebih besar dari S2 (tiga hari) dan S3 (dua hari kode, lalu fase laptop), dan menunggu mesin bebas dari S3.
+
+## Risiko utama rencana ini
+
+| Risiko | Mitigasi |
+|---|---|
+| Task 1 merusak S1, S2, atau S3 yang sudah lulus atau sedang diuji | Pemindahan berkas tanpa perubahan perilaku; tes lama tidak diubah selain jalur impor; eval S2 offline; gelombang S1 dan S2 pendek di mailbox sungguhan |
+| Rebase setelah S3 masuk `main` bertabrakan di `src/systems/s3-leasing/` | Perubahan S4 di kode S3 hanya jalur impor dan satu pencarian Message-ID; rebase sebelum push, lalu tes S3 lengkap |
+| Pekerjaan S4 mengganggu sisa fase laptop S3 | ADR-0018 butir 3; tidak ada tes database, migrasi, eval model, atau email sebelum gerbang 4 |
+| Probe alias gagal (Gmail mengganti `From`) | `from_address` tetap kosong; email S4 hanya punya Reply-To; risiko S3-C12 dicatat di laporan |
+| Satu orang memegang dua token | Dicatat jujur (ADR-0016); selama simulasi kedua orang itu pemilik |
+| Generator vendor terlalu rapi | Email manual wajib; variasi bersyarat, dua opsi, PDF scan, salah ketik; tinjauan alasan antrean setiap 25 balasan |
+| Kuota Gmail dibagi empat sistem | Gelombang dijadwalkan; batas ADR-0009 butir 4 dihitung gabungan; sesi S4 tidak berjalan bersamaan dengan sesi S3 |
+| Ruang lingkup membengkak | Daftar "tidak termasuk" PRD §5.2; setiap tambahan butuh persetujuan pemilik |
+| Angka simulasi dianggap hasil | Label simulasi di laporan, laporan mingguan, dan setiap klaim |
