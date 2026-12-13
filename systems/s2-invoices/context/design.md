@@ -133,7 +133,7 @@ Semua cek dijalankan kode. Setiap cek menyimpan hasilnya (`pass`, `fail`, atau `
 | 2 | `extraction_valid` | Output model lolos Zod | `extraction_failed` | `low_confidence` |
 | 3 | `is_invoice` | `document_type = invoice`, tidak ada nominal negatif | `not_an_invoice` | `rule_conflict` |
 | 4 | `required_fields` | Ada nama vendor, nomor invoice, tanggal invoice terurai, total terurai | `missing_fields` | `low_confidence` |
-| 5 | `amounts_in_text` | Setiap angka yang dipakai (total, subtotal, pajak) tertulis persis di teks sumber | `amount_not_in_text` | `rule_conflict` |
+| 5 | `amounts_in_text` | Setiap angka yang dipakai (total, subtotal, pajak) tertulis persis di teks sumber sebagai angka utuh, bukan bagian dari angka yang lebih panjang (lihat di bawah tabel) | `amount_not_in_text` | `rule_conflict` |
 | 6 | `arithmetic` | §6.1 | `arithmetic_mismatch` | `rule_conflict` |
 | 7 | `currency` | Mata uang = mata uang tenant | `currency_mismatch` | `rule_conflict` |
 | 8 | `dates` | Tanggal invoice ≤ hari ini + 1 (zona tenant), dan tidak lebih awal dari tanggal permintaan S1 dibuka | `date_conflict` | `rule_conflict` |
@@ -147,6 +147,16 @@ Semua cek dijalankan kode. Setiap cek menyimpan hasilnya (`pass`, `fail`, atau `
 | 16 | `threshold` | Total ≤ `auto_match_limit_minor` tenant | `threshold_exceeded` | `threshold_exceeded` |
 
 Bila beberapa cek gagal, `hitl_tasks.reason` diambil menurut prioritas: `possible_duplicate`, `master_data_change`, `rule_conflict`, `threshold_exceeded`, `low_confidence`. Semua alasan tetap tersimpan di `review_reasons` dan tampil di `/ui`.
+
+**Cek 5: angka utuh.** Angka yang ditulis model dicari di teks sumber (spasi diringkas). Satu kemunculan utuh sudah cukup. Kemunculan dianggap utuh bila, menurut `number_format` tenant:
+
+- sebelumnya tidak ada digit, dan tidak ada pemisah (desimal atau ribuan) yang didahului digit;
+- sesudahnya tidak ada digit, dan, selama angkanya belum punya bagian desimal, tidak ada pemisah yang diikuti digit.
+
+Jadi `50.00` tidak dihitung tertulis di `Total: 450.00`, `1,250.00` tidak di `21,250.00`, dan `1,250` tidak di `1,250.75`. Simbol atau kode mata uang yang menempel (`$450.00`, `USD450.00`) dan titik akhir kalimat (`450.00.`) tidak mengganggu. Aturan ini penting karena, bila invoice hanya mencetak total, cek 6 tidak punya pembanding: sebelum aturan ini, invoice `1,450.00` yang terbaca `450.00` lolos semua cek, jatuh di bawah ambang, dan cocok otomatis (dicoba 13 Desember 2026). Batasannya:
+
+- Untuk tenant yang memakai spasi sebagai pemisah ribuan, `3 450,00` dibaca sebagai satu angka, sehingga `450,00` di situ tidak dihitung. Kesalahannya selalu ke arah antrean manusia, tidak pernah ke cocok otomatis.
+- Cek ini membuktikan angkanya tertulis utuh di dokumen, bukan bahwa angka itu memang total. Angka yang juga tercetak di tempat lain (misalnya satu baris pekerjaan) tetap lolos cek 5; yang menjaganya adalah cek 6.
 
 ### 6.1 Hitungan
 
@@ -278,7 +288,7 @@ Fase 1 **tidak mengirim email apa pun ke vendor** dan tidak menambah template. O
 
 | Jenis | Kasus wajib |
 |---|---|
-| Unit | Pengurai angka, mata uang, dan tanggal; hitungan (semua aturan §6.1); normalisasi nama vendor dan nomor invoice; pola MR; prioritas alasan |
+| Unit | Pengurai angka, mata uang, dan tanggal; angka utuh untuk cek 5 (digit depan atau belakang terpotong, simbol mata uang menempel, awal dan akhir teks, akhir kalimat); hitungan (semua aturan §6.1); normalisasi nama vendor dan nomor invoice; pola MR; prioritas alasan |
 | Kontrak | View `s1_work_order_lookup_v1`: kolom dan tipe sesuai `schema.md` §10; tes gagal bila S1 mengubahnya |
 | Dokumen | Fixture PDF: berteks, scan (gambar saja), terkunci sandi, rusak, 25 halaman, tabel multi-kolom |
 | Integrasi | Alur penuh dengan PostgreSQL sungguhan dan LLM palsu, termasuk LLM yang sengaja mengarang total dan nomor MR |

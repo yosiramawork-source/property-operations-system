@@ -119,6 +119,33 @@ test('checks: each rule fails on its own case', () => {
   assert.deepEqual(failed(fields(), facts({ workOrderHeldBy: 's2inv_0' })), { work_order_free: 'already_invoiced' });
 });
 
+test('checks: a total with its first digits cut off is not "written" and goes to a person', () => {
+  // Only a total is printed, so the arithmetic check has nothing to compare it
+  // with: amounts_in_text is the only check that can notice the misreading.
+  const totalOnly = (total: string) => `Budi Plumbing Services\nInvoice No: INV-1\nDate: Nov 10, 2026\nRef MR-2026-0001\nTotal: ${total}`;
+  const run = (printed: string, read: string) => {
+    const source = totalOnly(printed);
+    const f = fieldsFromExtraction({ ...extraction, amounts_as_written: { subtotal: null, tax: null, total: read }, lines: [] }, source, config);
+    return evaluateChecks({ textStatus: 'ok', sourceText: source, extractionValid: true, fields: f, facts: facts(), config }).results;
+  };
+  const failures = (results: ReturnType<typeof run>) =>
+    Object.fromEntries(results.filter((r) => r.result === 'fail').map((r) => [r.key, r.reason!]));
+
+  const correct = run('450.00', '450.00');
+  assert.deepEqual(failures(correct), {}, 'the same invoice read correctly matches');
+  assert.equal(correct.find((r) => r.key === 'arithmetic')!.result, 'pass');
+
+  const cut = run('450.00', '50.00');
+  assert.deepEqual(failures(cut), { amounts_in_text: 'amount_not_in_text' }, 'no other check notices 50.00 instead of 450.00');
+  assert.deepEqual(gate(cut, facts()), { kind: 'review', reasons: ['amount_not_in_text'], platformReason: 'rule_conflict' });
+
+  // The harmful version: 1,450.00 is above the auto-match limit (1,000.00) and
+  // needs a person; read as 450.00 it would fall under the limit and match.
+  const underLimit = run('1,450.00', '450.00');
+  assert.equal(underLimit.find((r) => r.key === 'threshold')!.result, 'pass');
+  assert.deepEqual(failures(underLimit), { amounts_in_text: 'amount_not_in_text' });
+});
+
 test('checks: an equal total counts only when the MR cannot protect the payment', () => {
   // A flat-rate job billed twice on two valid work orders: not a duplicate.
   assert.deepEqual(failed(fields(), facts({ sameTotalNearDate: ['s2inv_2'] })), {});

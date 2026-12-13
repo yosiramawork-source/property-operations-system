@@ -9,7 +9,7 @@ import type { S2Config } from './config.ts';
 import { addDays, parseInvoiceDate } from './dates.ts';
 import type { InvoiceExtraction } from './extraction-schema.ts';
 import { exponentOf, lineProductMatches, parseAmount, resolveCurrency, type AmountResult } from './money.ts';
-import { containsWritten, findMrReferences, normalizeInvoiceNumber, normalizeVendorName } from './normalize.ts';
+import { containsWrittenAmount, findMrReferences, normalizeInvoiceNumber, normalizeVendorName } from './normalize.ts';
 
 export type TextStatus = 'ok' | 'no_text' | 'encrypted' | 'corrupt' | 'too_large' | 'too_long' | 'not_read';
 
@@ -333,13 +333,14 @@ function arithmetic(fields: InvoiceFields): CheckResult {
   return { key: 'arithmetic', result: 'pass', ...(skipped.length > 0 ? { detail: { skipped } } : {}) };
 }
 
-function amountsInText(fields: InvoiceFields, sourceText: string): CheckResult {
+function amountsInText(fields: InvoiceFields, sourceText: string, format: S2Config['numberFormat']): CheckResult {
   if (fields.amountsSource === 'human' || fields.amountsWritten === null) {
     return { key: 'amounts_in_text', result: 'skip', detail: { why: 'amounts typed by a person' } };
   }
+  // Whole numbers only: "50.00" is not written in "450.00" (a total with its first digits cut off).
   const missing = (['total', 'subtotal', 'tax'] as const).filter((field) => {
     const written = fields.amountsWritten![field];
-    return written !== null && !containsWritten(sourceText, written);
+    return written !== null && !containsWrittenAmount(sourceText, written, format);
   });
   if (fields.amountsWritten.total === null) return { key: 'amounts_in_text', result: 'skip', detail: { why: 'no total' } };
   if (missing.length > 0) {
@@ -416,7 +417,7 @@ export function evaluateChecks(input: EvaluationInput): Evaluation {
       : { key: 'required_fields', result: 'pass' },
   );
 
-  results.push(amountsInText(fields, input.sourceText));
+  results.push(amountsInText(fields, input.sourceText, config.numberFormat));
   results.push(arithmetic(fields));
 
   if (fields.currency === null) {

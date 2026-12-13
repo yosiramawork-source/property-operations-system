@@ -52,7 +52,7 @@ Invoice yang sudah "Ready to pay" masih bisa ditarik kembali sebelum diekspor ("
 | `extraction_failed` | Jawaban model tidak bisa dipakai dua kali | Ketik datanya lewat "Correct" |
 | `not_an_invoice` | Quote, statement, credit note, atau nominal negatif | Reject `not_an_invoice` |
 | `missing_fields` | Vendor, nomor, tanggal, atau total tidak terbaca | Correct |
-| `amount_not_in_text` | Angka dari model tidak tertulis persis di dokumen | Bandingkan dengan teks dokumen di halaman itu |
+| `amount_not_in_text` | Angka dari model tidak tertulis persis di dokumen sebagai angka utuh. `50.00` yang hanya muncul di dalam `450.00` tidak dihitung: model mungkin kehilangan digit depan | Bandingkan dengan teks dokumen di halaman itu; bila angkanya salah baca, ketik yang benar lewat "Correct" |
 | `arithmetic_mismatch` | Baris, subtotal, pajak, dan total tidak saling cocok | Tanya vendor; jangan dibayar sampai jelas |
 | `currency_mismatch` | Mata uang bukan mata uang tenant | Reject |
 | `date_conflict` | Tanggal di masa depan, atau sebelum permintaan S1 dibuka | Periksa nomor MR dan tanggalnya |

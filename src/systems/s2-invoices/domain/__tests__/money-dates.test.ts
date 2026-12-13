@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { csvCell } from '../csv-export.ts';
 import { parseInvoiceDate } from '../dates.ts';
 import { formatMinor, lineProductMatches, parseAmount, resolveCurrency } from '../money.ts';
-import { findMrReferences, normalizeInvoiceNumber, normalizeVendorName } from '../normalize.ts';
+import { containsWritten, containsWrittenAmount, findMrReferences, normalizeInvoiceNumber, normalizeVendorName } from '../normalize.ts';
 
 const US = { decimal: '.', group: ',' } as const;
 const EU = { decimal: ',', group: '.' } as const;
@@ -67,6 +67,53 @@ test('names: vendor names and invoice numbers compare after normalisation, never
   assert.notEqual(normalizeVendorName('Budi Plumbing'), normalizeVendorName('Budi Plumbing Services'));
   assert.equal(normalizeInvoiceNumber('inv - 001'), 'INV001');
   assert.equal(normalizeInvoiceNumber('INV#001'), 'INV001');
+});
+
+test('written amounts: only a whole number counts, never part of a longer one', () => {
+  const has = (text: string, written: string, format: { decimal: '.' | ','; group: ',' | '.' | ' ' | "'" | '' } = US) =>
+    containsWrittenAmount(text, written, format);
+
+  // Leading digits cut off.
+  assert.equal(has('Total: 450.00', '50.00'), false);
+  assert.equal(has('Total 21,250.00', '1,250.00'), false);
+  assert.equal(has('Total 1,250.00', '250.00'), false, 'a group separator with a digit before it continues the number');
+  assert.equal(has('Total 4.50', '50'), false, 'a decimal separator with a digit before it continues the number');
+  // Trailing digits cut off.
+  assert.equal(has('Total 1,250.75', '1,250'), false);
+  assert.equal(has('Total 1,250.75', '1,250.7'), false);
+  assert.equal(has('Total 1,250.00', '1'), false);
+  assert.equal(has('Total 4500', '450'), false);
+  // A currency symbol or code directly next to the number.
+  assert.equal(has('Total $450.00', '450.00'), true);
+  assert.equal(has('Total USD450.00', '450.00'), true);
+  assert.equal(has('Total 450.00USD', '450.00'), true);
+  assert.equal(has('Total €1.250,00', '1.250,00', EU), true);
+  assert.equal(has('Total $450.00', '$450.00'), true, 'the model may copy the symbol too');
+  assert.equal(has('Total $1,450.00', '$450.00'), false);
+  assert.equal(has('Total US$1,450.00', '$1,450.00'), true);
+  // The number at the start or the end of the text.
+  assert.equal(has('450.00 due on receipt', '450.00'), true);
+  assert.equal(has('Total due 450.00', '450.00'), true);
+  assert.equal(has('1450.00 due on receipt', '450.00'), false);
+  assert.equal(has('Total due 450.001', '450.00'), false);
+  // The amount at the end of a sentence, or followed by a comma.
+  assert.equal(has('The total is 450.00. Thank you.', '450.00'), true);
+  assert.equal(has('The total is 1500. Thank you.', '1500'), true, 'a currency without decimals');
+  assert.equal(has('Total 450.00, due Dec 1', '450.00'), true);
+  assert.equal(has('Totaal 450,00. Bedankt.', '450,00', EU), true);
+  // The tenant's number format decides what a separator is.
+  assert.equal(has('Totaal 1.450,00', '450,00', EU), false);
+  assert.equal(has('Totaal 1.250,75', '1.250', EU), false);
+  assert.equal(has('Total 1 450,00', '450,00', { decimal: ',', group: ' ' }), false);
+  assert.equal(has('Total 1 450,00', '1 450,00', { decimal: ',', group: ' ' }), true);
+  assert.equal(has("Total 1'450.00", '450.00', { decimal: '.', group: "'" }), false);
+  // Once the number has its decimal part, only a digit continues it.
+  assert.equal(has('Work 450.00,45.00 tax', '450.00'), true);
+  // One whole occurrence is enough; whitespace is compared collapsed.
+  assert.equal(has('Line 1,450.00\nTotal\n  450.00', '450.00'), true);
+  assert.equal(has('Total 450.00', ''), false);
+  // containsWritten stays a plain substring search, for text that is not an amount.
+  assert.equal(containsWritten('Total: 450.00', '50.00'), true);
 });
 
 test('MR references are found by code in their canonical form', () => {
