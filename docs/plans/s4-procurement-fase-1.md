@@ -1,6 +1,6 @@
 # Rencana Implementasi S4 — Vendor Quotes & Purchase Orders (Fase 1)
 
-> **Status:** Disetujui pemilik 13 Desember 2026 (chat: "Setuju, mulai"). Gerbang 1–3 terpenuhi; gerbang 4 (mesin bebas dari S3) belum, jadi tes dengan database, migrasi, eval model, dan email belum dijalankan. Task 1 dan 2: kode dan dokumen selesai, bagian tanpa database lulus; menunggu gerbang 4. Task 3 dan 4 selesai bagian tanpa database dan tanpa model. Task 5: kode dan tes ditulis, tes database belum dijalankan. Task 6 sedang dikerjakan.
+> **Status:** Disetujui pemilik 13 Desember 2026 (chat: "Setuju, mulai"). Gerbang 1–3 terpenuhi; gerbang 4 (mesin bebas dari S3) belum, jadi tes dengan database, migrasi, eval model, dan email belum dijalankan. Task 1 dan 2: kode dan dokumen selesai, bagian tanpa database lulus; menunggu gerbang 4. Task 3 dan 4 selesai bagian tanpa database dan tanpa model. Task 5 dan 6: kode dan tes ditulis, tes database belum dijalankan. Task 7 sedang dikerjakan.
 > **Tanggal:** 13 Desember 2026
 > **Sistem:** `s4-procurement`
 > **Untuk:** pemilik proyek (persetujuan), lalu implementer
@@ -121,6 +121,11 @@ Fungsi tanpa database di `src/systems/s4-procurement/domain/`, sehingga sebagian
 - Tugas HITL memakai `review_expiry_hours` S4.
 
 **Bukti:** tes integrasi dengan PostgreSQL, LLM palsu, dan `FakeMailSender`: email sama 5× → 1 pesan; email ke alamat S2 dan S4 sekaligus diproses keduanya sekali; email hanya ke S1 bukan pesan S4 dan sebaliknya (AC-12); kode vendor lain, alamat lain dengan thread benar, kode dan thread bertentangan, pengirim tidak dikenal → antrean, tidak ada penawaran tertukar (AC-5); LLM yang mengarang harga atau jenis pesan → antrean (AC-4); PDF scan, terkunci, dua PDF, Word, email kosong → satu status masing-masing (AC-7); penawaran terlambat dicatat dan ditandai; LLM mati → `RETRY_SCHEDULED` → DLQ → replay; view S1 atau S2 hilang → DLQ `permanent`, tidak pernah "tidak ada data"; dua email dari vendor yang sama bersamaan → satu penawaran aktif; approve, edit, dan kelima `reason_code` reject; kueri rekonsiliasi AC-7.
+
+> **Status Task 6 (13 Desember 2026): kode selesai dan lolos typecheck; tes database ditulis tetapi belum dijalankan** (mesin belum dinyatakan bebas). Berkas: `steps/ingest-email.ts` (intake), `steps/intake-steps.ts` (`read_documents`, `identify`, `extract`), `steps/decide.ts` (`check`, `resolve_decision`), `state/messages.ts`, `state/quotes.ts`, `domain/decision.ts`; `system.ts` kini mendaftarkan penangan email S4. Tes: `__tests__/vendor-replies.test.ts` (11 tes, semua bukti di atas) dan `domain/__tests__/decision.test.ts` (bentuk keputusan, lulus). Tiga catatan:
+> - **Urutan langkah:** `read_documents` berjalan sebelum `identify`, karena §5.2 mencari kode juga di teks PDF. Model tetap tidak dipanggil untuk `unknown_sender`, `unreadable`, dan `multiple_documents`.
+> - **Waktu "terlambat"** memakai header `Date` email, kecuali bila tanggal itu di masa depan (sama seperti S3), supaya laptop yang mati tidak membuat penawaran tepat waktu tampak terlambat. Batasnya: vendor yang memundurkan tanggal emailnya menghilangkan tanda terlambat; penawarannya tetap dicatat seperti biasa.
+> - **Keputusan manusia** diperiksa dua kali: oleh halaman (Task 8) dan lagi oleh langkah `resolve_decision` (`decisionShapeProblem` dan penjaga §9). Persetujuan untuk pesan tanpa total, tanpa undangan, atau untuk RFQ yang sudah tidak `open` ditolak dan tugasnya dibuka lagi.
 
 ## Task 7 — Memilih, menyetujui, PO, jawaban vendor, pembatalan
 
