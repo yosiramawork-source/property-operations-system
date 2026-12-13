@@ -186,10 +186,10 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3 (tidak ada imp
 
 ## Task 11 — Fase laptop (ADR-0009)
 
-> **Status 13 Desember 2026:** beban, seluruh katalog chaos, gelombang campuran (AC-11), dan gladi VPS selesai; hasil dan temuannya ada di `docs/reports/s3-laptop-resilience.md`. 95 email S3, 375 tes lulus. Dua celah linimasa balasan ditemukan dan diperbaiki (`4e519a9`).
+> **Status 13 Desember 2026:** beban, seluruh katalog chaos, gelombang campuran (AC-11), dan gladi VPS selesai; hasil dan temuannya ada di `docs/reports/s3-laptop-resilience.md`. 96 email S3, 375 tes lulus. Dua celah linimasa balasan ditemukan dan diperbaiki (`4e519a9`).
 >
-> - **Run kontinu pertama gagal sebagai bukti:** laptop dimatikan setelah 1 jam 20 menit (14:30 UTC). **Run kedua dimulai 12 Desember 21:52 UTC** dari kode yang sudah diperbaiki; log dan nomor proses di `logs/run2/` (`*.pid`). Nomor proses bisa dipakai ulang Windows setelah restart, jadi hentikan hanya bila prosesnya masih `node`.
-> - **Menunggu:** run 24 jam; satu email tulisan pemilik; tinjauan lima pasangan perlakuan setara; pemilik menjelaskan 20 kasus (AC-12); keputusan milestone.
+> - **Run kontinu dipersingkat** atas keputusan pemilik (13 Desember, ADR-0009 riwayat): dua percobaan berhenti karena laptop dimatikan (1 jam 20 menit dan 35 menit). Log di `logs/continuous/` dan `logs/run2/`.
+> - **Menunggu:** 4 email lagi sampai 100, minimal satu ditulis pemilik; tinjauan lima pasangan perlakuan setara; pemilik menjelaskan 20 kasus (AC-12); keputusan milestone.
 >
 > Catatan 12 Desember (riwayat):
 >

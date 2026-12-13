@@ -1,6 +1,6 @@
 # S3 — Uji ketahanan di laptop (beban + chaos)
 
-> **Status:** sementara, 13 Desember 2026. Beban, katalog chaos, gelombang campuran, dan gladi VPS selesai. **Masih berjalan atau menunggu:** run kontinu 24 jam (§6), email tulisan tangan pemilik, tinjauan pemilik (§9), dan keputusan milestone (§10).
+> **Status:** sementara, 13 Desember 2026. Beban, katalog chaos, gelombang campuran, gladi VPS, dan run kontinu yang dipersingkat atas keputusan pemilik selesai. **Menunggu:** 4 email lagi sampai 100, minimal satu ditulis pemilik; tinjauan pemilik (§9); keputusan milestone (§10).
 > **Dasar:** ADR-0009, ADR-0012, ADR-0014, runbook `docs/runbooks/s3-leasing-operations.md` §5, rencana `docs/plans/s3-leasing-fase-1.md` Task 11.
 > **Label:** semua angka berasal dari **simulasi**: calon penyewa, portal, dan unit buatan, akun Gmail uji. Bukan pemakaian klien, dan bukan bukti minat pasar.
 
@@ -29,7 +29,7 @@
 | Chaos lain | 21 email (S3-C3, C5, C6, C7, C9) | Semua berakhir di satu status |
 | Run kontinu pertama | 2 email sebelum laptop dimatikan (§6) | 2/2 |
 
-Total di tenant uji sebelum run kontinu: **95 inquiry dari 95 event** (target fase laptop: 100, ditambah email tulisan tangan; run kontinu menambah 24). Dari 94 email yang tercatat di simulator, 91 sesuai harapan. Tiga sisanya: dua pertanyaan parkir, dan satu email yang sengaja dikirim saat data unit dibuat basi (S3-C6), sehingga balasan tanpa fakta memang benar.
+Total di tenant uji di akhir run kontinu: **96 inquiry dari 96 event**. Target fase laptop 100, termasuk email tulisan tangan, jadi masih kurang 4. Dari 94 email yang tercatat di simulator, 91 sesuai harapan. Tiga sisanya: dua pertanyaan parkir, dan satu email yang sengaja dikirim saat data unit dibuat basi (S3-C6), sehingga balasan tanpa fakta memang benar.
 
 **Waktu balas (AC-8)**, dari email tiba sampai balasan terkirim, hanya gelombang tanpa gangguan buatan:
 
@@ -87,7 +87,10 @@ Bila seluruh fase dihitung, termasuk percobaan yang sengaja mematikan LLM, worke
 - S2: 3 `matched`, 3 `needs_review`, dengan alasan sesuai skenario.
 - S3: 12/12 sesuai harapan, semua balasan ≤ 44 detik.
 
-## 6. Run kontinu
+## 6. Run kontinu (dipersingkat)
+
+**Keputusan pemilik, 13 Desember 2026: dipersingkat** seperti S1 dan S2 (ADR-0009 riwayat 13 Desember). Uptime 24 jam ke atas, kedaluwarsa antrean S3 secara langsung, dan alert malam hari pindah ke fase VPS. Dengan ini belum ada satu sistem pun yang menjalani run 24 jam.
+
 
 **Percobaan pertama (tidak sah sebagai bukti 24 jam).** Mulai 12 Desember 13:10 UTC. Laptop dimatikan lewat menu Windows pukul 14:30 UTC, sehingga run hanya berjalan 1 jam 20 menit. Yang tetap bisa dipakai:
 
@@ -95,7 +98,13 @@ Bila seluruh fase dihitung, termasuk percobaan yang sengaja mematikan LLM, worke
 - Setelah laptop dimatikan 6,5 jam dan semua proses dinyalakan lagi, event tetap sama dengan inquiry. Tidak ada yang hilang atau ganda.
 - `s3_lead_uncontacted` dan `s3_review_backlog` menyala dari waktu sungguhan: 24 lead belum dihubungi, terlama 9,3 jam (AC-9).
 
-**Percobaan kedua.** Mulai 12 Desember **21:52 UTC** (13 Desember 04.52 WIB), selesai paling cepat 13 Desember 21:52 UTC (14 Desember 04.52 WIB). Ketiga sistem menyala. Satu email S3 per jam (24, seed `20261320`), satu email S1 per 3 jam (8, seed `20261321`), dan `alerts --notify` setiap 15 menit. Pemantau mencatat setiap jeda lebih dari 2,5 menit, sehingga laptop yang tidur atau mati terlihat di bukti. Log: `logs/run2/`. Hasilnya ditulis di sini setelah selesai.
+**Percobaan kedua.** Dari kode yang sudah diperbaiki, dengan ketiga sistem menyala: satu email S3 per jam (seed `20261320`), satu email S1 per 3 jam (seed `20261321`), `alerts --notify` setiap 15 menit, dan pemantau yang mencatat setiap jeda lebih dari 2,5 menit. Log: `logs/run2/`. Mulai 12 Desember 21:52 UTC; laptop dimatikan lewat menu Windows pukul **22:26 UTC**, jadi run berjalan 35 menit tanpa jeda.
+
+- 1 email S3 (`keyword_conflict` → antrean, sesuai harapan) dan 1 email S1 (`wrong_unit` → antrean, sesuai harapan).
+- Email alert pertama terkirim ke operator (`hitl_expired`, `s3_lead_uncontacted`, `s3_review_backlog`). Salinannya yang masuk ke mailbox sendiri dilewati poller (`self`), jadi alert tidak bisa membuat permintaan atau putaran. Pengecekan berikutnya tidak mengirim ulang alert yang sama.
+- Setelah laptop menyala lagi: event tetap sama dengan inquiry (96 = 96), DLQ kosong, tidak ada run menggantung.
+
+Waktu proses menyala bersama, termasuk sesi chaos: 13:10–14:30 dan 21:14–22:26 UTC, sekitar 2,5 jam.
 
 ## 7. Temuan dan perbaikan
 
@@ -140,9 +149,8 @@ Bila seluruh fase dihitung, termasuk percobaan yang sengaja mematikan LLM, worke
 
 ## 10. Milestone
 
-**Belum diputuskan.** Yang tersisa sebelum pemilik bisa memutuskan:
+**Belum diputuskan.** Run kontinu sudah diputuskan: dipersingkat (§6). Yang tersisa sebelum pemilik bisa memutuskan:
 
-1. Run kontinu 24 jam selesai (§6), **atau** pemilik memutuskan secara tertulis untuk mempersingkatnya seperti S1 dan S2.
-2. Minimal satu email yang ditulis pemilik sendiri ke alamat leasing (ADR-0009 butir 1).
-3. Tinjauan lima pasangan perlakuan setara di `fixtures/golden/leasing.json` (AC-5).
-4. Pemilik menjelaskan 20 kasus acak dari halaman `/ui/leads` (AC-12).
+1. **4 email lagi sampai 100**, minimal satu ditulis pemilik sendiri ke alamat leasing (ADR-0009 butir 1). Sisanya satu gelombang kecil simulator. Keduanya butuh gateway LLM dan Docker menyala.
+2. Tinjauan lima pasangan perlakuan setara di `fixtures/golden/leasing.json` (AC-5).
+3. Pemilik menjelaskan 20 kasus acak dari halaman `/ui/leads` (AC-12).
