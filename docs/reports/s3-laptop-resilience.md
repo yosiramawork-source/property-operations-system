@@ -15,7 +15,7 @@
 
 ## 2. Eval
 
-`docs/reports/eval-s3-extract-v1.md`: 29 kasus, semua lulus, 0 balasan berfakta salah, 5 dari 5 pasangan perlakuan setara identik. Nilai sempurna juga bisa berarti dataset masih terlalu mudah.
+`docs/reports/eval-s3-extract-v1.md`: 29 kasus, semua lulus, 0 balasan berfakta salah, 5 dari 5 pasangan perlakuan setara identik. Pada 13 Desember pemilik meninjau dan menyetujui pasangan itu, lalu menambah tiga lagi (jenis kelamin, agama, asal negara). Dataset versi 2: 35/35 lulus, **8/8 pasangan identik**, dan tidak ada ciri pribadi yang tersalin ke field terstruktur. Nilai sempurna juga bisa berarti dataset masih terlalu mudah.
 
 ## 3. Beban
 
@@ -141,7 +141,7 @@ Waktu proses menyala bersama, termasuk sesi chaos: 13:10–14:30 dan 21:14–22:
 | AC-2 | Terpenuhi | Tes; penjaga §3 = 0; S3-C2, S3-C3 |
 | AC-3 | Terpenuhi | Tes; penjaga §3 = 0; S3-C10 |
 | AC-4 | Terpenuhi | 36/36 balasan di kotak masuk; S3-C6; eval 0 salah |
-| AC-5 | Teknis terpenuhi, **menunggu tinjauan pemilik** | Skema tanpa field pribadi; 5/5 pasangan eval dan 1/1 pasangan live identik |
+| AC-5 | Terpenuhi | Skema tanpa field pribadi; pasangan ditinjau pemilik (13 Desember); 8/8 pasangan eval (dataset versi 2) dan 1/1 pasangan live identik; tidak ada ciri pribadi di field terstruktur |
 | AC-6 | Terpenuhi | S3-C11; event S1 dari simulator leasing hanya dua, yaitu S3-C9 dan S3-C12, yang memang dikirim ke alamat S1 |
 | AC-7 | Terpenuhi | 100 = 100 |
 | AC-8 | Terpenuhi | 23/23 ≤ 2 menit tanpa gangguan buatan |
@@ -153,7 +153,6 @@ Waktu proses menyala bersama, termasuk sesi chaos: 13:10–14:30 dan 21:14–22:
 
 ## 10. Milestone
 
-**Belum diputuskan.** Run kontinu dipersingkat (§6) dan 100 email tercapai (§3). Yang tersisa sebelum pemilik bisa memutuskan:
+**Belum diputuskan.** Run kontinu dipersingkat (§6) dan 100 email tercapai (§3). Pasangan perlakuan setara sudah ditinjau (AC-5, §2). Yang tersisa sebelum pemilik bisa memutuskan:
 
-1. Tinjauan lima pasangan perlakuan setara di `fixtures/golden/leasing.json` (AC-5).
-2. Pemilik menjelaskan 20 kasus acak dari halaman `/ui/leads` (AC-12).
+1. Pemilik menjelaskan 20 kasus acak dari halaman `/ui/leads` (AC-12).
