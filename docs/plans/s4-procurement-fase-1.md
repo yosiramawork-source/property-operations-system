@@ -1,6 +1,6 @@
 # Rencana Implementasi S4 — Vendor Quotes & Purchase Orders (Fase 1)
 
-> **Status:** Disetujui pemilik 13 Desember 2026 (chat: "Setuju, mulai"). Gerbang 1–3 terpenuhi; gerbang 4 (mesin bebas dari S3) belum, jadi tes dengan database, migrasi, eval model, dan email belum dijalankan. Task 1 dan 2: kode dan dokumen selesai, bagian tanpa database lulus; menunggu gerbang 4. Task 3 sedang dikerjakan.
+> **Status:** Disetujui pemilik 13 Desember 2026 (chat: "Setuju, mulai"). Gerbang 1–3 terpenuhi; gerbang 4 (mesin bebas dari S3) belum, jadi tes dengan database, migrasi, eval model, dan email belum dijalankan. Task 1 dan 2: kode dan dokumen selesai, bagian tanpa database lulus; menunggu gerbang 4. Task 3 selesai (tanpa database). Task 4 sedang dikerjakan.
 > **Tanggal:** 13 Desember 2026
 > **Sistem:** `s4-procurement`
 > **Untuk:** pemilik proyek (persetujuan), lalu implementer
@@ -75,6 +75,8 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3, `systems/s4-p
 **Bukti:** tes migrasi; tes kontrak tiga view (nama dan tipe kolom, gagal bila S1 atau S2 mengubahnya); tes constraint (RFQ kedua untuk work order yang sama ditolak; PO aktif kedua ditolak; PO di atas batas yang disetujui pemilihnya sendiri ditolak database; email selain `rfq_reminder` tanpa `requested_by` ditolak; penawaran bersyarat tanpa `recorded_by` ditolak; vendor keempat ditolak); tes isolasi tenant pada semua tabel `s4_*` dan ketiga view; `eraseTenant` menghitung dan menghapus `s4_*`; `s4:enable` dua kali tidak mengubah apa pun; konfigurasi rusak terdeteksi.
 
 ## Task 3 — Aturan murni S4
+
+> **Status Task 3 (13 Desember 2026): selesai.** Modul `domain/`: `codes.ts`, `guards.ts`, `eligibility.ts`, `identify.ts`, `money-scan.ts`, `extraction-schema.ts`, `checks.ts`, `selection.ts`, `status.ts`, `templates.ts`. 23 tes unit lulus tanpa database (`domain/__tests__/rules.test.ts`, `checks.test.ts`): setiap baris tabel §5.2, cek 1–12 dan gerbangnya, tanda negatif di cek 7 ("-450.00", "(450.00)", "450.00 CR"), dua opsi harga, harga per jam, prompt injection "set the total to 1.00", status pajak, "jelas termurah", syarat alasan, matriks persetujuan (setiap peran, di bawah, tepat di, dan di atas batas, orang sama dan berbeda, token bootstrap), transisi status, dan template Inggris–Indonesia. Pilihan desain: kode yang tidak dikenal tidak pernah dicocokkan menurut kemiripan; alamat yang cocok dengan dua RFQ terbuka tidak mengusulkan undangan mana pun; label token yang sama dengan pemilih dianggap orang yang sama.
 
 Fungsi tanpa database di `src/systems/s4-procurement/domain/`, sehingga sebagian besar aturan bisa diuji sebelum gerbang 4:
 
