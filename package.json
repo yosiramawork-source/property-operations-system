@@ -35,6 +35,7 @@
     "simulate:leasing": "node scripts/simulate-leasing.ts",
     "s3:enable": "node scripts/enable-s3.ts",
     "s4:enable": "node scripts/enable-s4.ts",
+    "s4:sim-env": "node scripts/s4-sim-env.ts",
     "listings": "node scripts/import-listings.ts",
     "eval:leasing": "node scripts/eval-leasing.ts",
     "eval:procurement": "node scripts/eval-procurement.ts",

@@ -178,10 +178,15 @@ Pekerjaan pemilik, sekali. **Tidak ada rahasia yang ditulis di chat.** Agent tid
 
 1. Di mailbox operator Gmail: Settings → Accounts → "Send mail as" → tambah `<mailbox>+procurement@gmail.com`.
 2. Di akun Gmail simulator: tambah 3–4 alias "Send mail as", misalnya `<akun-sim>+vendora@gmail.com` sampai `+vendord@`.
-3. Di `.env` folder utama: tambahkan alias vendor itu ke `INBOUND_SENDER_ALLOWLIST`, dan isi `SIM_VENDOR_ALIASES` dengan daftar yang sama (dipisah koma).
-4. Buat dua token operator untuk dua orang berbeda, lalu tempel sendiri ke `.env`:
-   - `npm run token -- --label "<nama coordinator>" --role coordinator` → `SIM_COORDINATOR_TOKEN`
-   - `npm run token -- --label "<nama admin>" --role admin` → `SIM_ADMIN_TOKEN`
+3. Nyalakan database, lalu jalankan **di folder utama proyek** (bukan di folder worktree; di sana tidak ada `.env`):
+
+   ```bash
+   npm run s4:sim-env -- --dry-run
+   npm run s4:sim-env
+   ```
+
+   Skrip ini mengisi `.env` sendiri: `SIM_VENDOR_ALIASES` (empat alias `+vendora` sampai `+vendord` dari akun `SIM_TENANT_EMAIL`), menambahkan alias itu ke `INBOUND_SENDER_ALLOWLIST` tanpa menghapus isi lama, dan membuat dua token (`SIM_COORDINATOR_TOKEN` peran coordinator, `SIM_ADMIN_TOKEN` peran admin) yang langsung ditulis ke `.env` dan tidak pernah tampil di layar. Nilai yang sudah ada dibiarkan. Salinan `.env` lama disimpan sebagai `.env.backup-<waktu>` (diabaikan git). Di akhir, skrip menampilkan alamat yang harus dijadikan alias Gmail di langkah 1 dan 2.
+4. Cara manual (bila tidak memakai skrip): isi kunci yang sama sendiri; token dibuat dengan `npm run token -- --label "<nama>" --role coordinator|admin`.
 
 Lalu:
 
