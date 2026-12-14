@@ -1,6 +1,6 @@
 # Decision Summary
 
-Nine decisions shaped the first system and how it reaches a client; two more define the second system, built on 19 November 2026; three more, accepted on 11 December 2026 and not built yet, define the third system and the road to the VPS. Each has a full record in [`adr/`](adr/), written in Indonesian. This page is the English door into them: what was decided, why, and what it cost.
+Nine decisions shaped the first system and how it reaches a client; two more define the second system, built on 19 November 2026; three more, accepted on 11 December 2026, define the third system (built on 12 December 2026) and the road to the VPS; the last three, accepted on 13 December 2026 and not built yet, define the fourth system. Each has a full record in [`adr/`](adr/), written in Indonesian. This page is the English door into them: what was decided, why, and what it cost.
 
 ---
 
@@ -138,7 +138,7 @@ The owner accepted these two records on 18 November 2026. They were built on 19 
 
 ---
 
-## Accepted, not yet built
+## The third system
 
 The owner accepted these three records on 11 December 2026. ADR-0012 and ADR-0014 were built on 12 December 2026, and S3 passed its laptop resilience phase with conditions on 14 December 2026 ([report](reports/s3-laptop-resilience.md)). ADR-0013 is a planning decision.
 
@@ -171,3 +171,39 @@ The owner accepted these three records on 11 December 2026. ADR-0012 and ADR-001
 **Rejected.** Copying S1's notification service. One shared outbound table with S1's rows migrated into it (it would move S1's data and thread lookup for no gain yet). Sending from the plus address instead of setting Reply-To. Reading `s1_properties` directly. Moving the property master into the platform now. One Gmail test account per simulated prospect.
 
 **Cost.** S1 code changes after its laptop phase, so every S1 test and a short S1 email wave must pass again. Mail clients that ignore Reply-To will send a prospect's reply to S1; this is a chaos case to measure. The platform documents are updated when this is built, not before.
+
+---
+
+## The fourth system: accepted, not yet built
+
+The owner accepted these three records on 13 December 2026. No code implements them, and none will before the S3 laptop phase is approved.
+
+### ADR-0015 — S4 documents may be written while the S3 laptop phase runs
+
+**Decision.** ADR-0013 said S4 discovery waits for the S3 laptop milestone. The owner relaxed that for documents only. S4 code, migrations, dependencies and configuration still wait, S3 comes first whenever it needs the owner, and the email part of the S4 specification is reviewed again after the S3 chaos tests on outbound email and replies (C2, C3, C8, C12).
+
+**Why.** Most of what is left in the S3 phase is waiting, and writing documents touches none of what that test uses. The S2 specification was written the same way during S1's 24-hour run.
+
+**Rejected.** Waiting for the milestone. Allowing S4 code as well, which would change the outbound email code that S3 is testing. Starting without recording the change.
+
+**Cost.** The owner's attention is split, and S3 findings may force changes to documents already written.
+
+### ADR-0016 — The fourth system is Vendor Quotes & Purchase Orders
+
+**Decision.** For one S1 work order without a vendor, staff ask up to three vendors for a price by email. S4 waits three days by default, sends one automatic reminder, reads answers from the email body or one text PDF, and shows them side by side. A person picks the vendor and confirms the final price including tax. Up to USD 1,000 one person may approve the purchase order; above that it must be an admin who did not pick the vendor. Phase 1 ends when staff record that the vendor accepted or refused the order. The single reminder is the only email sent without a person pressing a button. Emergencies are refused, and staff still assign the vendor in S1 themselves; S4 warns when the two differ. The owner chose these eleven scope decisions on 13 December 2026.
+
+**Why.** S1 stores no price and S2 therefore cannot see an overcharge, so an approved amount had to be recorded somewhere. S4 also adds what the first three systems do not exercise: waiting days for several outside parties, and a document that commits money, with a two-person rule and a database guard against ordering twice.
+
+**Rejected.** A purchase order without comparing quotes. Buying goods and stock. Writing the vendor into S1. Sending quote requests automatically. A recommendation by a model, or picking the cheapest automatically. Always one or always two approvers. Comparing invoices with purchase orders in phase 1.
+
+**Cost.** S4 needs S1 and S2 active. An invoice above the approved price is still not caught until S2 reads purchase orders. Vendors price without photos, so questions and conditional prices may be frequent. A purchase order cancelled after the vendor was assigned in S1 is a dead end, because S1 cannot replace a vendor yet. The two-person rule is only as strong as the way tokens are handed out. The evidence will be simulated, so no savings may be claimed.
+
+### ADR-0017 — The platform serves a fourth system
+
+**Decision.** Notification tables stay one per system, and the failed-email alert is extended to read all of them (today it reads only S1's). S2 publishes its vendor master as a read contract, `s2_vendor_lookup_v1`, and S1 publishes a second version of its work-order contract with urgency, category and description. The property master stays in S1. The PDF reader and the money, date, arithmetic and vendor-name helpers move from S2 into shared code without changing S2's behaviour. Waiting for days uses a run that sleeps until a stored time, which the worker already supports, instead of a scheduler process.
+
+**Why.** ADR-0014 asked for two of these questions to be reopened when S4 arrived: one shared outbound table, and moving the property master. The shared part of outbound email is the code, which is already shared; merging the tables would move S1 and S3 data for no gain yet.
+
+**Rejected.** One outbound table for every system. A second vendor list in S4. Adding columns to the existing S1 contract. Copying the PDF and money code. A separate scheduler, `cron`, or timers in memory.
+
+**Cost.** S2 code changes after its laptop phase, so its tests, its offline evaluation and a short invoice wave must pass again, and the S1 and S3 tests with them. The chain of systems that read each other grows to three.

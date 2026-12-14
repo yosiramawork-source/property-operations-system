@@ -1,6 +1,6 @@
 # ADR-0013 — Sistem yang direncanakan sebelum VPS: S1 sampai S4
 
-- **Status:** Diterima (11 Desember 2026). Keputusan pemilik di sesi Discovery S3.
+- **Status:** Diterima (11 Desember 2026). Keputusan pemilik di sesi Discovery S3. Butir 3 diubah oleh ADR-0015 (13 Desember 2026): dokumen S4 boleh ditulis sebelum milestone S3, kode S4 tetap menunggu.
 - **Tanggal:** 11 Desember 2026
 - **Mengubah:** memperjelas ADR-0009 butir 3 ("semua sistem yang direncanakan"); `context/prd.md` §7 (status S4)
 - **Terkait:** ADR-0006 (VPS dipakai bersama semua sistem), ADR-0009 (fase laptop lalu fase VPS), ADR-0012 (S3)

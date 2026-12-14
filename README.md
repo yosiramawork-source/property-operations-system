@@ -108,7 +108,7 @@ fixtures/
   golden/                     20 extraction cases for prompt evaluation
 scripts/                      migrate, poller, worker, serve, seed, demo, eval, alerts
 docs/
-  adr/                        Architecture decision records 0001–0014
+  adr/                        Architecture decision records 0001–0017
   plans/                      The phase 1a implementation plan
   reports/                    What was built, what was verified, what is missing
   runbooks/                   Operational procedures (English)
@@ -154,7 +154,7 @@ Documentation is treated as part of the engineering: if a document and the code 
 | S1b | WhatsApp channel | Specified as deferred (ADR-0003) |
 | S2 | Invoice / AP capture & reconciliation | Phase 1 built; laptop resilience phase on simulated invoices passed with conditions (owner approved, 20 Nov 2026) ([report](docs/reports/s2-laptop-resilience.md)); not deployed |
 | S3 | Leasing lead intake & response (prospective tenants) | Phase 1 built and tested locally (12 Dec 2026, [ADR-0012](docs/adr/0012-s3-leasing-lead-intake-fase-1.md), [plan](docs/plans/s3-leasing-fase-1.md)); laptop resilience phase on simulated prospects passed with conditions (owner approved, 14 Dec 2026) ([report](docs/reports/s3-laptop-resilience.md), [system](systems/s3-leasing/)); not deployed |
-| S4 | Vendor & procurement (RFQ/PO) | Planned before the VPS ([ADR-0013](docs/adr/0013-sistem-sebelum-vps-s1-s4.md)); unspecified |
+| S4 | Vendor quotes & purchase orders (RFQ/PO) | Phase 1 scope accepted 13 Dec 2026 ([ADR-0016](docs/adr/0016-s4-permintaan-harga-dan-po-fase-1.md)); specification only, not built; code waits for the S3 laptop phase ([ADR-0015](docs/adr/0015-dokumen-s4-selama-fase-laptop-s3.md), [system](systems/s4-procurement/)) |
 
 One system at a time in front of a client. The next system may be built while the previous one is in pilot, but it is not piloted, sold, or deployed until the previous one has handled enough real volume to prove it is reliable (at least 100 real requests and 14 days — [ADR-0006](docs/adr/0006-pilot-berbasis-volume-dan-vps-di-akhir.md)). Until there is a real user, each system is first load- and chaos-tested on a laptop with generated tenant emails, then runs a steady simulated pilot on the VPS, all labelled as simulation ([ADR-0009](docs/adr/0009-pilot-simulasi-di-laptop.md)). The VPS is rented once S3 and S4 have also passed their laptop phase, or as soon as there is a real user ([ADR-0013](docs/adr/0013-sistem-sebelum-vps-s1-s4.md)).
 

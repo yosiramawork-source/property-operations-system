@@ -1,6 +1,6 @@
 # ADR-0014 — Platform untuk sistem ketiga: email keluar bertemplate, Reply-To, dan kontrak data properti
 
-- **Status:** Diterima (11 Desember 2026), bersama ruang lingkup S3. Turunan teknis dari keputusan D1–D3 di ADR-0012. Butir 1–3 diimplementasi 12 Desember 2026 (S3 Task 1), butir 4 di S3 Task 2. Butir 5 tidak dikerjakan (Task 0 hasil B).
+- **Status:** Diterima (11 Desember 2026), bersama ruang lingkup S3. Turunan teknis dari keputusan D1–D3 di ADR-0012. Butir 1–3 diimplementasi 12 Desember 2026 (S3 Task 1), butir 4 di S3 Task 2. Butir 5 tidak dikerjakan (Task 0 hasil B). Dua pemicu peninjauan untuk S4 (tabel bersama, master properti) dijawab ADR-0017 (13 Desember 2026): keduanya tetap seperti di sini.
 - **Tanggal:** 11 Desember 2026
 - **Mengubah (saat diimplementasi, pada pekerjaan yang sama):** `context/architecture.md` §5 (komponen bersama: pengiriman email bertemplate), `context/design.md` §3 (kontrak email masuk dan keluar), `systems/s1-maintenance/context/schema.md` (view baru `s1_property_lookup_v1`)
 - **Memperluas:** ADR-0011 (platform untuk dua sistem)
