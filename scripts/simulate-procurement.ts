@@ -45,7 +45,8 @@
  *              address is closed as not_related and any other as vendor_question. Approving a PO is refused while the vendor has an open
  *              message, so the queue must move for POs to go out.
  * api          one call to the internal API as the simulated coordinator (or --as admin), for
- *              the chaos cases done by hand; the token is never printed.
+ *              the chaos cases done by hand (routes under /internal/procurement/, and
+ *              /internal/requests/ of S1 for S4-C9); the token is never printed.
  * report       compares what S4 did with each reply's expectation (src/dev/procurement-sim.ts),
  *              AC-4 (no wrong automatic price), AC-7 (events = messages), AC-14 (95% within
  *              5 minutes); with --inbox also AC-2 (no S4 email twice) and AC-8 (one recipient).
@@ -524,7 +525,10 @@ async function apiCall(): Promise<void> {
   const token = arg('as', 'coordinator') === 'admin' ? env.SIM_ADMIN_TOKEN! : env.SIM_COORDINATOR_TOKEN!;
   const method = (process.argv[3] ?? 'GET').toUpperCase() === 'POST' ? 'POST' : 'GET';
   const route = process.argv[4] ?? '';
-  if (!route.startsWith('/internal/procurement/')) throw new Error('route must start with /internal/procurement/');
+  // S4 routes, plus the S1 request routes a coordinator uses in chaos S4-C9 (assign or close).
+  if (!route.startsWith('/internal/procurement/') && !route.startsWith('/internal/requests/')) {
+    throw new Error('route must start with /internal/procurement/ or /internal/requests/');
+  }
   const raw = process.argv[5];
   const body = method === 'POST' ? (raw && !raw.startsWith('--') ? JSON.parse(raw) : {}) : undefined;
   const result = await api<unknown>(method, route, token, body);
