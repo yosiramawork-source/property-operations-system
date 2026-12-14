@@ -58,7 +58,7 @@ Work order tambahan: sebagian dari simulator S1 di gelombang campuran, sisanya d
 | 14 Des 15.40 | Rencana empat hari ditulis | `363249e` |
 | 14 Des 16.00 | Pemilik memadatkan fase menjadi satu sesi hari ini (0.4) | `eb668b5` |
 | 14 Des 15.58–16.51 | Proses dinyalakan. RFQ AC-6 dikirim. Gelombang campuran AC-12 lulus (§5). Gelombang 3 dan 4, chaos berupa email (C11–C15, C19), C1, C8, C10 (sebagian), C16. Gladi VPS lulus (§11). Simulator ditambah `recycle`, `queue`, `api`, dan daftar tahan | `781079f` |
-| 15 Des 04.20–05.00 | Docker dan proses dinyalakan lagi. Pengingat terlambat terkirim (§6). Gelombang 5, S4-C2, C3, C4, C7, C9, C10, C17, C18, dan AC-3 dijalankan. **108 pesan vendor, event = pesan.** Lembar 20 kasus untuk pemilik (`s4-laptop-20-kasus.md`) | (commit ini) |
+| 15 Des 04.20–05.10 | Docker dan proses dinyalakan lagi. Pengingat terlambat terkirim (§6). Gelombang 5, S4-C2, C3, C4, C7, C9, C10, C17, C18, dan AC-3 dijalankan. **108 pesan vendor, event = pesan.** Lembar 20 kasus untuk pemilik (`s4-laptop-20-kasus.md`) | (commit ini) |
 | 14 Des 16.51 – 15 Des 04.20 | **Sesi terputus; laptop mati semalam.** Proses terakhir menulis log pukul 16.50 WIB. Docker dan semua proses mati. Ini menjadi "laptop mati" sungguhan untuk pengingat RFQ-2026-0005 (jatuh 14 Des 17.59) dan RFQ gelombang 4 (sekitar 18.30): diperiksa setelah proses menyala lagi (§6) | (commit ini) |
 
 ## 1. Lingkungan
@@ -113,7 +113,7 @@ Total pesan vendor di S4 per 15 Des 04.52: **108 event = 108 pesan** (target 100
 | S4-C6 | Laptop mati melewati pengingat dan batas | Dilewati (0.4 no. 7); tertutup tes jam palsu (`rfq-send.test.ts`) |
 | S4-C7 | Batas diperpanjang dua kali | Sebagian. RFQ-2026-0025: batas diubah dua kali (30 lalu 36 jam dari sekarang) → tiga run pengingat tersimpan (06.28, 10.29, 16.29). Yang diharapkan: dua yang lama dilewati (`deadline_changed`), paling banyak satu pengingat per vendor. Hasil run 06.28: lihat §6 |
 | S4-C8 | Koreksi harga saat PO menunggu persetujuan | Lulus. Koreksi harga dari vendor saat PO-2026-0005 menunggu persetujuan → persetujuan ditolak (`vendor_message_open`). Setelah koreksi dicatat (USD 559,00 → 518,00), persetujuan PO lama tetap ditolak ("the quote this PO was made from is superseded"). PO lama dibatalkan, vendor dipilih lagi dengan harga baru. Temuan §9 no. 6 |
-| S4-C9 | Work order berubah di S1 antara persetujuan dan kirim | Lulus. Worker dimatikan; PO-2026-0020 disetujui; work order `MR-2026-0182` ditugaskan ke teknisi lewat API S1; worker dinyalakan → `po_held` (`assigned_elsewhere`), tugas "recheck" di antrean, **0 email**. Alert `s4_po_not_sent`: §6 |
+| S4-C9 | Work order berubah di S1 antara persetujuan dan kirim | Lulus. Worker dimatikan; PO-2026-0020 disetujui; work order `MR-2026-0182` ditugaskan ke teknisi lewat API S1; worker dinyalakan → `po_held` (`assigned_elsewhere`), tugas "recheck" di antrean, **0 email**. Alert `s4_po_not_sent` (critical) menyala 05.08, tepat 30 menit setelah persetujuan. PO lalu dibatalkan dari halaman PO dengan alasan tertulis: 0 email (juga tanpa email pembatalan, karena PO tidak pernah terkirim) |
 | S4-C10 | PO dibatalkan, lalu PO baru ke vendor yang sama | Lulus. PO-2026-0010 (sudah diterima) dibatalkan → email pembatalan terkirim, RFQ-2026-0008 terbuka lagi; vendor yang sama dipilih lagi → PO-2026-0013 disetujui (setelah C16 selesai) dan terkirim 15 Des 04.27. Kotak masuk: PO, pembatalan, PO kedua; laporan `--inbox` tidak menghitungnya sebagai ganda |
 | S4-C11 | Vendor B memakai kode atau thread milik A | Lulus. Vendor B membalas di thread A dengan kode A → `needs_review` (`sender_mismatch`), tidak ada penawaran di A |
 | S4-C12 | Balasan tanpa Reply-To; balasan ke alamat dasar | Sesuai batas yang diketahui. Tanpa Reply-To (ke alamat `From` alias) → **tercatat di S4** (USD 559,00). Ke alamat dasar → menjadi permintaan S1 `MR-2026-0170` (`needs_info`), dan **S1 mengirim email "A few details we still need" ke vendor**, sama seperti S3-C12. 1 dari 1 balasan ke alamat dasar. Email manual pemilik ke alamat dasar: belum |
@@ -231,7 +231,7 @@ Tinjauan tidak tepat setiap 25 balasan seperti aturan §8.5, karena fase dipadat
 
 ## 12. Milestone
 
-Belum diputuskan. Usulan: **"lulus dengan syarat"** (paling jauh, keputusan 0.4 no. 6). 11 dari 14 AC terpenuhi; 17 dari 19 chaos dijalankan (C6 dilewati, C13 pantulan belum).
+Belum diputuskan. Usulan: **"lulus dengan syarat"** (paling jauh, keputusan 0.4 no. 6). 11 dari 14 AC terpenuhi; 18 dari 19 chaos dijalankan (C7 dan C13 sebagian; C6 dilewati).
 
 Syarat sebelum "lulus":
 
