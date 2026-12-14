@@ -5,6 +5,9 @@
  *   npm run simulate:procurement -- vendors-csv
  *   npm run simulate:procurement -- run    [--count 3] [--vendors 3] [--deadline 72] [--seed 1]
  *   npm run simulate:procurement -- reply  [--max 20] [--delay 12] [--seed 1] [--hold 0.2] [--revise 0.15]
+ *   npm run simulate:procurement -- recycle [--max 3] [--notify]
+ *   npm run simulate:procurement -- queue  [--all]
+ *   npm run simulate:procurement -- api    GET|POST <route> ['<json body>'] [--as admin]
  *   npm run simulate:procurement -- report [--inbox]
  *   npm run simulate:procurement -- chaos  cross-reply | ignore-reply-to | personal-address | auto-reply
  *                                          | attachments | tricky-prices | both-addresses
@@ -26,6 +29,23 @@
  *              once from the alias it was sent to, in its thread (src/dev/quote-scenarios.ts,
  *              seeded); --hold leaves a share of invitations until their reminder arrives;
  *              --revise sends a corrected price after some recorded quotes; accepts each PO.
+ *              Requests listed in logs/procurement-hold.txt (one RFQ code per line) are held
+ *              whole: none of their invitations is answered before its reminder arrives
+ *              (AC-6, chaos #5 and #6).
+ * recycle      staff cancels open requests that every vendor has answered and that have no
+ *              live PO (never a held one), with a written reason, so their work orders can get
+ *              another quote round: the laptop phase needs about 35 requests and S1 has few
+ *              open work orders. --notify also sends the "request closed" emails.
+ * queue        staff works the S4 queue for messages the simulator itself sent, by a fixed rule:
+ *              PO answers, refusals and late quotes are closed with their reason; conditional,
+ *              hourly, estimate and two-price answers are closed as vendor_question (staff asks
+ *              the vendor for one firm price); a scanned PDF or a revised price is recorded with
+ *              the total the simulator wrote. Anything else (chaos, unknown sender, mismatch)
+ *              stays for the owner, unless --all: then a message not from the invited
+ *              address is closed as not_related and any other as vendor_question. Approving a PO is refused while the vendor has an open
+ *              message, so the queue must move for POs to go out.
+ * api          one call to the internal API as the simulated coordinator (or --as admin), for
+ *              the chaos cases done by hand; the token is never printed.
  * report       compares what S4 did with each reply's expectation (src/dev/procurement-sim.ts),
  *              AC-4 (no wrong automatic price), AC-7 (events = messages), AC-14 (95% within
  *              5 minutes); with --inbox also AC-2 (no S4 email twice) and AC-8 (one recipient).
@@ -58,6 +78,7 @@ try {
 
 const root = path.resolve(import.meta.dirname, '..');
 const LOG = path.join(root, 'logs', 'procurement-simulation.jsonl');
+const HOLD = path.join(root, 'logs', 'procurement-hold.txt');
 const PROBE_LOG = path.join(root, 'logs', 'procurement-probe.jsonl');
 const mode = process.argv[2];
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
@@ -428,7 +449,93 @@ async function run(): Promise<void> {
   }
 }
 
+async function recycle(): Promise<void> {
+  const coordinator = need(['SIM_COORDINATOR_TOKEN']).SIM_COORDINATOR_TOKEN!;
+  const max = Number(arg('max', '3'));
+  const notify = process.argv.includes('--notify');
+  const held = heldRequests();
+  const rfqs = (await api<{ rfqs: { id: string; status: string }[] }>('GET', '/internal/procurement/rfqs', coordinator)).data.rfqs ?? [];
+  let cancelled = 0;
+  for (const summary of rfqs.filter((r) => r.status === 'open')) {
+    if (cancelled >= max) break;
+    const detail = (await api<RfqDetail>('GET', `/internal/procurement/rfqs/${summary.id}`, coordinator)).data;
+    if (held.includes(detail.rfq.reference_code)) continue;
+    if ((detail.purchase_orders ?? []).some((p) => ['pending_approval', 'approved', 'sent', 'accepted'].includes(p.status))) continue;
+    if (detail.invitations.some((i) => i.status === 'sent' && !i.first_reply_at)) continue;
+    const result = await api('POST', `/internal/procurement/rfqs/${summary.id}/cancel`, coordinator, {
+      reason: 'Simulator (laptop phase): every vendor answered; cancelled so the work order can get another quote round.',
+    });
+    record({ type: 'staff', at: new Date().toISOString(), action: 'cancel', code: detail.rfq.reference_code, result: String(result.status) });
+    console.log(`  cancel   ${detail.rfq.reference_code}: ${result.status}`);
+    if (result.status === 200) cancelled += 1;
+    if (notify && result.status === 200) {
+      const closed = await api('POST', `/internal/procurement/rfqs/${summary.id}/close`, coordinator);
+      record({ type: 'staff', at: new Date().toISOString(), action: 'close', code: detail.rfq.reference_code, result: String(closed.status) });
+      console.log(`  close    ${detail.rfq.reference_code}: ${closed.status}`);
+    }
+  }
+  if (cancelled === 0) console.log('  nothing to cancel: no open request has every vendor answered');
+}
+
+async function workQueue(): Promise<void> {
+  const coordinator = need(['SIM_COORDINATOR_TOKEN']).SIM_COORDINATOR_TOKEN!;
+  const config = loadConfig();
+  const db = createDb(config.databaseUrl);
+  const all = process.argv.includes('--all');
+  const byMessage = new Map(readLog().filter((e): e is ReplyEntry => e.type === 'reply').map((e) => [normalizeMessageId(e.message_id), e]));
+  try {
+    const open = await db.query<{ id: string; message_id: string; review_reasons: string[]; rfq_vendor_id: string | null }>(
+      `SELECT m.id, m.message_id, m.review_reasons, m.rfq_vendor_id FROM s4_messages m
+        WHERE m.tenant_id = $1 AND m.status = 'needs_review' ORDER BY m.received_at`,
+      [config.tenantId],
+    );
+    let decided = 0;
+    for (const m of open) {
+      const entry = byMessage.get(m.message_id);
+      const reasons = new Set(m.review_reasons);
+      let body: { decision: 'edit' | 'reject'; payload: Record<string, unknown> } | null = null;
+      if (reasons.has('po_answer')) body = { decision: 'reject', payload: { reason_code: 'po_answer', note: 'Simulated staff: the vendor answered the PO; recorded on the PO page.' } };
+      else if (reasons.has('vendor_declined')) body = { decision: 'reject', payload: { reason_code: 'vendor_declined', ...(m.rfq_vendor_id ? { rfq_vendor_id: m.rfq_vendor_id } : {}), note: 'Simulated staff: the vendor declined.' } };
+      else if (reasons.has('rfq_not_open')) body = { decision: 'reject', payload: { reason_code: 'late_quote', note: 'Simulated staff: the request is no longer open.' } };
+      else if (entry && ['estimate', 'conditional', 'hourly', 'two_options', 'question'].includes(entry.kind)) body = { decision: 'reject', payload: { reason_code: 'vendor_question', note: 'Simulated staff: asked the vendor by phone for one firm price.' } };
+      else if (entry && ['scan_pdf', 'revised'].includes(entry.kind) && entry.expected.totalMinor && m.rfq_vendor_id) {
+        body = { decision: 'edit', payload: { rfq_vendor_id: m.rfq_vendor_id, total_minor: entry.expected.totalMinor, tax_status: 'included', note: `Simulated staff: read the ${entry.kind === 'scan_pdf' ? 'scanned PDF' : 'revised price'} and typed the total.` } };
+      }
+      if (!body && all) {
+        body = ['sender_mismatch', 'unknown_sender', 'reference_conflict', 'address_only'].some((r) => reasons.has(r))
+          ? { decision: 'reject', payload: { reason_code: 'not_related', note: 'Simulated staff: not from the invited address; asked the vendor to answer from it.' } }
+          : { decision: 'reject', payload: { reason_code: 'vendor_question', note: 'Simulated staff: asked the vendor for a readable quote with one firm total.' } };
+      }
+      if (!body) continue;
+      const result = await api<{ error?: string }>('POST', `/internal/procurement/messages/${m.id}/decision`, coordinator, body);
+      const label = `${body.decision}${body.payload.reason_code ? `:${String(body.payload.reason_code)}` : ''}`;
+      record({ type: 'staff', at: new Date().toISOString(), action: `queue ${label}`, code: entry?.code ?? m.id, result: String(result.status) });
+      console.log(`  ${label.padEnd(24)} ${entry?.code ?? m.id}: ${result.status}${result.data.error ? ` ${result.data.error}` : ''}`);
+      if (result.status === 200) decided += 1;
+    }
+    console.log(`  decided ${decided}; left for the owner: ${open.length - decided}`);
+  } finally {
+    await db.close();
+  }
+}
+
+async function apiCall(): Promise<void> {
+  const env = need(['SIM_COORDINATOR_TOKEN', 'SIM_ADMIN_TOKEN']);
+  const token = arg('as', 'coordinator') === 'admin' ? env.SIM_ADMIN_TOKEN! : env.SIM_COORDINATOR_TOKEN!;
+  const method = (process.argv[3] ?? 'GET').toUpperCase() === 'POST' ? 'POST' : 'GET';
+  const route = process.argv[4] ?? '';
+  if (!route.startsWith('/internal/procurement/')) throw new Error('route must start with /internal/procurement/');
+  const raw = process.argv[5];
+  const body = method === 'POST' ? (raw && !raw.startsWith('--') ? JSON.parse(raw) : {}) : undefined;
+  const result = await api<unknown>(method, route, token, body);
+  console.log(JSON.stringify({ status: result.status, data: result.data }, null, 2));
+}
+
 // ---------------------------------------------------------------- vendors
+
+function heldRequests(): string[] {
+  return existsSync(HOLD) ? readFileSync(HOLD, 'utf8').split('\n').map((line) => line.trim().toUpperCase()).filter(Boolean) : [];
+}
 
 async function reply(): Promise<void> {
   const sim = simulator();
@@ -437,6 +544,7 @@ async function reply(): Promise<void> {
   const seed = Number(arg('seed', '1'));
   const hold = Number(arg('hold', '0.2'));
   const revise = Number(arg('revise', '0.15'));
+  const heldRfqs = heldRequests();
   const log = readLog();
   const replies = log.filter((e): e is ReplyEntry => e.type === 'reply');
   const answeredInvites = new Set(replies.map((e) => normalizeMessageId(e.invite_message_id)));
@@ -454,7 +562,8 @@ async function reply(): Promise<void> {
     if (outgoing.length >= max) break;
     if (m.kind === 'invite' && !answeredInvites.has(normalizeMessageId(m.messageId)) && !closed.has(m.code)) {
       // Some vendors only answer after the reminder (the PRD's "answered after reminder").
-      if (stableShare(m.code) < hold && !reminded.has(m.code)) continue;
+      const heldWhole = heldRfqs.some((code) => m.code.startsWith(`${code}-`));
+      if ((heldWhole || stableShare(m.code) < hold) && !reminded.has(m.code)) continue;
       const scenario = fresh[outgoing.length]!;
       const out = scenarioMail(m, scenario);
       outgoing.push({ mail: out, entry: { type: 'reply', at: '', seed, scenario: scenario.id, kind: scenario.kind, code: m.code, vendor: plusTag(m.to), message_id: out.messageId, invite_message_id: m.messageId, expected: scenario.expected, folder: m.folder } });
@@ -678,6 +787,9 @@ try {
   else if (mode === 'vendors-csv') vendorsCsv();
   else if (mode === 'run') await run();
   else if (mode === 'reply') await reply();
+  else if (mode === 'recycle') await recycle();
+  else if (mode === 'queue') await workQueue();
+  else if (mode === 'api') await apiCall();
   else if (mode === 'report') await report();
   else if (mode === 'chaos') await chaos();
   else {
