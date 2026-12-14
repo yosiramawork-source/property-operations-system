@@ -174,9 +174,9 @@ The owner accepted these three records on 11 December 2026. ADR-0012 and ADR-001
 
 ---
 
-## The fourth system: accepted, not yet built
+## The fourth system: accepted and built
 
-The owner accepted these three records on 13 December 2026. No code implements them, and none will before the S3 laptop phase is approved.
+The owner accepted these three records on 13 December 2026. The S4 code was started before the S3 laptop milestone (ADR-0018 below); that milestone was approved on 14 December 2026. S4 phase 1 is built and in its laptop phase.
 
 ### ADR-0015 — S4 documents may be written while the S3 laptop phase runs
 

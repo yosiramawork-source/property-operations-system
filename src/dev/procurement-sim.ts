@@ -43,6 +43,8 @@ export type ReceivedS4Mail = {
   to: string;
   from: string;
   replyTo: string | null;
+  /** Where it arrived: Gmail may file S4's email as spam, as a vendor's mailbox may (deliverability). */
+  folder: 'inbox' | 'spam';
 };
 
 export type OutboundReply = {
@@ -133,6 +135,12 @@ export function judgeLive(expected: QuoteScenario['expected'], outcome: LiveOutc
 }
 
 /** Share of replies processed within the limit (AC-14: 95% within 5 minutes). */
+/** How many of S4's emails arrived in Spam, per kind ("invite 6/6"). */
+export function spamByKind(mail: readonly Pick<ReceivedS4Mail, 'kind' | 'folder'>[]): string {
+  const kinds = [...new Set(mail.map((m) => m.kind))];
+  return kinds.map((kind) => `${kind} ${mail.filter((m) => m.kind === kind && m.folder === 'spam').length}/${mail.filter((m) => m.kind === kind).length}`).join(', ');
+}
+
 export function withinShare(seconds: readonly number[], limitSeconds: number): number | null {
   if (seconds.length === 0) return null;
   return seconds.filter((s) => s <= limitSeconds).length / seconds.length;

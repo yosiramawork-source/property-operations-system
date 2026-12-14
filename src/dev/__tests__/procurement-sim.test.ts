@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { renderTemplate } from '../../systems/s4-procurement/domain/templates.ts';
-import { chooseQuote, judgeLive, plusTag, replyTo, s4MailKind, withinShare } from '../procurement-sim.ts';
+import { chooseQuote, judgeLive, plusTag, replyTo, s4MailKind, withinShare, spamByKind } from '../procurement-sim.ts';
 
 test('every S4 subject is recognised in both languages, and nothing else is', () => {
   assert.deepEqual(s4MailKind('[RFQ-2026-0007-A] Request for quote'), { kind: 'invite', code: 'RFQ-2026-0007-A' });
@@ -23,7 +23,7 @@ test('the subjects S4 renders are the subjects the simulator recognises', () => 
 });
 
 test('a reply goes from the alias the invitation was sent to, to its Reply-To, in its thread', () => {
-  const mail = { kind: 'invite' as const, code: 'RFQ-2026-0007-A', subject: '[RFQ-2026-0007-A] Request for quote', messageId: 'abc@operator.local', to: 'sim+vendora@example.com', from: 'ops@example.com', replyTo: 'ops+procurement@example.com' };
+  const mail = { kind: 'invite' as const, code: 'RFQ-2026-0007-A', subject: '[RFQ-2026-0007-A] Request for quote', messageId: 'abc@operator.local', to: 'sim+vendora@example.com', from: 'ops@example.com', replyTo: 'ops+procurement@example.com', folder: 'inbox' as const };
   const reply = replyTo(mail, { text: 'USD 450.00 including GST', messageId: 'q001.1@sim.local' });
   assert.deepEqual(reply, {
     from: 'sim+vendora@example.com',
@@ -69,4 +69,14 @@ test('judging S4 live: only a wrong or unexpected automatic price is a failure',
   assert.equal(judgeLive(record, null, 30), 'missing');
   assert.equal(withinShare([10, 20, 400], 300), 2 / 3);
   assert.equal(withinShare([], 300), null);
+});
+
+test('spam is counted per kind of S4 email', () => {
+  const mail = [
+    { kind: 'invite' as const, folder: 'spam' as const },
+    { kind: 'invite' as const, folder: 'inbox' as const },
+    { kind: 'po_issue' as const, folder: 'inbox' as const },
+  ];
+  assert.equal(spamByKind(mail), 'invite 1/2, po_issue 0/1');
+  assert.equal(spamByKind([]), '');
 });

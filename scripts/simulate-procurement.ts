@@ -44,7 +44,7 @@ import { simpleParser, type AddressObject } from 'mailparser';
 import nodemailer from 'nodemailer';
 import { plusOf, redactor, summarizeAuth, type AuthSummary } from '../src/dev/leasing-probe.ts';
 import { buildPdf, linesToPdf } from '../src/dev/pdf-writer.ts';
-import { chooseQuote, judgeLive, plusTag, replyTo, s4MailKind, withinShare, type ApiQuote, type LiveVerdict, type ReceivedS4Mail } from '../src/dev/procurement-sim.ts';
+import { chooseQuote, judgeLive, plusTag, replyTo, s4MailKind, spamByKind, withinShare, type ApiQuote, type LiveVerdict, type ReceivedS4Mail } from '../src/dev/procurement-sim.ts';
 import { QUOTE_SCENARIO_KINDS, generateQuoteScenarios, scenarioOf, type QuoteScenario, type QuoteScenarioKind } from '../src/dev/quote-scenarios.ts';
 import { loadConfig } from '../src/platform/config.ts';
 import { normalizeMessageId } from '../src/platform/adapters/email/normalize.ts';
@@ -87,8 +87,8 @@ function stableShare(text: string): number {
 
 // ---------------------------------------------------------------- the simulation log
 
-type ReplyEntry = { type: 'reply'; at: string; seed: number; scenario: string; kind: QuoteScenarioKind; code: string; vendor: string | null; message_id: string; invite_message_id: string; expected: QuoteScenario['expected'] };
-type PoAnswerEntry = { type: 'po_answer'; at: string; po_code: string; vendor: string | null; message_id: string; po_message_id: string };
+type ReplyEntry = { type: 'reply'; at: string; seed: number; scenario: string; kind: QuoteScenarioKind; code: string; vendor: string | null; message_id: string; invite_message_id: string; expected: QuoteScenario['expected']; folder?: 'inbox' | 'spam' };
+type PoAnswerEntry = { type: 'po_answer'; at: string; po_code: string; vendor: string | null; message_id: string; po_message_id: string; folder?: 'inbox' | 'spam' };
 type ChaosEntry = { type: 'chaos'; at: string; name: string; case: string; code: string; vendor: string | null; message_id: string; expect: string };
 type StaffEntry = { type: 'staff'; at: string; action: string; code: string; result: string };
 type LogEntry = ReplyEntry | PoAnswerEntry | ChaosEntry | StaffEntry;
@@ -140,32 +140,36 @@ const systemImap = (): ImapFlow => {
   return imap(env.IMAP_HOST!, env.IMAP_USER!, env.IMAP_PASSWORD!);
 };
 
-/** S4's emails in the simulator inbox over the last `days` days, oldest first. */
+/** S4's emails in the simulator inbox and its Spam folder over the last `days` days, oldest first. */
 async function s4MailIn(sim: Sim, days = 14): Promise<ReceivedS4Mail[]> {
   const client = simImap(sim);
   await client.connect();
-  const found: ReceivedS4Mail[] = [];
+  const found: (ReceivedS4Mail & { date: number })[] = [];
   try {
-    const lock = await client.getMailboxLock('INBOX');
-    try {
-      const uids = (await client.search({ since: new Date(Date.now() - days * 86_400_000) }, { uid: true })) || [];
-      if (uids.length > 0) {
-        for await (const message of client.fetch(uids, { envelope: true }, { uid: true })) {
+    const spam = (await client.list()).find((f) => f.specialUse === '\\Junk')?.path;
+    const places = [{ path: 'INBOX', folder: 'inbox' as const }, ...(spam ? [{ path: spam, folder: 'spam' as const }] : [])];
+    for (const place of places) {
+      const lock = await client.getMailboxLock(place.path);
+      try {
+        const uids = (await client.search({ since: new Date(Date.now() - days * 86_400_000) }, { uid: true })) || [];
+        if (uids.length === 0) continue;
+        for await (const message of client.fetch(uids, { envelope: true, internalDate: true }, { uid: true })) {
           const envelope = message.envelope;
           const kind = s4MailKind(envelope?.subject);
           if (!envelope || !kind || !envelope.messageId) continue;
           const first = (list: { address?: string }[] | undefined): string => (list?.[0]?.address ?? '').toLowerCase();
           const replyAddress = first(envelope.replyTo);
-          found.push({ ...kind, subject: envelope.subject!, messageId: envelope.messageId, to: first(envelope.to), from: first(envelope.from), replyTo: replyAddress || null });
+          const date = message.internalDate ? new Date(message.internalDate).getTime() : 0;
+          found.push({ ...kind, subject: envelope.subject!, messageId: envelope.messageId, to: first(envelope.to), from: first(envelope.from), replyTo: replyAddress || null, folder: place.folder, date });
         }
+      } finally {
+        lock.release();
       }
-    } finally {
-      lock.release();
     }
   } finally {
     await client.logout();
   }
-  return found;
+  return found.sort((a, b) => a.date - b.date).map(({ date: _date, ...mail }) => mail);
 }
 
 type Outbound = { from: string; to: string | string[]; subject: string; text: string; messageId: string; inReplyTo?: string; references?: string; headers?: Record<string, string>; attachments?: { filename: string; content: Buffer; contentType: string }[] };
@@ -406,7 +410,7 @@ async function run(): Promise<void> {
     .filter((v): v is { vendorId: string; email: string } => v.email !== undefined);
   if (vendors.length === 0) throw new Error('no S2 vendor has a simulator alias: run vendors-csv and import it first');
   const open = orders.filter((o) => o.eligible && o.rfq_id === null).slice(0, count);
-  if (open.length === 0) console.log('  no open work order waits for a vendor: run the S1 simulator (npm run simulate) first');
+  if (open.length === 0 && count > 0) console.log('  no open work order waits for a vendor: run the S1 simulator (npm run simulate) first');
   for (const [index, order] of open.entries()) {
     const start = (seed + index) % vendors.length;
     const chosen = [...vendors.slice(start), ...vendors.slice(0, start)].slice(0, perRequest);
@@ -453,11 +457,11 @@ async function reply(): Promise<void> {
       if (stableShare(m.code) < hold && !reminded.has(m.code)) continue;
       const scenario = fresh[outgoing.length]!;
       const out = scenarioMail(m, scenario);
-      outgoing.push({ mail: out, entry: { type: 'reply', at: '', seed, scenario: scenario.id, kind: scenario.kind, code: m.code, vendor: plusTag(m.to), message_id: out.messageId, invite_message_id: m.messageId, expected: scenario.expected } });
+      outgoing.push({ mail: out, entry: { type: 'reply', at: '', seed, scenario: scenario.id, kind: scenario.kind, code: m.code, vendor: plusTag(m.to), message_id: out.messageId, invite_message_id: m.messageId, expected: scenario.expected, folder: m.folder } });
     }
     if (m.kind === 'po_issue' && !answeredPos.has(m.code)) {
       const out = { ...replyTo(m, { text: `Hi,\n\nWe accept ${m.code} and will start on Monday morning.\n\nThanks`, messageId: newMessageId(`po.${m.code}`) }) };
-      outgoing.push({ mail: out, entry: { type: 'po_answer', at: '', po_code: m.code, vendor: plusTag(m.to), message_id: out.messageId, po_message_id: m.messageId } });
+      outgoing.push({ mail: out, entry: { type: 'po_answer', at: '', po_code: m.code, vendor: plusTag(m.to), message_id: out.messageId, po_message_id: m.messageId, folder: m.folder } });
     }
   }
   // A corrected price after some recorded quotes, while the request is still open.
@@ -542,7 +546,8 @@ async function report(): Promise<void> {
       for (const m of mail) seen.set(`${m.kind} ${m.code} ${plusTag(m.to)}`, (seen.get(`${m.kind} ${m.code} ${plusTag(m.to)}`) ?? 0) + 1);
       const twice = [...seen.entries()].filter(([key, n]) => n > 1 && !key.startsWith('po_issue'));
       const poTwice = [...seen.entries()].filter(([key, n]) => n > 1 && key.startsWith('po_issue'));
-      console.log(`\nAC-2  S4 emails in the simulator inbox: ${mail.length}; the same email twice: ${twice.length}${twice.length ? ` (${twice.map(([k]) => k).join('; ')})` : ''}`);
+      console.log(`\nDeliverability: S4 emails filed as spam by Gmail: ${mail.filter((m) => m.folder === 'spam').length} of ${mail.length} (${spamByKind(mail)})`);
+      console.log(`AC-2  S4 emails in the simulator inbox and Spam: ${mail.length}; the same email twice: ${twice.length}${twice.length ? ` (${twice.map(([k]) => k).join('; ')})` : ''}`);
       console.log(`      PO emails received twice: ${poTwice.length} (allowed only after a cancel and a new PO, chaos #10; or the known limit of chaos #3)`);
       console.log('AC-8  one recipient per email: S4 sends to one address by construction; check the To of a few emails by hand');
     }
