@@ -59,6 +59,7 @@ Work order tambahan: sebagian dari simulator S1 di gelombang campuran, sisanya d
 | 14 Des 16.00 | Pemilik memadatkan fase menjadi satu sesi hari ini (0.4) | `eb668b5` |
 | 14 Des 15.58–16.51 | Proses dinyalakan. RFQ AC-6 dikirim. Gelombang campuran AC-12 lulus (§5). Gelombang 3 dan 4, chaos berupa email (C11–C15, C19), C1, C8, C10 (sebagian), C16. Gladi VPS lulus (§11). Simulator ditambah `recycle`, `queue`, `api`, dan daftar tahan | `781079f` |
 | 15 Des 04.20–05.10 | Docker dan proses dinyalakan lagi. Pengingat terlambat terkirim (§6). Gelombang 5, S4-C2, C3, C4, C7, C9, C10, C17, C18, dan AC-3 dijalankan. **108 pesan vendor, event = pesan.** Lembar 20 kasus untuk pemilik (`s4-laptop-20-kasus.md`) | (commit ini) |
+| 15 Des 05.15 | Pemilik menunda milestone sampai hasil RFQ 72 jam Kamis 17 Des (§12) | (commit ini) |
 | 14 Des 16.51 – 15 Des 04.20 | **Sesi terputus; laptop mati semalam.** Proses terakhir menulis log pukul 16.50 WIB. Docker dan semua proses mati. Ini menjadi "laptop mati" sungguhan untuk pengingat RFQ-2026-0005 (jatuh 14 Des 17.59) dan RFQ gelombang 4 (sekitar 18.30): diperiksa setelah proses menyala lagi (§6) | (commit ini) |
 
 ## 1. Lingkungan
@@ -240,4 +241,4 @@ Syarat sebelum "lulus":
 3. Pemilik menulis sendiri satu balasan vendor dari alias simulator (lihat langkah di chat), dan hasilnya dicatat di §3.
 4. Pemilik memutuskan temuan §9 no. 6 (satu pesan terbuka menahan semua PO ke vendor itu): diterima untuk fase 1, atau diubah sebelum pilot.
 
-Keputusan pemilik dan tanggalnya ditulis di sini.
+**Keputusan pemilik 15 Desember 2026, sekitar 05.15 WIB (chat: "Tunggu sampai Kamis"):** milestone belum diputuskan. Pemilik menunggu hasil RFQ 72 jam (syarat 1) pada Kamis 17 Desember. Syarat 2 sampai 4 boleh dikerjakan sebelum itu.
