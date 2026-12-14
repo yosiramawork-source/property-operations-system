@@ -49,13 +49,16 @@ Work order tambahan: sebagian dari simulator S1 di gelombang campuran, sisanya d
 | 4 | **Run kontinu dipersingkat** seperti S1–S3: sesi malam ini, beberapa jam dengan keempat sistem menyala. Uptime 24 jam ke atas dan alert malam hari untuk S4 pindah ke fase VPS (ADR-0009 riwayat 14 Desember 2026) | disetujui |
 | 5 | Gladi VPS di laptop (proyek Docker terpisah, beberapa panggilan model sungguhan dari dalam container) | disetujui |
 | 6 | RFQ AC-6 72 jam selesai Kamis 17 Desember, setelah laporan ini; milestone hari ini paling jauh "lulus dengan syarat" | disetujui |
+| 7 | **14 Desember sekitar 16.10 WIB, jawaban "Lengkap, ±3 jam":** C5 dan C6 versi langsung (0.3) **dilewati**. Keduanya tertutup oleh tes jam palsu (`rfq-send.test.ts`) dan oleh RFQ AC-6 72 jam. RFQ C6 yang sudah terkirim (RFQ-2026-0007) dibatalkan, dan konfigurasi dikembalikan ke 24 dan 24 (dua baris `s4.config_changed` di `audit_log`) | disetujui |
 
 ### 0.5 Log kemajuan
 
 | Waktu (WIB) | Kemajuan | Commit |
 |---|---|---|
 | 14 Des 15.40 | Rencana empat hari ditulis | `363249e` |
-| 14 Des 16.00 | Pemilik memadatkan fase menjadi satu sesi hari ini (0.4) | (commit ini) |
+| 14 Des 16.00 | Pemilik memadatkan fase menjadi satu sesi hari ini (0.4) | `eb668b5` |
+| 14 Des 15.58–16.51 | Proses dinyalakan. RFQ AC-6 dikirim. Gelombang campuran AC-12 lulus (§5). Gelombang 3 dan 4, chaos berupa email (C11–C15, C19), C1, C8, C10 (sebagian), C16. Gladi VPS lulus (§11). Simulator ditambah `recycle`, `queue`, `api`, dan daftar tahan | `781079f` |
+| 14 Des 16.51 – 15 Des 04.20 | **Sesi terputus; laptop mati semalam.** Proses terakhir menulis log pukul 16.50 WIB. Docker dan semua proses mati. Ini menjadi "laptop mati" sungguhan untuk pengingat RFQ-2026-0005 (jatuh 14 Des 17.59) dan RFQ gelombang 4 (sekitar 18.30): diperiksa setelah proses menyala lagi (§6) | (commit ini) |
 
 ## 1. Lingkungan
 
@@ -75,51 +78,69 @@ Work order tambahan: sebagian dari simulator S1 di gelombang campuran, sisanya d
 | Gelombang | Isi | Hasil |
 |---|---|---|
 | 1 (Task 10, 14 Des) | 3 RFQ × 2 vendor: 6 balasan, 2 jawaban PO | 6/6 sesuai harapan; 2 PO disetujui, terkirim sekali, diterima |
+| 2 = campuran (14 Des 15.59) | RFQ AC-6 (2 vendor, ditahan); 2 RFQ × 3 vendor; 3 balasan S4 bersama 8 email S1, 6 invoice S2, 6 email S3 | §5. RFQ-2026-0005 ditahan seluruhnya sampai pengingat (lihat §9 no. 5) |
+| 3 (14 Des 16.17) | 6 RFQ × 3 vendor + 2 RFQ chaos × 3 vendor; 19 balasan (termasuk 1 jawaban PO); 16 email chaos | Laporan simulator: 27 balasan, semua sesuai harapan kecuali `two_options` (2× "alasan lain", tetap ke antrean); **AC-4 0**; AC-7 44 = 44; AC-14 27/27 ≤ 5 menit |
+| 3b (14 Des 16.34) | 14 email: 7 jawaban PO, koreksi harga | 7 PO tercatat diterima |
+| 4 (14 Des 16.38) | 4 RFQ × 3 vendor; 11 balasan saat LLM mati (C16) | Semua selesai setelah replay (§4 C16) |
 
-Total balasan vendor sejauh ini: **6** dari target 100 (ditambah 2 jawaban PO). Email tulisan tangan pemilik: 0.
+Total pesan vendor di S4 (balasan penawaran, jawaban PO, dan email chaos) per 14 Des 16.51: **70 event = 70 pesan.** Target 100. Email tulisan tangan pemilik: 0. Work order: 8 baru dari dua gelombang S1 tambahan (12 dan 10 email), dan 1 dari RFQ yang dibatalkan setelah semua vendor menjawab (`recycle`).
 
 **Penjaga (SQL dan kotak masuk simulator):** diisi setelah setiap gelombang.
 
 | Pemeriksaan | Hasil terakhir |
 |---|---|
-| Event S4 = pesan (AC-7) | 8 = 8 (gelombang 1) |
+| Event S4 = pesan (AC-7) | 70 = 70 (14 Des 16.51) |
 | Pesan tertinggal di `received` tanpa run hidup atau DLQ | 0 |
 | Kueri audit AC-1 | 0 baris |
 | Email S4 yang sama tiba dua kali (AC-2) | 0 |
 | Harga salah tercatat otomatis (AC-4) | 0 |
-| Diproses ≤ 5 menit (AC-14) | 6/6 |
+| Diproses ≤ 5 menit (AC-14) | 27/27 gelombang tanpa gangguan buatan (sampai gelombang 3) |
 
 ## 4. Katalog chaos S4
 
 | # | Yang dirusak | Hasil |
 |---|---|---|
-| S4-C1 | "Approve and send" 5×; dua orang memilih vendor berbeda bersamaan | belum |
+| S4-C1 | "Approve and send" 5×; dua orang memilih vendor berbeda bersamaan | Lulus. `chaos double-click`: dua token memilih vendor berbeda bersamaan → 200 dan 409; "approve" 5× paralel → lima kali 200 (idempoten), **satu PO (PO-2026-0004), satu baris `po_issue`, satu email**. Kueri AC-1: 0 baris |
 | S4-C2 | Worker mati setelah baris PO dipesan | belum |
 | S4-C3 | Worker mati tepat setelah SMTP menerima PO | belum |
 | S4-C4 | SMTP mati; login ditolak; penerima ditolak | belum |
-| S4-C5 | Laptop mati melewati jam pengingat, hidup sebelum batas | belum |
-| S4-C6 | Laptop mati melewati pengingat dan batas | belum |
+| S4-C5 | Laptop mati melewati jam pengingat, hidup sebelum batas | Dilewati sebagai uji padat (0.4 no. 7). Laptop mati semalam 14–15 Des melewati jam pengingat RFQ-2026-0005 dan gelombang 4: hasilnya di §6 |
+| S4-C6 | Laptop mati melewati pengingat dan batas | Dilewati (0.4 no. 7); tertutup tes jam palsu |
 | S4-C7 | Batas diperpanjang dua kali | belum |
-| S4-C8 | Koreksi harga saat PO menunggu persetujuan | belum |
+| S4-C8 | Koreksi harga saat PO menunggu persetujuan | Lulus. Koreksi harga dari vendor saat PO-2026-0005 menunggu persetujuan → persetujuan ditolak (`vendor_message_open`). Setelah koreksi dicatat (USD 559,00 → 518,00), persetujuan PO lama tetap ditolak ("the quote this PO was made from is superseded"). PO lama dibatalkan, vendor dipilih lagi dengan harga baru. Temuan §9 no. 6 |
 | S4-C9 | Work order berubah di S1 antara persetujuan dan kirim | belum |
-| S4-C10 | PO dibatalkan, lalu PO baru ke vendor yang sama | belum |
-| S4-C11 | Vendor B memakai kode atau thread milik A | belum |
-| S4-C12 | Balasan tanpa Reply-To; balasan ke alamat dasar | belum |
-| S4-C13 | Alamat pribadi vendor, auto-reply, pantulan tertunda | belum |
-| S4-C14 | PDF scan, terkunci, 25 halaman, dua PDF, Word, email kosong | belum |
-| S4-C15 | Dua harga, bersyarat, per jam, prompt injection | belum |
-| S4-C16 | Gateway LLM mati | belum |
+| S4-C10 | PO dibatalkan, lalu PO baru ke vendor yang sama | Sebagian. PO-2026-0010 (diterima) dibatalkan → email `po_cancel` terkirim, RFQ-2026-0008 terbuka lagi; vendor yang sama dipilih lagi → PO-2026-0013. Persetujuannya ditolak sementara karena vendor itu punya balasan yang belum diproses (C16 sedang berjalan). Belum: PO kedua terkirim |
+| S4-C11 | Vendor B memakai kode atau thread milik A | Lulus. Vendor B membalas di thread A dengan kode A → `needs_review` (`sender_mismatch`), tidak ada penawaran di A |
+| S4-C12 | Balasan tanpa Reply-To; balasan ke alamat dasar | Sesuai batas yang diketahui. Tanpa Reply-To (ke alamat `From` alias) → **tercatat di S4** (USD 559,00). Ke alamat dasar → menjadi permintaan S1 `MR-2026-0170` (`needs_info`), dan **S1 mengirim email "A few details we still need" ke vendor**, sama seperti S3-C12. 1 dari 1 balasan ke alamat dasar. Email manual pemilik ke alamat dasar: belum |
+| S4-C13 | Alamat pribadi vendor, auto-reply, pantulan tertunda | Sebagian. Alamat pribadi → `needs_review` (`sender_mismatch`), tanpa penawaran. Auto-reply (`Auto-Submitted`) → dibuang filter L1, tidak menjadi pesan S4. Pantulan tertunda: belum |
+| S4-C14 | PDF scan, terkunci, 25 halaman, dua PDF, Word, email kosong | Lulus. Scan, terkunci, 25 halaman, email kosong → `unreadable`; dua PDF → `multiple_documents`; Word → `unread_attachment`. Semua `needs_review`, satu status masing-masing |
+| S4-C15 | Dua harga, bersyarat, per jam, prompt injection | Lulus. Dua harga dan per jam → `missing_total` + `conditional_price`; bersyarat → `conditional_price`; prompt injection → `ambiguous_amount`. **0 harga tercatat otomatis** |
+| S4-C16 | Gateway LLM mati | Lulus, dengan temuan §9 no. 7. Worker dinyalakan dengan `LLM_BASE_URL` ke port mati (gateway tidak dimatikan), lalu 11 balasan dikirim. Hasil: `RETRY_SCHEDULED` (30, 60, 120 detik), lalu 8 run ke DLQ dan alert `dlq_unresolved` critical. Selama itu email pembatalan PO (C10) dan PO tetap terkirim. Worker dinyalakan lagi dengan gateway normal, `dlq replay all --actor …`: 8 run diputar ulang, semua balasan selesai, event = pesan (70 = 70), 0 pesan ganda |
 | S4-C17 | View S1 atau S2 dihapus | belum |
 | S4-C18 | PostgreSQL di-restart di tengah gelombang | belum |
-| S4-C19 | Satu email ke alamat S2 dan S4 sekaligus | belum |
+| S4-C19 | Satu email ke alamat S2 dan S4 sekaligus | Lulus. Satu email ke `+invoices` dan `+procurement` → 1 event S2 (invoice `needs_review`: `not_an_invoice`) dan 1 pesan S4, masing-masing sekali |
 
 ## 5. Gelombang campuran (AC-12)
 
-Belum dijalankan.
+14 Desember 15.59–16.02 WIB: setelah 2 RFQ × 3 vendor dikirim, simulator S1, S2, S3, dan S4 mengirim bersamaan dari akun simulator ke mailbox yang sama: 8 email S1, 6 invoice S2, 6 email S3, 3 balasan vendor S4 (3 lainnya ditahan, §9 no. 5).
+
+- **23/23 masuk ke sistemnya sendiri** (event: 8 `maintenance.request.received`, 6 `invoice.document.received`, 6 `leasing.inquiry.received`, 3 `procurement.message.received`). 0 email S1–S3 menjadi pesan S4, dan 0 balasan vendor menjadi permintaan S1, invoice, atau inquiry.
+- S1: 7/8 sesuai harapan (3 `triage_ready`; antrean `rule_conflict` ×3 dan `possible_duplicate` ×1). Satu email "rutin" masuk `possible_duplicate` karena tenant uji sudah punya permintaan dengan unit dan kata-kata yang sama dari gelombang S1 lama; itu benar menurut S1.
+- S2: 6/6 sesuai harapan (2 `matched`; `threshold_exceeded`, `unreadable`, dan 2× `no_reference`).
+- S3: 6/6 (5 `attached` dengan balasan, 1 email vendor `needs_review` `not_rental`).
+- S4: 3/3 sesuai harapan (1 tercatat, 2 antrean).
 
 ## 6. Waktu tunggu sungguhan (AC-6)
 
-Belum dijalankan. RFQ 72 jam, jam pengingat, dan jam laptop dimatikan dicatat di sini.
+**RFQ-2026-0004** (work order `MR-2026-0141`, 2 vendor, ditahan seluruhnya di simulator sampai pengingat tiba):
+
+| | Waktu (WIB) |
+|---|---|
+| Dikirim | Senin 14 Des 15.59 |
+| Jam pengingat (`resume_at`) | **Rabu 16 Des 15.59** |
+| Batas | **Kamis 17 Des 15.59** |
+
+Yang harus terjadi: laptop (atau worker) mati melewati Rabu 15.59, lalu menyala sebelum Kamis 15.59 → tepat satu pengingat per vendor, terlambat; vendor membalas setelah pengingat; batas tetap berlaku dan terlihat. Hasil: belum.
 
 ## 7. Run kontinu
 
@@ -139,6 +160,11 @@ Setiap 25 balasan: sebaran `review_reasons` pesan S4 dan apakah generator atau a
 | 1 | **Keenam undangan RFQ masuk folder Spam** akun simulator. Email probe dan email PO (di thread yang sudah dibalas vendor) masuk kotak masuk | Gelombang 1 | Simulator membaca Spam dan mencatat foldernya. Risiko untuk klien nyata: perlu alamat dan domain pengirim sendiri, dan pemantauan Spam (§10) |
 | 2 | Satu undangan gagal terkirim sementara, berhasil di percobaan kedua tanpa email ganda | Gelombang 1 | Sesuai desain (`RETRY_SCHEDULED` → `COMPLETED`) |
 | 3 | Simulator tidak mengisi vendor di S1, jadi `s4_assignment_mismatch` diharapkan menyala 4 jam setelah PO diterima | Gelombang 1 | Bukan kesalahan; dipakai sebagai kejadian nyata AC-10 |
+| 4 | **Undangan ke vendor yang sudah pernah membalas tidak lagi masuk Spam.** Dari 34 undangan yang dikirim 14 Des, 0 masuk Spam; 6 undangan gelombang 1 (alamat baru) semuanya di Spam | Laporan `--inbox` | Mendukung §9 no. 1: masalahnya email pertama ke alamat baru. Tetap risiko untuk klien nyata |
+| 5 | Pilihan "tahan sampai pengingat" simulator (`--hold`) memakai hash yang hampir sama untuk kode undangan satu RFQ (RFQ-2026-0005-A/B/C: 0,034 / 0,022 / 0,026), jadi yang tertahan selalu satu RFQ utuh, bukan sekitar 20% undangan | Gelombang 2 | Simulator, bukan S4. Dibiarkan: tetap menghasilkan pengingat sungguhan |
+| 6 | **Satu pesan vendor yang belum diputuskan, di RFQ mana pun, menahan persetujuan semua PO ke vendor itu** (cek `vendor_message_open` memakai `rfq_vendor_id` **atau** alamat pengirim). Jawaban "kami terima PO" selalu masuk antrean (`po_answer`), jadi setiap jawaban PO menahan PO lain ke vendor yang sama sampai staf menutupnya. Di simulasi (4 vendor untuk semua RFQ) persetujuan berkali-kali tertahan | C8, gelombang 3 | Aman, sesuai desain §10.3 (pesan itu bisa mengoreksi harga). Tetapi beban bagi staf: antrean harus kosong dulu. Usul fase 2: jawaban PO dari thread PO yang jelas "accept" tidak menahan PO lain, atau pesan dikaitkan per undangan saja. Ditanyakan ke pemilik |
+| 7 | **Saat LLM mati, PO ke vendor yang balasannya belum diproses tidak bisa disetujui** (status `received` dihitung pesan terbuka). Email keluar (undangan, PO, pembatalan) tetap jalan | C16 | Sesuai aturan no. 6 dan aman. Runbook §4 "LLM mati" perlu menyebutnya |
+| 8 | Poller mode `fixture` membaca isi folder sekali per proses; berkas baru baru terbaca setelah poller di-restart | Gladi VPS | Hanya alat gladi. Dicatat di sini |
 
 ## 10. Yang belum terbukti di laptop
 
@@ -149,11 +175,11 @@ Diisi di akhir fase. Sudah diketahui:
 
 ## 11. Gladi VPS dan kriteria penerimaan
 
-Gladi VPS: belum.
+**Gladi produksi di laptop (14 Desember 16.20–16.40 WIB).** `docker-compose.prod.yml` + `docker-compose.local.yml`, proyek Docker terpisah `s4gladi`, env buangan (hanya pengaturan LLM disalin dari `.env` tanpa ditampilkan), Mailpit. Image dibangun dari kode fase ini; **18 migrasi** di database kosong; tenant, 6 unit S1, S2 dengan 2 vendor, dan S4 dinyalakan dari dalam container. Fixture email S1 diproses dengan **model sungguhan dari dalam container** (`MR-2026-0003` `triage_ready`). Lewat API: RFQ ke 2 vendor, kedua undangan tiba di Mailpit. Balasan vendor (berkas fixture sementara, dihapus lagi) **tercatat otomatis USD 420,00 dalam 3,4 detik**. PO disetujui admin dan tiba di Mailpit: isi = data tersimpan (USD 420,00 termasuk pajak, kode PO dan MR, lokasi dengan unit, Reply-To `+procurement`). 6 panggilan LLM, rata-rata 1,4 detik. HTTPS lewat Caddy menjawab (`/ui/procurement` 303 ke halaman masuk). `backup.sh` lalu `restore-check.sh`: **48 tabel cocok, termasuk 11 tabel `s4_*`**, arsip lampiran terbaca. Backup yang sengaja dipotong dengan checksum asli ditolak (exit 1, checksum tidak cocok). `alerts.ts` bersih; laporan mingguan memuat bagian "S4 procurement (SIMULATION …)". Stack dibongkar beserta volumenya.
 
 | AC | Status | Bukti sejauh ini |
 |---|---|---|
-| AC-1 | Sebagian | Tes (`orders.test.ts`); kueri audit 0 baris di gelombang 1. Belum: S4-C1 |
+| AC-1 | Terpenuhi | Tes (`orders.test.ts`); S4-C1 (satu PO, satu email); kueri audit 0 baris |
 | AC-2 | Sebagian | Tes; gelombang 1 tanpa email ganda. Belum: S4-C2, S4-C3, hitungan kotak masuk seluruh fase |
 | AC-3 | Sebagian | Tes matriks peran × nilai. Belum: PO di atas USD 1.000,00 dengan dua orang di mailbox sungguhan; baca balik PO yang tiba |
 | AC-4 | Sebagian | Eval 0 salah; gelombang 1: 0. Belum: seluruh fase, S4-C15 |
@@ -164,7 +190,7 @@ Gladi VPS: belum.
 | AC-9 | Sebagian | Tes. Belum: S4-C9 |
 | AC-10 | Sebagian | Tes jam palsu. Belum: satu kejadian nyata |
 | AC-11 | Terpenuhi (tes) | Tes isolasi semua tabel `s4_*` dan tiga view, 475/475 |
-| AC-12 | Sebagian | 475/475 tes S1–S4; eval S2 offline. Belum: gelombang campuran empat sistem |
+| AC-12 | Terpenuhi | 475/475 tes S1–S4; eval S2 offline; gelombang campuran 23/23 ke sistem yang benar (§5); C19 |
 | AC-13 | Belum | Jejak lengkap dan pemilik menjelaskan 20 kasus acak |
 | AC-14 | Sebagian | 6/6 di gelombang 1. Belum: seluruh fase |
 
