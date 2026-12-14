@@ -15,38 +15,47 @@ Bagian ini dipakai selama fase berjalan, lalu diringkas saat laporan selesai.
 - **Waktu sungguhan.** Pengingat dikirim `reminder_before_hours` (24 jam) sebelum batas. RFQ biasa di gelombang memakai batas **26 jam**, sehingga vendor yang menunda jawaban mendapat pengingat sekitar 2 jam setelah undangan, masih di sesi yang sama. RFQ AC-6 memakai **72 jam** sungguhan.
 - **Satu run per waktu.** Poller, worker, dan server dijalankan dari folder utama (supaya `.env` dan `data/attachments` yang sama dipakai), dengan skrip dari folder worktree ini. `npm run session` tidak dipakai, karena memanggil Docker Compose dari folder worktree.
 
-### 0.2 Rencana per hari
+### 0.2 Rencana: dipadatkan menjadi satu hari (keputusan pemilik)
 
-| Hari | Isi | Email (perkiraan) | Status |
-|---|---|---|---|
-| **1 — Senin 14 Des, sore/malam** | Persiapan tanpa email (angka awal, alert, log gelombang 1). Gelombang 2 = **gelombang campuran AC-12**: 3 RFQ × 3 vendor dari 3 work order tersisa, lalu bersamaan 8 email S1, 6 invoice S2, 6 email S3, dan 9 balasan vendor S4. **RFQ AC-6** (72 jam, 2 vendor, satu vendor ditahan sampai pengingat Rabu). **S4-C5**: RFQ 30 jam dikirim di akhir sesi; laptop mati semalam melewati jam pengingat. Email tulisan tangan pemilik #1 | ±80 | belum |
-| **2 — Selasa 15 Des** | Pagi: periksa S4-C5 (satu pengingat, terlambat). Gelombang S1 (±15 email) untuk work order baru. Gelombang S4 3 dan 4 (±30 balasan, batas 26 jam). Chaos berupa email: C1, C8, C10, C11, C12, C13, C14, C15, C19. Tinjauan alasan antrean di balasan ke-25 dan ke-50. Email tulisan tangan #2: balasan ke **alamat dasar** (bagian manual C12). Malam: **S4-C6** (lihat 0.3) | ±150 | belum |
-| **3 — Rabu 16 Des** | Pagi: periksa S4-C6, kembalikan konfigurasi. Gelombang S1 dan S4 5–6 sampai **≥ 100 balasan**. Chaos proses: C2, C3, C4 (SMTP mati; login ditolak dan penerima ditolak lewat server SMTP palsu di laptop, supaya akun Gmail tidak terkunci), C7, C9, C16 (LLM diarahkan ke port mati, gateway tidak dimatikan), C17, C18. **AC-6:** laptop mati melewati jam pengingat RFQ 72 jam, lalu menyala: satu pengingat terlambat, vendor yang ditahan membalas. Gladi VPS (stack produksi terpisah, Mailpit, backup dan uji restore termasuk `s4_*`). Tinjauan antrean ke-75 dan ke-100. Email tulisan tangan #3 | ±150 | belum |
-| **4 — Kamis 17 Des** | Batas RFQ AC-6 lewat. Run kontinu sesuai keputusan pemilik (0.4). AC-13: pemilik menjelaskan 20 kasus acak dari `/ui/procurement`. Laporan selesai, keputusan milestone | sedikit | belum |
+Rencana awal empat hari (Senin 14 sampai Kamis 17 Desember, commit `363249e`) **dipadatkan menjadi satu sesi, Senin 14 Desember mulai sekitar 16.30 WIB**, atas keputusan pemilik (§0.4). Yang tetap butuh waktu sungguhan berjalan sendiri sesudahnya.
 
-Bila satu hari terlewat, urutannya tetap; hanya tanggalnya bergeser. Jam pengingat RFQ AC-6 ditulis di §6 setelah RFQ dikirim.
+| Jam WIB (perkiraan) | Isi | Status |
+|---|---|---|
+| 16.30 | Persiapan tanpa email. **Gelombang campuran AC-12** (3 RFQ × 3 vendor dari 3 work order tersisa; lalu bersamaan email S1, invoice S2, email S3, dan balasan vendor S4). **RFQ AC-6** 72 jam dikirim | belum |
+| 17.00–19.30 | Gelombang S4 sampai sekitar 60 balasan. Chaos berupa email: C1, C8, C10, C11, C12, C13, C14, C15, C19. Tinjauan antrean ke-25 dan ke-50 | belum |
+| 19.30–21.00 | **C5 dan C6 versi padat** (0.3): konfigurasi sementara, worker dimatikan sekitar 80 menit. Selama itu **gladi VPS** | belum |
+| 21.00–23.00 | Sisa gelombang sampai ≥ 100 balasan. Chaos proses: C2, C3, C4, C7, C9, C16, C17, C18. Tinjauan antrean ke-75 dan ke-100 | belum |
+| 23.00 | Laporan. Pemilik: satu email tulisan tangan, menjelaskan 20 kasus acak (AC-13), keputusan milestone | belum |
+| **Rabu 16 – Kamis 17 Des** | **RFQ AC-6 (72 jam) berjalan sendiri.** Pemilik mematikan laptop melewati jam pengingat (Rabu, ditulis di §6), menyalakannya lagi sebelum batas (Kamis), lalu hasilnya diperiksa | belum |
+
+Work order tambahan: sebagian dari simulator S1 di gelombang campuran, sisanya dengan **membatalkan sebagian RFQ setelah semua penawarannya masuk** (alasan tertulis, §10.6 desain), sehingga work order-nya bisa dimintakan harga lagi. Ini mengurangi email S1 sekitar 80.
 
 ### 0.3 Catatan pelaksanaan
 
-- **S4-C6 butuh perubahan konfigurasi bertanggal** (rules §8.3; schema §15 mengizinkan batas diturunkan di fase laptop). Dengan `reminder_before_hours` 24 dan batas minimal 24 jam, jam pengingat RFQ 24 jam sudah lewat saat dikirim, jadi "laptop mati melewati pengingat dan batas" tidak bisa terjadi dalam satu malam. Usul: Selasa malam `reminder_before_hours` 4 dan `deadline_min_hours` 8, kirim satu RFQ 8 jam, laptop mati semalam, Rabu pagi periksa (tanpa pengingat, lewat batas, alert), lalu kembalikan 24 dan 24. Jam pengingat dihitung saat RFQ dikirim, jadi RFQ lain tidak terpengaruh.
-- **Simulator perlu satu opsi kecil:** menahan semua undangan RFQ tertentu sampai pengingatnya tiba (untuk RFQ AC-6 dan C5). Opsi `--hold` yang ada memilih undangan secara acak tetap.
-- Setiap gelombang: `npm run simulate:procurement -- report --inbox` dan kueri penjaga §3, dicatat di tabel §3.
+- **C5 dan C6 versi padat** butuh perubahan konfigurasi bertanggal (rules §8.3; schema §15 mengizinkan batas diturunkan di fase laptop). Dengan `reminder_before_hours` 24 dan `deadline_min_hours` 24, "laptop mati melewati pengingat" butuh mati berjam-jam. Untuk satu sesi: `reminder_before_hours` 1 dan `deadline_min_hours` 2, lalu dua RFQ dikirim: **C5** batas 3 jam (pengingat +2 jam, batas +3 jam) dan **C6** batas 2 jam (pengingat +1 jam, batas +2 jam). Worker dimatikan dari sekitar +50 menit sampai +2 jam 10 menit (laptop "mati"). Saat worker hidup lagi: C6 tanpa pengingat, lewat batas, alert; C5 satu pengingat terlambat. Konfigurasi dikembalikan ke 24 dan 24 segera setelah kedua RFQ terkirim. Jam pengingat dihitung saat RFQ dikirim, jadi RFQ lain tidak terpengaruh. "Laptop mati" di sini adalah worker mati; poller dan database tetap hidup. Uji laptop mati sungguhan ada di RFQ AC-6.
+- **Simulator perlu satu opsi kecil:** menahan semua undangan RFQ tertentu sampai pengingatnya tiba (untuk RFQ AC-6, C5, dan C6). Opsi `--hold` yang ada memilih undangan secara acak tetap.
+- Setiap gelombang: `simulate:procurement -- report --inbox` dan kueri penjaga §3.
+- Cara menjalankan proses: dari folder utama (`.env` dan `data/attachments` di sana), dengan skrip dari folder worktree ini, misalnya `node .claude/worktrees/s4-laptop-phase-168a41/scripts/worker.ts`. Log simulator S4 ada di `logs/` worktree ini (tidak di-commit; log gelombang 1 disalin dari worktree `s4-build-8a9696`).
 
-### 0.4 Keputusan pemilik yang dibutuhkan
+### 0.4 Keputusan pemilik
+
+**14 Desember 2026, sekitar 16.00 WIB (chat sesi S4 Task 11, jawaban "Ya, padatkan hari ini")**, atas pertanyaan "Jalankan versi padat hari ini?" yang menyebut isi persetujuannya:
 
 | # | Keputusan | Status |
 |---|---|---|
-| 1 | Izin mengirim email sungguhan (gelombang S1–S4 di atas, dengan batas ADR-0009) dan memproses balasan vendor dengan model sungguhan (DeepSeek lewat gateway laptop) | menunggu |
-| 2 | Izin chaos yang merusak di database dev: rename view (C17), `docker restart operator-platform-db` (C18), worker dimatikan paksa (C2, C3), server SMTP palsu (C4) | menunggu |
-| 3 | Izin perubahan konfigurasi bertanggal untuk S4-C6 (0.3) | menunggu |
-| 4 | Run kontinu: 24 jam dengan keempat sistem menyala (laptop dicolok, sleep mati), atau dipersingkat seperti S1–S3 (keputusan tertulis, ADR-0009 riwayat) | menunggu |
-| 5 | Izin gladi VPS di laptop (proyek Docker terpisah, beberapa panggilan model sungguhan dari dalam container) | menunggu |
+| 1 | Mengirim email sungguhan S1–S4 dalam satu hari, sekitar 300–400 email dari kedua akun. Ini di atas pedoman ADR-0009 butir 4 ("minimal dua hari uji"); risiko akun operator dikunci Gmail sementara diterima. Pengaman: paling banyak 30 email per gelombang, jarak ≥ 10 detik, berhenti bila Gmail menolak. Balasan vendor dibaca model sungguhan (DeepSeek lewat gateway laptop) | disetujui |
+| 2 | Chaos yang merusak di database dev: rename view (C17), `docker restart operator-platform-db` (C18), worker yang dinyalakan sesi ini dimatikan paksa (C2, C3), server SMTP palsu (C4) | disetujui |
+| 3 | Perubahan konfigurasi S4 sementara untuk C5 dan C6 (0.3), bertanggal | disetujui |
+| 4 | **Run kontinu dipersingkat** seperti S1–S3: sesi malam ini, beberapa jam dengan keempat sistem menyala. Uptime 24 jam ke atas dan alert malam hari untuk S4 pindah ke fase VPS (ADR-0009 riwayat 14 Desember 2026) | disetujui |
+| 5 | Gladi VPS di laptop (proyek Docker terpisah, beberapa panggilan model sungguhan dari dalam container) | disetujui |
+| 6 | RFQ AC-6 72 jam selesai Kamis 17 Desember, setelah laporan ini; milestone hari ini paling jauh "lulus dengan syarat" | disetujui |
 
 ### 0.5 Log kemajuan
 
 | Waktu (WIB) | Kemajuan | Commit |
 |---|---|---|
-| 14 Des 15.40 | Rencana harian ditulis; belum ada email atau chaos di Task 11 | (commit ini) |
+| 14 Des 15.40 | Rencana empat hari ditulis | `363249e` |
+| 14 Des 16.00 | Pemilik memadatkan fase menjadi satu sesi hari ini (0.4) | (commit ini) |
 
 ## 1. Lingkungan
 
@@ -114,7 +123,7 @@ Belum dijalankan. RFQ 72 jam, jam pengingat, dan jam laptop dimatikan dicatat di
 
 ## 7. Run kontinu
 
-Menunggu keputusan pemilik (0.4 no. 4).
+Dipersingkat atas keputusan pemilik 14 Desember 2026 (0.4 no. 4).
 
 ## 8. Tinjauan alasan antrean (rules §8.5)
 
