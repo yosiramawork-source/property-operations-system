@@ -1,6 +1,6 @@
 # Rencana Implementasi S3 — Leasing Lead Intake & Response (Fase 1)
 
-> **Status:** Disetujui pemilik 11 Desember 2026. Task 0–10 dikerjakan 12 Desember 2026 (Task 0 hasil B). Seluruh tes: **373 lulus, 0 gagal** (platform, S1, S2, S3), typecheck bersih. Uji live dijalankan setelah gateway menyala: gelombang S1 10 email (Task 1), eval model sungguhan (Task 5), dan gelombang S3 10 email (Task 10). Semuanya sesuai harapan, lihat status per task. Yang masih menunggu pemilik: tinjauan lima pasangan perlakuan setara, dan akun portal (atau alias). Task 11 hampir selesai (13 Desember 2026): lihat statusnya di bawah.
+> **Status:** Disetujui pemilik 11 Desember 2026. Task 0–10 dikerjakan 12 Desember 2026 (Task 0 hasil B). Seluruh tes: **373 lulus, 0 gagal** (platform, S1, S2, S3), typecheck bersih. Uji live dijalankan setelah gateway menyala: gelombang S1 10 email (Task 1), eval model sungguhan (Task 5), dan gelombang S3 10 email (Task 10). Semuanya sesuai harapan, lihat status per task. Yang masih menunggu pemilik: tinjauan lima pasangan perlakuan setara, dan akun portal (atau alias). Task 11 selesai 14 Desember 2026: fase laptop **lulus dengan syarat**, disetujui pemilik (`docs/reports/s3-laptop-resilience.md` §10).
 > **Tanggal:** 11 Desember 2026
 > **Sistem:** `s3-leasing`
 > **Untuk:** pemilik proyek (persetujuan), lalu implementer
@@ -191,7 +191,8 @@ Aturan yang mengikat semua task: `docs/working-agreements.md` §3 (tidak ada imp
 > - **Run kontinu dipersingkat** atas keputusan pemilik (13 Desember, ADR-0009 riwayat): dua percobaan berhenti karena laptop dimatikan (1 jam 20 menit dan 35 menit). Log di `logs/continuous/` dan `logs/run2/`.
 > - **100 email tercapai** (13 Desember).
 > - **Pasangan perlakuan setara ditinjau pemilik** (13 Desember), ditambah tiga pasangan: 8/8 identik.
-> - **Menunggu:** pemilik menjelaskan 20 kasus (AC-12); keputusan milestone.
+> - **AC-12 (14 Desember):** pemilik menjelaskan 3 dari 20 kasus acak; sisanya menjadi syarat fase VPS. Temuan baru: linimasa menulis kategori antrean platform, bukan alasan S3 (laporan §7 no. 9).
+> - **Milestone (14 Desember): lulus dengan syarat**, disetujui pemilik. Enam syarat dibawa ke fase VPS (laporan §10).
 >
 > Catatan 12 Desember (riwayat):
 >

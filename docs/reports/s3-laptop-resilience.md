@@ -1,6 +1,6 @@
 # S3 — Uji ketahanan di laptop (beban + chaos)
 
-> **Status:** sementara, 13 Desember 2026. Beban, katalog chaos, gelombang campuran, gladi VPS, run kontinu yang dipersingkat atas keputusan pemilik, dan 100 email (termasuk satu tulisan tangan pemilik) selesai. **Menunggu:** tinjauan pemilik (§9) dan keputusan milestone (§10).
+> **Status:** fase laptop S3 selesai 14 Desember 2026. Milestone: **lulus dengan syarat**, disetujui pemilik 14 Desember 2026 (§10).
 > **Dasar:** ADR-0009, ADR-0012, ADR-0014, runbook `docs/runbooks/s3-leasing-operations.md` §5, rencana `docs/plans/s3-leasing-fase-1.md` Task 11.
 > **Label:** semua angka berasal dari **simulasi**: calon penyewa, portal, dan unit buatan, akun Gmail uji. Bukan pemakaian klien, dan bukan bukti minat pasar.
 
@@ -122,6 +122,7 @@ Waktu proses menyala bersama, termasuk sesi chaos: 13:10–14:30 dan 21:14–22:
 | 6 | `restore-check.sh` tidak membandingkan tabel S3. Kesalahan yang sama terjadi di S2 | Gladi VPS | Tabel sistem sekarang dibaca dari skema (`e931d80`), bukan dari daftar tulisan tangan |
 | 7 | Message-ID email alert memuat alamat penerima alert, sehingga sebagian alamat itu lolos dari penyamaran di log poller | Run kontinu | Belum diubah: kode platform, bukan S3. Yang bocor adalah alamat operator, bukan calon penyewa |
 | 8 | `hitl_expired` critical menyala terus dari 81 tugas S1 dan S2 lama di tenant uji | Run kontinu | Data uji. Bisa dibuka ulang atau ditutup dengan `npm run hitl` |
+| 9 | Di linimasa lead, `review_opened` menulis kategori antrean platform (`rule_conflict`, `low_confidence`), bukan alasan S3. Contoh: laporan kerusakan salah alamat tercatat `rule_conflict`. Alasan aslinya ada di hasil cek dan di `review_reasons` inquiry, tetapi operator yang hanya membaca linimasa bisa bingung | Tinjauan 20 kasus (AC-12) | Belum diubah. Usul: linimasa memuat alasan S3. Syarat no. 5 di §10 |
 
 ## 8. Yang belum terbukti di laptop
 
@@ -148,11 +149,20 @@ Waktu proses menyala bersama, termasuk sesi chaos: 13:10–14:30 dan 21:14–22:
 | AC-9 | Terpenuhi | §6, waktu sungguhan |
 | AC-10 | Terpenuhi | Tes isolasi |
 | AC-11 | Terpenuhi | §5; 375 tes lulus (platform, S1, S2, S3) |
-| AC-12 | Data terpenuhi, **menunggu pemilik menjelaskan 20 kasus** | Semua email punya jejak lengkap, kecuali dua email S3-C3c sebelum perbaikan no. 1 |
+| AC-12 | Data terpenuhi; penjelasan pemilik **sebagian (3 dari 20), sisanya menjadi syarat** | Semua email punya jejak lengkap, kecuali dua email S3-C3c sebelum perbaikan no. 1. Tinjauan 14 Desember: 20 kasus acak dipilih dari 100 (urutan `md5(id \|\| 'ac12-20261214')`). Pemilik menjelaskan kasus 2, 4, dan 5; satu tepat, dua benar soal apa yang terjadi tetapi baru lengkap alasannya setelah dibantu (aturan jeda 24 jam). Kasus 1, 3, dan 6–10 dijelaskan agen atas permintaan pemilik, jadi tidak dihitung. Belum ada catatan staf yang bisa diperiksa (rules §2.6), karena status lead belum pernah diubah manusia. Temuan: §7 no. 9 |
 | AC-13 | Terpenuhi | Tes impor; S3-C6 |
 
 ## 10. Milestone
 
-**Belum diputuskan.** Run kontinu dipersingkat (§6) dan 100 email tercapai (§3). Pasangan perlakuan setara sudah ditinjau (AC-5, §2). Yang tersisa sebelum pemilik bisa memutuskan:
+**Lulus dengan syarat.** Bukti fase laptop untuk S3 terpenuhi: 100 email termasuk satu tulisan tangan pemilik, seluruh katalog chaos S3 dengan pemulihan, gelombang campuran S1+S2+S3 tanpa salah sistem, gladi produksi termasuk backup dan restore, eval tanpa fakta salah, dan 8/8 pasangan perlakuan setara yang ditinjau pemilik. Run kontinu dipersingkat atas keputusan tertulis pemilik (§6). Dua celah linimasa balasan ditemukan dan diperbaiki dengan tes regresi; tidak ada balasan ganda atau balasan ke alamat yang salah.
 
-1. Pemilik menjelaskan 20 kasus acak dari halaman `/ui/leads` (AC-12).
+Syarat yang harus selesai sebelum atau di fase VPS:
+
+1. **Run 24 jam ke atas, kedaluwarsa antrean S3 (24 jam) secara langsung, dan alert malam hari** di fase VPS (ADR-0009 riwayat 13 Desember). Belum ada sistem yang menjalani run 24 jam, jadi run VPS harus membuktikannya untuk S1, S2, dan S3 sekaligus.
+2. **Pantulan email dikaitkan dengan balasan** sebelum ada pengguna nyata (§7 no. 3, berlaku juga untuk S1). Ini pekerjaan platform.
+3. **Message-ID email alert tanpa alamat penerima** (§7 no. 7, platform).
+4. **Klien nyata memakai alamat email terpisah per sistem**, bukan alamat plus, supaya balasan calon penyewa tidak masuk S1 (S3-C12, §8).
+5. **AC-12 diselesaikan di fase VPS:** pemilik menjelaskan 17 kasus lagi (atau 20 kasus baru) dari halaman `/ui/leads`, dan linimasa memuat alasan antrean S3 (§7 no. 9).
+6. **Aturan perlakuan setara ditinjau terhadap hukum negara klien** sebelum data nyata masuk (rules §2, PRD Q7). Ambang keyakinan untuk pertanyaan pendek seperti parkir ditinjau dengan email nyata (§7 no. 5).
+
+**Disetujui pemilik 14 Desember 2026: lulus dengan syarat** (jawaban "Lulus dengan syarat" di sesi S3). Syarat di atas dibawa ke fase berikutnya; tidak ada yang menghalangi S4 dimulai (ADR-0013).

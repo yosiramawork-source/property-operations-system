@@ -1,6 +1,6 @@
 # PRD Sistem S3 — Leasing Lead Intake & Response
 
-> **Status:** Disetujui pemilik pada 11 Desember 2026: batas dengan S1, ruang lingkup fase 1, keputusan D1–D7, dan kriteria penerimaan AC-1 sampai AC-13. Dibangun 12 Desember 2026 (rencana Task 0–10, `docs/plans/s3-leasing-fase-1.md`); fase laptop (Task 11) belum.
+> **Status:** Disetujui pemilik pada 11 Desember 2026: batas dengan S1, ruang lingkup fase 1, keputusan D1–D7, dan kriteria penerimaan AC-1 sampai AC-13. Dibangun 12 Desember 2026 (rencana Task 0–10, `docs/plans/s3-leasing-fase-1.md`); fase laptop (Task 11) lulus dengan syarat, disetujui pemilik 14 Desember 2026 (`docs/reports/s3-laptop-resilience.md`).
 > **Tanggal:** 11 Desember 2026
 > **Sistem:** `s3-leasing` (Sistem 3 dari roadmap platform)
 > **Context induk:** `context/prd.md` §7

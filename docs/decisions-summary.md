@@ -140,7 +140,7 @@ The owner accepted these two records on 18 November 2026. They were built on 19 
 
 ## Accepted, not yet built
 
-The owner accepted these three records on 11 December 2026. No code implements them yet.
+The owner accepted these three records on 11 December 2026. ADR-0012 and ADR-0014 were built on 12 December 2026, and S3 passed its laptop resilience phase with conditions on 14 December 2026 ([report](reports/s3-laptop-resilience.md)). ADR-0013 is a planning decision.
 
 ### ADR-0012 — The third system is Leasing Lead Intake & Response
 

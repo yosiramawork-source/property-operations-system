@@ -27,7 +27,7 @@ Entry point for anyone reading this repository — recruiter, reviewer, or futur
 | How work is done in this repo | [`working-agreements.md`](working-agreements.md) |
 | The detailed specification of S1 (Indonesian) | [`../systems/s1-maintenance/context/`](../systems/s1-maintenance/context/) |
 | The specification of S2, invoice matching (Indonesian; built, laptop resilience phase passed with conditions, approved 20 Nov 2026) | [`../systems/s2-invoices/context/`](../systems/s2-invoices/context/) |
-| The specification of S3, leasing leads from prospective tenants (Indonesian; built 12 Dec 2026, laptop resilience phase nearly done: [report](reports/s3-laptop-resilience.md)) | [`../systems/s3-leasing/context/`](../systems/s3-leasing/context/) |
+| The specification of S3, leasing leads from prospective tenants (Indonesian; built 12 Dec 2026, laptop resilience phase passed with conditions, approved 14 Dec 2026: [report](reports/s3-laptop-resilience.md)) | [`../systems/s3-leasing/context/`](../systems/s3-leasing/context/) |
 | Platform-level specification (Indonesian) | [`../context/`](../context/) |
 
 ## Language policy

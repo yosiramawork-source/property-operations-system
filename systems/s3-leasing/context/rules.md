@@ -1,6 +1,6 @@
 # Aturan Sistem S3 — Leasing Lead Intake & Response
 
-> **Status:** Disetujui (11 Desember 2026). Normatif untuk sistem ini. Dibangun 12 Desember 2026 (rencana Task 0–10, `docs/plans/s3-leasing-fase-1.md`); fase laptop (Task 11) belum.
+> **Status:** Disetujui (11 Desember 2026). Normatif untuk sistem ini. Dibangun 12 Desember 2026 (rencana Task 0–10, `docs/plans/s3-leasing-fase-1.md`); fase laptop (Task 11) lulus dengan syarat, disetujui pemilik 14 Desember 2026 (`docs/reports/s3-laptop-resilience.md`).
 > **Tanggal:** 11 Desember 2026
 > **Context induk:** `context/rules.md`
 
