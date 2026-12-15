@@ -176,7 +176,7 @@ Symptom: alert `hitl_backlog`.
 
 ### 4.5 SMTP is rejecting mail
 Symptom: `s1_notifications.status = 'failed'`, alert `notification_failure_rate`.
-- `failed` means transient; the worker retries with backoff.
+- `failed` means transient; the worker retries after 30 s, 1, 2, 5 and 10 minutes (§4.6).
 - `undeliverable` (550/551/553) means the address is wrong; fix the contact, then
   re-send manually:
 
@@ -185,10 +185,23 @@ UPDATE s1_notifications SET status = 'queued', error = NULL WHERE id = 's1ntf_..
 -- then touch the request so the notify step can run again
 ```
 
+#### An email bounced (alerts `s1_office_unreachable`, `s1_reporter_unreachable`)
+Gmail accepts an email to a mistyped address and returns it later. Since 15 December 2026 the
+poller reads that report and marks the email it is about `undeliverable` (ADR-0019); the
+request's timeline shows `email_bounced`.
+- `s1_office_unreachable` (critical): a coordinator did not get our email. Open the named
+  requests now, then correct `COORDINATOR_EMAILS`. It stays on for 24 hours.
+- `s1_reporter_unreachable` (warn): the tenant did not get our answer. Call them. It clears
+  once the request is assigned.
+- The poller log line `email.ingested` carries `bounce`: `recorded`, `already_recorded`,
+  `not_final` (the server is still trying; nothing changed) or `unmatched`. `bounce_detail`
+  says why an unmatched one was ignored; look for "Mail Delivery Subsystem" in the mailbox.
+
 ### 4.6 LLM provider is down
 Symptom: runs in `RETRY_SCHEDULED`, `workflow_steps.error_class = 'transient'`.
-- Nothing to do for the first retries: 30 s → 60 s → 120 s, three attempts.
-- After the third failure the run becomes `FAILED_TERMINAL` and a row lands in `dlq_items`.
+- Nothing to do for the first 18 minutes: retries after 30 s, 1, 2, 5 and 10 minutes
+  (`RETRY_DELAYS_MS`, ADR-0019). The same schedule covers a network outage.
+- After the fifth retry fails the run becomes `FAILED_TERMINAL` and a row lands in `dlq_items`.
 - Replay after recovery:
 
 ```bash
@@ -495,7 +508,7 @@ experiment again.
 
 | # | Break | How | Must hold |
 |---|---|---|---|
-| C1 | LLM down | stop the gateway, send 2 emails, wait 5 minutes, start it, replay the DLQ (§4.6) | retries, DLQ, a CRITICAL alert email, nothing lost |
+| C1 | LLM down | stop the gateway, send 2 emails, wait 25 minutes (the retries take about 18, plus the calls), start it, replay the DLQ (§4.6) | retries, DLQ, a CRITICAL alert email, nothing lost |
 | C2 | Worker stopped mid-run | Ctrl+C the session while a wave is arriving, start it again; once more by closing the terminal window instead (a hard stop) | runs resume; no step is repeated; no tenant gets a reply twice; no duplicate work order |
 | C3 | Database restart | `docker restart operator-platform-db` during a wave | poller and worker log errors, then carry on; nothing lost |
 | C4 | Database down for 5 minutes | `docker stop operator-platform-db`, wait 5 minutes, `docker start operator-platform-db` | as C3; email that arrived meanwhile is picked up afterwards |

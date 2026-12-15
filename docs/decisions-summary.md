@@ -217,3 +217,13 @@ The owner accepted these three records on 13 December 2026. The S4 code was star
 **Rejected.** Waiting for the milestone (not the owner's choice). Starting without a record. Letting the S4 session use the machine and the mailbox at once. Keeping Reply-To only. Rerouting replies by thread at the router, which would change S1. Linking bounces to sends in S4's first phase.
 
 **Cost.** Two laptop phases share one machine, one mailbox and one Gmail quota, so S4's database and mailbox work waits for S3. Platform code changes again before the S3 code is on `main`. The owner adds one alias to the operator mailbox and three or four to the simulator account. For a real client, each system still needs its own address.
+
+### ADR-0019 — Platform gaps closed before the VPS
+
+**Decision.** The worker retries a temporary failure after 30 seconds, then 1, 2, 5 and 10 minutes, about 18 minutes in all, before a person has to look. A bounce that says an email finally failed marks that exact email as undeliverable, shows it on the timeline of the request, lead, quote request or purchase order, and raises an alert. A missing read contract answers 503 instead of 500. Two S1 emergency keywords get one narrow exception each: "ASAP" in clearly English text, and an air conditioner that is the only thing leaking, which becomes urgent. Lock and key problems will use the category "other" once a new prompt has passed the evaluation twice. In S4, one undecided vendor message still holds every purchase order to that vendor in phase 1. The owner delegated these choices in writing on 15 December 2026 and has not reviewed them one by one.
+
+**Why.** The laptop phases showed that a ten-minute outage needed manual replays, and that a reply to a mistyped address looked delivered forever.
+
+**Rejected.** Retrying forever. Recognising bounces by their wording. Resending after a bounce. Replacing the two keywords with a list of phrases, which would miss the sentence nobody thought of. A new category for locks. Loosening the purchase-order guard before any real vendor data exists.
+
+**Cost.** A provider that is really down reaches the dead-letter queue and its alert about 15 minutes later. A forged bounce can mark one email as failed if the sender knows its random Message-ID and recipient; it can never send, cancel or change anything else. Bounces were tested with Gmail, Postfix and Exchange examples, not yet with a real one.

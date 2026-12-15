@@ -79,10 +79,10 @@ Pendukung: pemeriksaan alert pertama di `npm run session` menunggu 2 menit supay
 | Hal | Status | Usul |
 |---|---|---|
 | Email ganda bila worker mati mendadak tepat saat SMTP mengirim (±1 detik) | Diterima sementara | Kedua salinan memakai Message-ID yang sama. Perbaikan penuh: memeriksa folder Sent lewat IMAP sebelum mengirim ulang; ditunda sampai fase VPS |
-| Masalah kunci/pintu tidak punya kategori yang jelas (model memilih `structural`/`safety`, confidence rendah → antrean manusia) | **Keputusan pemilik** | Tambah panduan kategori di prompt (perlu eval ulang, ADR-0007) atau terima sebagai antrean manusia |
-| Kata kunci darurat "bocor" dan "asap" membuat "AC bocor" dan email berbahasa Inggris dengan "ASAP" menjadi `emergency` | **Keputusan pemilik** (`rules.md` §1.2: kata kunci hanya boleh dikurangi dengan persetujuan tertulis) | Persempit menjadi frasa ("bocor gas", "ada asap") atau terima eskalasi berlebih |
+| Masalah kunci/pintu tidak punya kategori yang jelas (model memilih `structural`/`safety`, confidence rendah → antrean manusia) | **Diputuskan 15 Des 2026, belum aktif** | Kategori `other` lewat satu kalimat di prompt `extract-v4` (ADR-0019 butir 6). Pipeline tetap `extract-v3` sampai eval lulus dua kali; sampai itu tetap ke antrean manusia |
+| Kata kunci darurat "bocor" dan "asap" membuat "AC bocor" dan email berbahasa Inggris dengan "ASAP" menjadi `emergency` | **Selesai 15 Des 2026** (ADR-0019 butir 5, pendelegasian tertulis pemilik) | Satu pengecualian sempit per kata: "ASAP" di teks yang jelas berbahasa Inggris tidak dihitung; AC yang bocor tanpa tanda bahaya menjadi minimal `urgent`. Semua kalimat lain tetap darurat. Tes: `domain/__tests__/urgency.test.ts` |
 | Gateway LLM tidak hidup lagi setelah laptop tidur (§6) | Khusus laptop | Di VPS gateway dijalankan sebagai layanan, atau API provider dipakai langsung (ADR-0007) |
-| Putus jaringan lebih dari ±3,5 menit memindahkan pengiriman yang sedang berjalan ke DLQ (C5); harus di-replay manual | Terbuka | Tambah langkah retry untuk kegagalan jaringan, misalnya 30 dtk, 1, 2, 5, 10 menit (±18 menit), sebelum fase VPS |
+| Putus jaringan lebih dari ±3,5 menit memindahkan pengiriman yang sedang berjalan ke DLQ (C5); harus di-replay manual | **Selesai 15 Des 2026** (ADR-0019 butir 1) | Jadwal sekarang 30 detik, 1, 2, 5, 10 menit (±18 menit), lalu DLQ. Tes: `orchestration/__tests__/retry-schedule.test.ts`. Belum diulang dengan internet yang benar-benar diputus |
 | Permintaan darurat yang ditolak atau digabung sebagai duplikat tanpa balasan tetap dihitung `emergency_unanswered` | Kecil | Sejak perbaikan 2, darurat yang menunggu sudah dibalas sebelum diputuskan, jadi kasus ini hanya untuk data lama |
 
 ## 6. Run kontinu (runbook §8.3)
@@ -99,8 +99,8 @@ Yang **belum** terbukti secara langsung di laptop dan pindah ke fase VPS: uptime
 
 **Keputusan: lulus dengan catatan.** Diusulkan 18 November, disetujui pemilik 19 November 2026. Volume tercapai (116 permintaan), semua 13 percobaan chaos dijalankan dan lolos setelah perbaikan, dan setiap kegagalan yang ditemukan sudah diperbaiki dan diuji ulang atau dicatat sebagai sisa risiko. Sepanjang hari: 0 permintaan hilang, 0 work order ganda, 0 run macet. Satu-satunya email ganda adalah tanda terima pada C2 (worker dibunuh tepat saat SMTP mengirim; sisa risiko §5). Catatannya:
 
-1. Dua keputusan kebijakan (§5: kategori kunci/pintu, kata kunci "bocor"/"asap") diambil sebelum pilot di VPS.
-2. Jadwal retry untuk putus jaringan diperpanjang sebelum fase VPS (§5, temuan C5).
+1. Dua keputusan kebijakan (§5: kategori kunci/pintu, kata kunci "bocor"/"asap") diambil sebelum pilot di VPS. *(15 Des 2026: diputuskan, ADR-0019; prompt kategori menunggu eval.)*
+2. Jadwal retry untuk putus jaringan diperpanjang sebelum fase VPS (§5, temuan C5). *(15 Des 2026: selesai, ADR-0019.)*
 3. Run kontinu 24 jam ke atas, kedaluwarsa antrean secara langsung, dan alert malam diulang di fase VPS (ADR-0009, riwayat 18 November malam).
 
 Milestone penuh S1 (T-F3) tetap setelah pilot simulasi teratur di VPS.

@@ -13,7 +13,7 @@ Seluruh aturan di `context/rules.md` berlaku penuh untuk sistem ini dan **tidak 
 ## 1. Aturan Keselamatan dan Urgensi
 
 1. **WAJIB** — urgensi `emergency` tidak boleh diturunkan oleh model, konfigurasi tenant, atau preferensi klien.
-2. **WAJIB** — daftar kata kunci darurat (§3 `design.md`) hanya dapat **ditambah** oleh klien, tidak dikurangi tanpa persetujuan tertulis.
+2. **WAJIB** — daftar kata kunci darurat (§3 `design.md`) hanya dapat **ditambah** oleh klien, tidak dikurangi tanpa persetujuan tertulis. Perubahan 15 Desember 2026: satu pengecualian sempit untuk `asap` dan satu untuk `bocor` (`design.md` §3, ADR-0019 butir 5).
 3. **WAJIB** — permintaan `emergency` memicu notifikasi ke coordinator dan property manager, bukan hanya ke coordinator.
 4. **DILARANG** — menunda notifikasi darurat demi menunggu triage, ekstraksi ulang, atau persetujuan.
 5. **DILARANG** — memberi saran perbaikan teknis kepada pelapor (misalnya "matikan sekring"). Sistem mencatat dan mengeskalasi, bukan memberi instruksi berbahaya.

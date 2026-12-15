@@ -110,13 +110,20 @@ Model mengusulkan; aturan yang memutuskan. Aturan hanya boleh **menaikkan**, tid
 | Risiko bahaya yang **belum** terjadi ("someone could fall", pegangan tangga longgar) | `urgent` |
 | Bahaya yang **sedang** terjadi (orang terluka, api, bau gas) | `emergency` |
 
-Aturan kata kunci tetap berlaku di atas batas ini dan hanya bisa menaikkan. Contoh: email yang memuat kata `leak` atau `bocor` (sebagai kata utuh) tetap menjadi `emergency` walaupun isinya hanya bocor kecil. Ini sama sifatnya dengan catatan `asap` di bawah, dan daftar kata kuncinya tidak diubah tanpa persetujuan tertulis.
+Aturan kata kunci tetap berlaku di atas batas ini dan hanya bisa menaikkan. Contoh: email yang memuat kata `leak` atau `bocor` (sebagai kata utuh) tetap menjadi `emergency` walaupun isinya hanya bocor kecil. Satu-satunya pengecualian ada di bawah, dan daftar kata kuncinya tidak diubah tanpa persetujuan tertulis.
 
 Definisi dan batas ini adalah kebijakan awal, bukan hasil data klien. Ditinjau bersama klien pilot pertama. Tiga label golden dataset diubah mengikuti batas ini (dataset versi 2, alasan di `label_note` tiap kasus).
 
 Kata kunci dicocokkan terhadap **subject dan isi email** (subject email pertama, subject email yang sedang diproses, dan seluruh isi yang terkumpul). Teks yang sama dipakai untuk memeriksa apakah properti/unit hasil ekstraksi benar-benar ditulis pelapor, jadi properti yang hanya disebut di subject tetap diterima.
 
-Catatan terbuka: `asap` adalah kata Indonesia untuk *smoke*, tetapi juga cocok dengan singkatan Inggris "ASAP" ("please fix ASAP"). Pada klien berbahasa Inggris ini bisa menaikkan permintaan biasa menjadi `emergency`. Daftar ini tidak diubah tanpa persetujuan tertulis (`rules.md` §1.2); keputusannya ada pada pemilik proyek.
+**Dua pengecualian sempit** (ADR-0019 butir 5, 15 Desember 2026; pemilik mendelegasikan pilihannya secara tertulis):
+
+| Kata | Tidak dihitung darurat bila | Hasil minimum |
+|---|---|---|
+| `asap` | Teksnya jelas bahasa Inggris, tanpa satu pun kata penanda bahasa Indonesia, dan setiap "asap" berarti *as soon as possible* ("please fix it ASAP") | mengikuti aturan lain dan usulan model |
+| `bocor` | Yang bocor hanya AC ("AC saya bocor"), tanpa tanda bahaya: listrik, kabel, percikan, air menggenang atau mengalir, plafon, pipa, atap | `urgent` |
+
+Bila ragu, kata itu tetap darurat. Model tetap boleh menaikkan ke `emergency`. Pengecualian hanya berlaku untuk daftar bawaan, bukan untuk kata yang ditambahkan klien sendiri. Kata `leak` dan `smoke` tidak punya pengecualian.
 
 Kata kunci dicocokkan pada teks asli **dan** teks ternormalisasi, tanpa membedakan huruf besar/kecil. Daftar kata kunci disimpan di konfigurasi tenant agar bisa ditambah tanpa mengubah kode.
 
@@ -204,10 +211,11 @@ Jika penulisan PMS gagal: work order lokal tetap sah (sumber kebenaran), kegagal
 |---|---|---|
 | Intake | Signature salah | Tolak dengan 401, catat, jangan buat run |
 | Intake | Duplikat `external_id` | Kembalikan 200 tanpa membuat run baru |
-| Ekstraksi | LLM timeout / 5xx | Retry `transient` (maks 3), lalu `RETRY_SCHEDULED` |
+| Ekstraksi | LLM timeout / 5xx | `RETRY_SCHEDULED`: 30 detik, 1, 2, 5, 10 menit, lalu DLQ (ADR-0019) |
 | Ekstraksi | Output tidak valid skema | Satu percobaan perbaikan, lalu HITL `low_confidence` |
 | Pencocokan properti | Master properti kosong | Hentikan alur, alert, jangan tebak |
 | Notifikasi | Provider menolak (nomor tidak valid) | Catat `undeliverable`, jangan retry tanpa batas |
+| Notifikasi | Email memantul setelah diterima server | Baris yang sama menjadi `undeliverable`, linimasa mencatat `email_bounced`, alert `s1_office_unreachable` atau `s1_reporter_unreachable` (ADR-0019) |
 | Work order | PMS 4xx | Simpan lokal, catat, lanjut (bukan kegagalan total) |
 | Work order | PMS 5xx | Retry `transient`, lalu DLQ |
 

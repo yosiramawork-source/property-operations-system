@@ -73,7 +73,8 @@ Deliberately not used yet: Trigger.dev, Inngest, Temporal (see [ADR-0004](adr/00
 
 - Inbound email adapter (IMAP polling, fixture source for tests), MIME normalization, filters for self-sent, auto-reply, bounce, bulk, and oversize messages, and a router that hands each message to the system owning its recipient address, so one mailbox can serve several systems ([ADR-0011](adr/0011-platform-dua-sistem.md))
 - Extraction schema with grounding checks, deterministic urgency rules, property matching, duplicate detection, triage gate, status transitions, notification templates
-- Durable run engine: `FOR UPDATE SKIP LOCKED` claiming, step memoization, retry with jitter, dead-letter queue
+- Durable run engine: `FOR UPDATE SKIP LOCKED` claiming, step memoization, retries for about 18 minutes with jitter, dead-letter queue
+- Bounces are matched to the email that bounced and shown on its timeline, with an alert ([ADR-0019](adr/0019-celah-platform-sebelum-vps.md))
 - HITL queue with 24-hour expiry, decision resolution, audit trail
 - Internal JSON API for coordinators: list, detail, assign, close, HITL decisions, KPI
 - Per-operator tokens with roles, hashed at rest, plus per-token rate limiting

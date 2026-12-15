@@ -304,6 +304,7 @@ Arti satu impor yang diterapkan: **berkas itu adalah daftar lengkap unit yang te
 | Lead | Indeks unik menolak (dua worker, orang sama) | Baca ulang, gabung ke lead pemenang; bukan error |
 | Balasan | SMTP timeout atau 5xx | Retry `transient`; baris yang sudah dipesan mencegah kiriman ganda |
 | Balasan | Penerima ditolak (550/551/553) | `undeliverable`, tanpa retry; lead tetap ada dan staf melihatnya |
+| Balasan | Email memantul setelah diterima server | Baris balasan menjadi `undeliverable`, linimasa lead mencatat `notification_skipped: bounced`, alert `s3_reply_undelivered` (ADR-0019) |
 | Balasan | Worker mati sebelum SMTP menerima | Retry memakai baris yang sama; satu kiriman |
 | Konfigurasi | Kunci wajib kosong atau tidak valid | Alert `s3_config_invalid` (critical); langkah yang membutuhkannya gagal `permanent` |
 
@@ -314,6 +315,7 @@ Arti satu impor yang diterapkan: **berkas itu adalah daftar lengkap unit yang te
 | Alert | Kondisi | Tingkat |
 |---|---|---|
 | `s3_lead_uncontacted` | Ada lead `new` yang dibuat lebih dari `contact_alert_hours` (4) lalu | warning |
+| `s3_reply_undelivered` | Ada lead `new` yang semua balasannya `undeliverable` (ditolak atau memantul, ADR-0019) | warning |
 | `s3_review_backlog` | Tugas S3 terbuka tertua lebih dari `review_alert_hours` (4) | warning |
 | `s3_listings_stale` | S3 aktif tanpa impor yang diterapkan, impor terakhir lebih tua dari `listing_stale_days`, atau tidak ada unit `listed` | warning |
 | `s3_contract_broken` | Kolom view `s1_property_lookup_v1` hilang atau berubah tipe | critical |

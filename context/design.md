@@ -151,11 +151,11 @@ Aturan:
 
 | Kelas | Contoh | Perlakuan | Retry |
 |---|---|---|---|
-| `TRANSIENT` | timeout, 429, 5xx, koneksi putus | Retry dengan exponential backoff + jitter | Ya, maksimum sesuai `limits.maxRetries` |
+| `TRANSIENT` | timeout, 429, 5xx, koneksi putus | Retry setelah 30 detik, 1, 2, 5, lalu 10 menit, masing-masing ±20% (`RETRY_DELAYS_MS`, ADR-0019) | Ya, maksimum sesuai `limits.maxRetries` (bawaan 5) |
 | `AUTH` | token kedaluwarsa, scope kurang | Refresh token sekali; jika gagal → alert | Terbatas |
 | `VALIDATION` | skema tidak cocok, field wajib kosong | Kembalikan ke `NEEDS_HUMAN` | Tidak otomatis |
 | `BUSINESS_RULE` | melewati ambang nilai, duplikat terdeteksi | `NEEDS_HUMAN` atau `REJECTED` | Tidak |
-| `PERMANENT` | 400/422 dari provider, data tidak dapat diperbaiki | DLQ, `FAILED_TERMINAL` | Manual |
+| `PERMANENT` | 400/422 dari provider, data tidak dapat diperbaiki, kontrak baca sistem lain rusak (`ContractBrokenError`; di HTTP 503 `contract_broken`, ADR-0019) | DLQ, `FAILED_TERMINAL` | Manual |
 
 Aturan: error tidak boleh ditelan. Setiap `catch` wajib mencatat kelas error, konteks, dan langkah tempat kegagalan terjadi.
 

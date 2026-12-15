@@ -116,12 +116,12 @@ Pemilik mengirim satu invoice yang ditulis di badan email dari Gmail pribadinya 
 
 Catatan yang harus selesai sebelum atau di fase VPS:
 
-1. **Filter Spam mailbox invoice** (temuan no. 6) untuk klien nyata, di checklist go-live S2.
+1. **Filter Spam mailbox invoice** (temuan no. 6) untuk klien nyata, di checklist go-live S2. *(15 Des 2026: checklist ditulis, `docs/runbooks/s2-go-live-checklist.md` baris A2; pengerjaannya di server.)*
 2. **Run 24 jam ke atas, kedaluwarsa tugas S2 7 hari secara langsung, dan alert malam hari** di fase VPS (ADR-0009 riwayat 19 November).
 3. **Jalur LLM di dalam container dan syarat layanan provider** (ADR-0007), di gladi VPS terakhir.
 4. **Urutan tanggal tenant (`date_order`)** disepakati dengan klien pertama: tanggal `05/11/2026` vendor Australia dibaca 11 Mei oleh tenant `MDY` (tertahan oleh cek tanggal, tidak cocok diam-diam).
 5. **Batas laju penyedia LLM**: lima kali 429 dalam gelombang 25–30 invoice; tertangani retry, tetapi perlu dipantau saat volume nyata.
 
-Di luar ruang lingkup S2, dicatat sebagai tindak lanjut: `npm audit` melaporkan satu kerentanan tinggi pada `nodemailer` (sudah ada sebelum S2).
+Di luar ruang lingkup S2, dicatat sebagai tindak lanjut: `npm audit` melaporkan satu kerentanan tinggi pada `nodemailer` (sudah ada sebelum S2). *(15 Des 2026: selesai. `nodemailer` 10, `mailparser` 3.15, `npm audit` 0 temuan.)*
 
 **Disetujui pemilik 20 November 2026: lulus dengan catatan.** Catatan di atas dibawa ke fase berikutnya; tidak ada yang menghalangi sistem berikutnya dimulai (ADR-0006, ADR-0009).

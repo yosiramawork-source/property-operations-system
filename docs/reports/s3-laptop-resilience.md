@@ -116,13 +116,13 @@ Waktu proses menyala bersama, termasuk sesi chaos: 13:10–14:30 dan 21:14–22:
 |---|---|---|---|
 | 1 | Balasan yang ditolak server email (`undeliverable`) tidak muncul di linimasa lead; hanya terlihat di tabel balasan (AC-12) | S3-C3c | Diperbaiki (`4e519a9`), tes regresi, percobaan diulang |
 | 2 | Worker yang mati tepat setelah balasan tercatat `sent` meninggalkan lead tanpa `first_response_at` dan tanpa baris `notified`, untuk selamanya | Membaca jalur kode S3-C2 | Diperbaiki (`4e519a9`): dilengkapi saat run dilanjutkan, sekali saja. Tes regresi |
-| 3 | Pantulan email (*bounce*) tidak dikaitkan dengan balasan. Balasan ke alamat yang salah ketik tetap tercatat `sent` | S3-C3d | **Belum diubah.** Berlaku juga untuk S1. Dampaknya dibatasi oleh alert lead yang belum dihubungi dan nomor telepon di lead. Usul: pekerjaan platform sebelum pengguna nyata |
+| 3 | Pantulan email (*bounce*) tidak dikaitkan dengan balasan. Balasan ke alamat yang salah ketik tetap tercatat `sent` | S3-C3d | **Selesai 15 Des 2026** (ADR-0019 butir 2), untuk S1, S3, dan S4: pantulan gagal permanen menandai balasan `undeliverable`, tampil di linimasa, dan memunculkan alert `s3_reply_undelivered`. Diuji dengan contoh pantulan Gmail, Postfix, dan Exchange; belum dengan pantulan sungguhan (checklist go-live S3, A4) |
 | 4 | Satu koneksi SMTP yang putus menghentikan seluruh gelombang simulator | Gelombang 3 | Simulator mencoba ulang dengan Message-ID yang sama (`e931d80`) |
 | 5 | Pertanyaan pendek tentang parkir masuk antrean (`low_kind_confidence`, keyakinan 0,7 < 0,8), dua dari dua kali | Gelombang 1 dan 2 | Belum diubah. Kalimatnya memang bisa datang dari penyewa lama, dan salahnya ke arah aman (manusia membaca). Ditinjau dengan email nyata (design §16 D1) |
 | 6 | `restore-check.sh` tidak membandingkan tabel S3. Kesalahan yang sama terjadi di S2 | Gladi VPS | Tabel sistem sekarang dibaca dari skema (`e931d80`), bukan dari daftar tulisan tangan |
-| 7 | Message-ID email alert memuat alamat penerima alert, sehingga sebagian alamat itu lolos dari penyamaran di log poller | Run kontinu | Belum diubah: kode platform, bukan S3. Yang bocor adalah alamat operator, bukan calon penyewa |
+| 7 | Message-ID email alert memuat alamat penerima alert, sehingga sebagian alamat itu lolos dari penyamaran di log poller | Run kontinu | **Selesai 15 Des 2026:** Message-ID alert memakai nomor urut, bukan alamat penerima. Tes regresi |
 | 8 | `hitl_expired` critical menyala terus dari 81 tugas S1 dan S2 lama di tenant uji | Run kontinu | Data uji. Bisa dibuka ulang atau ditutup dengan `npm run hitl` |
-| 9 | Di linimasa lead, `review_opened` menulis kategori antrean platform (`rule_conflict`, `low_confidence`), bukan alasan S3. Contoh: laporan kerusakan salah alamat tercatat `rule_conflict`. Alasan aslinya ada di hasil cek dan di `review_reasons` inquiry, tetapi operator yang hanya membaca linimasa bisa bingung | Tinjauan 20 kasus (AC-12) | Belum diubah. Usul: linimasa memuat alasan S3. Syarat no. 5 di §10 |
+| 9 | Di linimasa lead, `review_opened` menulis kategori antrean platform (`rule_conflict`, `low_confidence`), bukan alasan S3. Contoh: laporan kerusakan salah alamat tercatat `rule_conflict`. Alasan aslinya ada di hasil cek dan di `review_reasons` inquiry, tetapi operator yang hanya membaca linimasa bisa bingung | Tinjauan 20 kasus (AC-12) | **Selesai 15 Des 2026:** linimasa memuat alasan S3, juga untuk baris lama. Tes regresi |
 
 ## 8. Yang belum terbukti di laptop
 
@@ -159,10 +159,10 @@ Waktu proses menyala bersama, termasuk sesi chaos: 13:10–14:30 dan 21:14–22:
 Syarat yang harus selesai sebelum atau di fase VPS:
 
 1. **Run 24 jam ke atas, kedaluwarsa antrean S3 (24 jam) secara langsung, dan alert malam hari** di fase VPS (ADR-0009 riwayat 13 Desember). Belum ada sistem yang menjalani run 24 jam, jadi run VPS harus membuktikannya untuk S1, S2, dan S3 sekaligus.
-2. **Pantulan email dikaitkan dengan balasan** sebelum ada pengguna nyata (§7 no. 3, berlaku juga untuk S1). Ini pekerjaan platform.
-3. **Message-ID email alert tanpa alamat penerima** (§7 no. 7, platform).
+2. **Pantulan email dikaitkan dengan balasan** sebelum ada pengguna nyata (§7 no. 3, berlaku juga untuk S1). Ini pekerjaan platform. *(15 Des 2026: selesai, ADR-0019; satu uji dengan pantulan sungguhan tersisa.)*
+3. **Message-ID email alert tanpa alamat penerima** (§7 no. 7, platform). *(15 Des 2026: selesai.)*
 4. **Klien nyata memakai alamat email terpisah per sistem**, bukan alamat plus, supaya balasan calon penyewa tidak masuk S1 (S3-C12, §8).
-5. **AC-12 diselesaikan di fase VPS:** pemilik menjelaskan 17 kasus lagi (atau 20 kasus baru) dari halaman `/ui/leads`, dan linimasa memuat alasan antrean S3 (§7 no. 9).
+5. **AC-12 diselesaikan di fase VPS:** pemilik menjelaskan 17 kasus lagi (atau 20 kasus baru) dari halaman `/ui/leads`, dan linimasa memuat alasan antrean S3 (§7 no. 9; *bagian linimasa selesai 15 Des 2026*).
 6. **Aturan perlakuan setara ditinjau terhadap hukum negara klien** sebelum data nyata masuk (rules §2, PRD Q7). Ambang keyakinan untuk pertanyaan pendek seperti parkir ditinjau dengan email nyata (§7 no. 5).
 
 **Disetujui pemilik 14 Desember 2026: lulus dengan syarat** (jawaban "Lulus dengan syarat" di sesi S3). Syarat di atas dibawa ke fase berikutnya; tidak ada yang menghalangi S4 dimulai (ADR-0013).

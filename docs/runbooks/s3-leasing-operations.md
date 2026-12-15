@@ -71,18 +71,18 @@ Tinjau sebaran ini setiap 25 email selama fase laptop (rules §6.5). Bila `none`
 | Gejala / alert | Penyebab | Tindakan |
 |---|---|---|
 | `s3_listings_stale` (warn) | Belum ada impor, impor terakhir lebih dari 7 hari, atau tidak ada unit `listed` | Impor ulang CSV (§1), walaupun isinya sama |
-| `s3_contract_broken` (critical) | View `s1_property_lookup_v1` hilang atau kolomnya berubah | Jangan diakali. Kembalikan view (migrasi 014) atau buat `_v2` dan pindahkan S3. Run yang gagal ada di DLQ: `npm run dlq -- replay all` setelah pulih |
+| `s3_contract_broken` (critical), atau halaman menjawab 503 `contract_broken` | View `s1_property_lookup_v1` hilang atau kolomnya berubah | Jangan diakali. Kembalikan view (migrasi 014) atau buat `_v2` dan pindahkan S3. Run yang gagal ada di DLQ: `npm run dlq -- replay all` setelah pulih |
 | `s3_config_invalid` (critical) | Kunci wajib kosong (`maintenance_redirect_address`, `emergency_phone`) atau nilai tidak valid | Perbaiki `tenant_systems.config` sebagai perubahan bertanggal (rules §6.3) |
 | `s3_lead_uncontacted` (warn) | Lead `new` lebih dari 4 jam belum dihubungi | Hubungi, lalu ubah status di `/ui/leads` |
 | `s3_review_backlog` (warn) | Email S3 tertua di antrean lebih dari 4 jam | Kerjakan antrean. Setelah 24 jam tugas kedaluwarsa: `npm run hitl -- expired`, lalu `npm run hitl -- reopen <run_id> --actor "<nama>"` |
-| LLM mati | Gateway laptop belum dinyalakan, atau provider menolak | Run `RETRY_SCHEDULED` lalu DLQ. Belum ada balasan yang terkirim. Nyalakan gateway, lalu `npm run dlq -- replay all` |
+| LLM mati | Gateway laptop belum dinyalakan, atau provider menolak | Run `RETRY_SCHEDULED` selama ±18 menit (30 detik, 1, 2, 5, 10 menit), lalu DLQ. Belum ada balasan yang terkirim. Nyalakan gateway, lalu `npm run dlq -- replay all` |
 | SMTP mati | Gmail menolak, atau koneksi putus | Balasan di-retry pada baris yang sama, tanpa kiriman ganda. Alamat yang ditolak permanen menjadi `undeliverable` tanpa retry; lead tetap ada |
 | Antrean menumpuk | Banyak email `needs_review` | Lihat alasan terbanyak (§3). Bila `low_kind_confidence` dominan, tinjau ambang `kind_confidence_min` |
 | Impor ditolak penjaga | Tidak ada baris valid, atau lebih dari separuh unit akan menjadi `unlisted` | Periksa berkasnya. Bila memang benar, ulangi dengan `--allow-mass-unlist` |
 | Email leasing tidak muncul | Masuk Spam, alamat tujuan bukan `+leasing`, pengirim tidak di allowlist | Seperti S2 (runbook S2 §4): cek Spam, tandai "Not spam" dan "belum dibaca", lalu lihat log poller `email.ingested` |
 | Balasan calon penyewa masuk S1 | Program email calon penyewa mengabaikan Reply-To | Batas yang diketahui (katalog #12): S1 akan bertanya balik tentang lokasi kerusakan. Tutup permintaan S1-nya, hubungi calon penyewa, dan catat frekuensinya |
-| Balasan `undeliverable` di halaman lead | Server email menolak alamat itu (550/551/553) | Linimasa lead mencatat `notification_skipped: undeliverable`. Hubungi lewat telepon |
-| Balasan `sent`, tetapi calon penyewa tidak pernah menerima | Alamat salah ketik: Gmail menerima dulu, lalu memantulkan. Pantulan tidak dikaitkan dengan lead (laporan ketahanan §7 no. 3) | Cari "Mail Delivery Subsystem" di mailbox. Hubungi lewat telepon |
+| `s3_reply_undelivered` (warn), atau balasan `undeliverable` di halaman lead | Server email menolak alamat itu (550/551/553), atau emailnya memantul belakangan karena alamatnya salah ketik | Linimasa lead mencatat `notification_skipped: undeliverable` atau `bounced`. Hubungi lewat telepon; alert padam setelah status lead diubah |
+| Balasan `sent`, tetapi calon penyewa tidak pernah menerima | Masuk Spam di sisi mereka, atau pantulannya tidak memakai laporan baku sehingga tidak dikenali (ADR-0019) | Cari di log poller `bounce: unmatched` beserta `bounce_detail`, dan "Mail Delivery Subsystem" di mailbox. Hubungi lewat telepon |
 
 ## 5. Katalog chaos S3 (fase laptop, ADR-0009)
 

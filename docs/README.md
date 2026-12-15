@@ -24,6 +24,7 @@ Entry point for anyone reading this repository — recruiter, reviewer, or futur
 | Full decision records (Indonesian) | [`adr/`](adr/) |
 | What was actually built, with evidence and gaps | [`reports/s1-email-fase-1a.md`](reports/s1-email-fase-1a.md) |
 | How to operate and recover it | [`runbooks/s1-email-operations.md`](runbooks/s1-email-operations.md) |
+| What must be proven on the server before real use | [S1](runbooks/s1-go-live-checklist.md), [S2](runbooks/s2-go-live-checklist.md), [S3](runbooks/s3-go-live-checklist.md), [S4](runbooks/s4-go-live-checklist.md) |
 | How work is done in this repo | [`working-agreements.md`](working-agreements.md) |
 | The detailed specification of S1 (Indonesian) | [`../systems/s1-maintenance/context/`](../systems/s1-maintenance/context/) |
 | The specification of S2, invoice matching (Indonesian; built, laptop resilience phase passed with conditions, approved 20 Nov 2026) | [`../systems/s2-invoices/context/`](../systems/s2-invoices/context/) |
