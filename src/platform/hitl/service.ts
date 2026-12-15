@@ -137,9 +137,11 @@ async function decideTaskWithin(
     throw new Error('hitl task expired');
   }
 
+  // The decision starts the run's retries afresh. `attempt` counts claims, so
+  // without this a run that waited for a person had used up part of them.
   const resumed = await db.query<{ id: string }>(
     `UPDATE workflow_runs
-        SET status = 'READY', resume_at = NULL, updated_at = now()
+        SET status = 'READY', resume_at = NULL, attempt = 0, updated_at = now()
       WHERE id = $1 AND status = 'NEEDS_HUMAN'
       RETURNING id`,
     [row.run_id],

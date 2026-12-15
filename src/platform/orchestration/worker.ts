@@ -1,6 +1,7 @@
 import { classifyError, errorMessage } from '../../shared/errors.ts';
 import { newId } from '../../shared/ids.ts';
 import { expireOverdue, openTask } from '../hitl/service.ts';
+import { log } from '../observability/logger.ts';
 import { beat, workerIdentity } from './heartbeat.ts';
 import type { Db } from '../state/db.ts';
 import { getTenantContext } from '../tenancy/tenant-context.ts';
@@ -43,9 +44,25 @@ async function auditTransition(
   );
 }
 
+/**
+ * The pipeline's own expiry for a human task. A configuration that cannot be
+ * read is its own alert; here it only means the 24-hour default, because the
+ * run must reach a person either way.
+ */
+async function reviewExpiryHours(deps: WorkerDeps, run: RunRow, pipeline: Pipeline): Promise<number | undefined> {
+  if (!pipeline.reviewExpiryHours) return undefined;
+  try {
+    return await pipeline.reviewExpiryHours(deps.db, run.tenant_id);
+  } catch (error) {
+    log('warn', 'hitl.expiry_default_used', { run_id: run.id, system_key: run.system_key, error: errorMessage(error) });
+    return undefined;
+  }
+}
+
 async function parkForHuman(
   deps: WorkerDeps,
   run: RunRow,
+  pipeline: Pipeline,
   stepName: string,
   reason: string,
   summary: string,
@@ -58,6 +75,7 @@ async function parkForHuman(
     reason,
     summary,
     proposed,
+    expiresInHours: await reviewExpiryHours(deps, run, pipeline),
   });
   await transitionRun(deps.db, run.id, 'EXECUTING', 'NEEDS_HUMAN');
   await auditTransition(deps.db, run, 'EXECUTING', 'NEEDS_HUMAN', { reason });
@@ -145,7 +163,7 @@ async function processRun(deps: WorkerDeps, run: RunRow, pipelines: Pipeline[]):
         continue;
       }
       if (outcome.kind === 'wait_human') {
-        await parkForHuman(deps, run, step.name, outcome.reason, outcome.summary, outcome.proposed);
+        await parkForHuman(deps, run, pipeline, step.name, outcome.reason, outcome.summary, outcome.proposed);
         return { runId: run.id, status: 'NEEDS_HUMAN', stepsRun };
       }
       if (outcome.kind === 'reject') {
@@ -183,6 +201,7 @@ async function processRun(deps: WorkerDeps, run: RunRow, pipelines: Pipeline[]):
         await parkForHuman(
           deps,
           run,
+          pipeline,
           step.name,
           errorClass === 'validation' ? 'low_confidence' : 'rule_conflict',
           `${step.name}: ${message}`,

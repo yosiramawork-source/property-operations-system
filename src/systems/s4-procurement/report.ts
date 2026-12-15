@@ -1,6 +1,5 @@
-import { unlink } from 'node:fs/promises';
-import path from 'node:path';
 import type { Db } from '../../platform/state/db.ts';
+import { removeStoredFile } from '../../platform/storage/remove.ts';
 import { formatMoney } from './domain/templates.ts';
 import { parseS4Config } from './domain/config.ts';
 import { S4_MESSAGE_EVENT, S4_SYSTEM_KEY } from './system-key.ts';
@@ -241,7 +240,6 @@ export async function applyS4Retention(db: Db, input: { apply: boolean; attachme
   const now = input.now ?? new Date();
   const result: S4RetentionResult = { messagesCleared: 0, documentsCleared: 0, filesDeleted: 0, filesKeptShared: 0, extractionsCleared: 0 };
   const tenants = await db.query<{ tenant_id: string; config: unknown }>('SELECT tenant_id, config FROM tenant_systems WHERE system_key = $1', [S4_SYSTEM_KEY]);
-  const root = path.resolve(input.attachmentDir);
   for (const tenant of tenants) {
     let days: number;
     try {
@@ -282,31 +280,10 @@ export async function applyS4Retention(db: Db, input: { apply: boolean; attachme
     for (const document of documents) {
       await db.query('UPDATE s4_message_documents SET storage_path = NULL, extracted_text = NULL WHERE tenant_id = $1 AND id = $2', [tenant.tenant_id, document.id]);
       if (!document.storage_path) continue;
-      const target = path.resolve(document.storage_path);
-      // Never follow a reference outside the storage root, whatever the row says.
-      if (!target.startsWith(root + path.sep)) continue;
-      if (await stillUsed(db, path.basename(target), target)) {
-        result.filesKeptShared += 1;
-        continue;
-      }
-      try {
-        await unlink(target);
-        result.filesDeleted += 1;
-      } catch {
-        // Already gone is a success for retention purposes.
-      }
+      const removed = await removeStoredFile(db, { attachmentDir: input.attachmentDir, storageRef: document.storage_path });
+      if (removed === 'deleted') result.filesDeleted += 1;
+      if (removed === 'shared') result.filesKeptShared += 1;
     }
   }
   return result;
-}
-
-/** Whether any row in S1, S2 or S4 still points to this stored file. */
-async function stillUsed(db: Db, basename: string, target: string): Promise<boolean> {
-  const rows = await db.query<{ ref: string }>(
-    `SELECT storage_path AS ref FROM s4_message_documents WHERE storage_path IS NOT NULL AND right(storage_path, length($1)) = $1
-     UNION ALL SELECT storage_ref FROM s2_invoice_documents WHERE storage_ref IS NOT NULL AND right(storage_ref, length($1)) = $1
-     UNION ALL SELECT storage_ref FROM s1_attachments WHERE right(storage_ref, length($1)) = $1`,
-    [basename],
-  );
-  return rows.some((row) => path.resolve(row.ref) === target);
 }

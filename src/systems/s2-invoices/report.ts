@@ -1,6 +1,5 @@
-import { unlink } from 'node:fs/promises';
-import path from 'node:path';
 import type { Db } from '../../platform/state/db.ts';
+import { removeStoredFile } from '../../platform/storage/remove.ts';
 import { parseS2Config } from './domain/config.ts';
 import { exponentOf, formatMinor } from '../../shared/money.ts';
 import { S2_SYSTEM_KEY } from './system-key.ts';
@@ -112,24 +111,23 @@ export function renderS2Weekly(n: S2WeeklyNumbers): string {
   ].join('\n');
 }
 
-export type S2RetentionResult = { documentsCleared: number; filesDeleted: number };
+export type S2RetentionResult = { documentsCleared: number; filesDeleted: number; filesKeptShared: number };
 
 /**
  * Schema §13: after `document_retention_days` the PDF file and the text read
  * from it are removed; the invoice, its checks, its match and its timeline stay.
- * Dry run unless `apply`.
+ * A file that S1 or S4 still points to stays too. Dry run unless `apply`.
  */
 export async function applyS2Retention(
   db: Db,
   input: { apply: boolean; attachmentDir: string; now?: Date },
 ): Promise<S2RetentionResult> {
   const now = input.now ?? new Date();
-  const result: S2RetentionResult = { documentsCleared: 0, filesDeleted: 0 };
+  const result: S2RetentionResult = { documentsCleared: 0, filesDeleted: 0, filesKeptShared: 0 };
   const tenants = await db.query<{ tenant_id: string; config: unknown }>(
     `SELECT tenant_id, config FROM tenant_systems WHERE system_key = $1`,
     [S2_SYSTEM_KEY],
   );
-  const root = path.resolve(input.attachmentDir);
   for (const tenant of tenants) {
     const days = parseS2Config(tenant.config).documentRetentionDays;
     const cutoff = new Date(now.getTime() - days * 86_400_000);
@@ -141,22 +139,14 @@ export async function applyS2Retention(
     result.documentsCleared += documents.length;
     if (!input.apply) continue;
     for (const document of documents) {
-      if (document.storage_ref) {
-        const target = path.resolve(document.storage_ref);
-        // Never follow a reference outside the storage root, whatever the row says.
-        if (target.startsWith(root)) {
-          try {
-            await unlink(target);
-            result.filesDeleted += 1;
-          } catch {
-            // Already gone is a success for retention purposes.
-          }
-        }
-      }
       await db.query('UPDATE s2_invoice_documents SET storage_ref = NULL, extracted_text = NULL WHERE tenant_id = $1 AND id = $2', [
         tenant.tenant_id,
         document.id,
       ]);
+      if (!document.storage_ref) continue;
+      const removed = await removeStoredFile(db, { attachmentDir: input.attachmentDir, storageRef: document.storage_ref });
+      if (removed === 'deleted') result.filesDeleted += 1;
+      if (removed === 'shared') result.filesKeptShared += 1;
     }
   }
   return result;

@@ -3,6 +3,7 @@ import type { Response } from 'express';
 import type { AuthContext } from '../../../platform/http/auth.ts';
 import { formatTime, html, page, sendHtml, type SafeHtml } from '../../../platform/http/html.ts';
 import { authOf, type ServerDeps } from '../../../platform/http/server.ts';
+import { timelineReason } from '../../../platform/http/timeline.ts';
 import { expireOverdue } from '../../../platform/hitl/service.ts';
 import { loadS2Config } from '../domain/config.ts';
 import { REJECT_REASON_CODES } from '../domain/decision.ts';
@@ -134,8 +135,8 @@ async function renderDetail(
         ORDER BY created_at, check_key`,
       [tenantId, invoiceId],
     ),
-    deps.db.query<{ event_type: string; actor_type: string; actor_id: string | null; reason: string | null; created_at: Date }>(
-      'SELECT event_type, actor_type, actor_id, reason, created_at FROM s2_invoice_events WHERE tenant_id = $1 AND invoice_id = $2 ORDER BY created_at',
+    deps.db.query<{ event_type: string; actor_type: string; actor_id: string | null; reason: string | null; payload: { reasons?: string[] } | null; created_at: Date }>(
+      'SELECT event_type, actor_type, actor_id, reason, payload, created_at FROM s2_invoice_events WHERE tenant_id = $1 AND invoice_id = $2 ORDER BY created_at',
       [tenantId, invoiceId],
     ),
     deps.db.query<{ mr_reference: string; matched_by: string; decided_by: string | null; status: string; overridden_checks: string[]; wo_snapshot: { property_label?: string; unit_reference?: string; assignee_ref?: string } }>(
@@ -249,7 +250,7 @@ ${takeBack}
 <section>
   <h2>Timeline</h2>
   <table><tr><th>When</th><th>What</th><th>Who</th><th>Reason</th></tr>
-  ${timeline.map((t) => html`<tr><td>${formatTime(t.created_at)}</td><td>${t.event_type}</td><td>${t.actor_type}${t.actor_id ? ` (${t.actor_id})` : ''}</td><td>${t.reason ?? ''}</td></tr>`)}</table>
+  ${timeline.map((t) => html`<tr><td>${formatTime(t.created_at)}</td><td>${t.event_type}</td><td>${t.actor_type}${t.actor_id ? ` (${t.actor_id})` : ''}</td><td>${timelineReason(t)}</td></tr>`)}</table>
 </section>`;
   sendHtml(response, outcome.status ?? 200, page({
     title: `Invoice ${invoice.invoice_number ?? invoice.id}`,

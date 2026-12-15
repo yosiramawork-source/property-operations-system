@@ -1,5 +1,4 @@
-import { unlink } from 'node:fs/promises';
-import path from 'node:path';
+import { removeStoredFile } from '../storage/remove.ts';
 import type { Db } from './db.ts';
 
 export type RetentionOptions = {
@@ -18,6 +17,8 @@ export type RetentionResult = {
   eventsCleared: number;
   attachmentsDeleted: number;
   filesDeleted: number;
+  /** Files another row still points to (the same PDF in S2 or S4, or in a newer request). */
+  filesKeptShared: number;
 };
 
 /**
@@ -38,6 +39,7 @@ export async function applyRetention(db: Db, options: RetentionOptions): Promise
     eventsCleared: 0,
     attachmentsDeleted: 0,
     filesDeleted: 0,
+    filesKeptShared: 0,
   };
 
   if (options.apply) {
@@ -68,28 +70,14 @@ export async function applyRetention(db: Db, options: RetentionOptions): Promise
   result.attachmentsDeleted = attachments.length;
   if (!options.apply) return result;
 
-  for (const attachment of attachments) {
-    const target = path.resolve(attachment.storage_ref);
-    const root = path.resolve(options.attachmentDir);
-    if (!target.startsWith(root)) {
-      // Never follow a reference outside the storage root, whatever the row says.
-      continue;
-    }
-    try {
-      await unlink(target);
-      result.filesDeleted += 1;
-    } catch {
-      // Already gone is a success for retention purposes.
-    }
-  }
-
+  // Rows first: a file goes only when no row anywhere points to it any more.
   if (attachments.length > 0) {
-    await db.query(
-      `DELETE FROM s1_attachments a
-        USING s1_requests r
-        WHERE a.request_id = r.id AND r.opened_at < $1`,
-      [attachmentCutoff],
-    );
+    await db.query('DELETE FROM s1_attachments WHERE id = ANY($1)', [attachments.map((attachment) => attachment.id)]);
+  }
+  for (const attachment of attachments) {
+    const removed = await removeStoredFile(db, { attachmentDir: options.attachmentDir, storageRef: attachment.storage_ref });
+    if (removed === 'deleted') result.filesDeleted += 1;
+    if (removed === 'shared') result.filesKeptShared += 1;
   }
 
   return result;

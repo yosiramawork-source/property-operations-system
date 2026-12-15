@@ -6,14 +6,16 @@ import * as v3 from '../../prompts/extract-v3.ts';
 import * as v4 from '../../prompts/extract-v4.ts';
 import { decideUrgency } from '../urgency.ts';
 
-test('prompt extract-v4: exactly one line more than v3, and the pipeline still runs v3 until the evaluation passes (ADR-0007)', async () => {
+test('prompt extract-v4: exactly one line more than v3, and it is the version the pipeline and the evaluation run', async () => {
   assert.equal(v4.EXTRACT_PROMPT_VERSION, 'extract-v4');
   const before = v3.EXTRACT_SYSTEM_PROMPT.split('\n');
   const added = v4.EXTRACT_SYSTEM_PROMPT.split('\n').filter((line) => !before.includes(line));
   assert.deepEqual(added, ['- A problem with a lock or a key, or being locked out, is "other".']);
   assert.equal(v4.EXTRACT_SYSTEM_PROMPT.split('\n').length, before.length + 1);
   const step = await readFile(path.resolve(import.meta.dirname, '../../steps/extract.ts'), 'utf8');
-  assert.match(step, /prompts\/extract-v3\.ts/);
+  assert.match(step, /prompts\/extract-v4\.ts/);
+  const evalScript = await readFile(path.resolve(import.meta.dirname, '../../../../../scripts/eval.ts'), 'utf8');
+  assert.match(evalScript, /default: 'extract-v4'/, 'the evaluation measures what the pipeline uses');
 });
 
 test('golden dataset: every lock and key case is labelled "other", and its urgency agrees with the keyword rules', async () => {

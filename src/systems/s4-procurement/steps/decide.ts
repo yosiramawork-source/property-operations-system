@@ -153,7 +153,7 @@ async function askHuman(ctx: StepContext, message: MessageRow, reasons: ReviewRe
     tax_status: check.values?.taxStatus ?? null,
   };
   await openTask(ctx.db, { tenantId, runId: ctx.runId, stepName: STEP, reason: hitlReason, summary, proposed, expiresInHours: config.reviewExpiryHours });
-  await addS4Event(ctx.db, { tenantId, messageId: message.id, rfqVendorId: check.invitationId, eventType: 'review_opened', actorType: 'system', reason: hitlReason, payload: { reasons } });
+  await addS4Event(ctx.db, { tenantId, messageId: message.id, rfqVendorId: check.invitationId, eventType: 'review_opened', actorType: 'system', reason: reasons.join(', '), payload: { reasons, platform_reason: hitlReason } });
   return { kind: 'wait_human', reason: hitlReason, summary, proposed, output: { waiting: true } };
 }
 

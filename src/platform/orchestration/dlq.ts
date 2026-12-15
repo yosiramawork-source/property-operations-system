@@ -76,7 +76,8 @@ async function audit(db: Db, entry: DlqEntry, action: string, actor: string, aft
 /**
  * Puts failed runs back in the queue: `target` is a run id, or 'all'. Only a
  * run that is still FAILED_TERMINAL is touched; the worker picks it up from
- * READY and resumes after its last completed step. Returns the replayed run ids.
+ * READY and resumes after its last completed step, with all its retries ahead of
+ * it again. Returns the replayed run ids.
  */
 export async function replayDlq(db: Db, input: { target: string; actor: string }): Promise<string[]> {
   const open = (await listOpenDlq(db)).filter((entry) => entry.runId !== null);
@@ -86,7 +87,7 @@ export async function replayDlq(db: Db, input: { target: string; actor: string }
     const done = await db.tx(async (tx) => {
       const run = await tx.query<{ id: string }>(
         `UPDATE workflow_runs
-            SET status = 'READY', failure_class = NULL, failure_reason = NULL, next_retry_at = NULL, updated_at = now()
+            SET status = 'READY', attempt = 0, failure_class = NULL, failure_reason = NULL, next_retry_at = NULL, updated_at = now()
           WHERE id = $1 AND status = 'FAILED_TERMINAL'
           RETURNING id`,
         [entry.runId],

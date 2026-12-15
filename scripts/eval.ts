@@ -15,9 +15,9 @@ try {
   // No .env file: rely on the real environment.
 }
 
-/** `--prompt extract-v4` evaluates a candidate; without it, the prompt the pipeline uses. */
+/** `--prompt extract-v3` evaluates the previous version; without it, the prompt the pipeline uses. */
 const PROMPTS = { 'extract-v3': extractV3, 'extract-v4': extractV4 } as const;
-const { values: options } = parseArgs({ options: { prompt: { type: 'string', default: 'extract-v3' } } });
+const { values: options } = parseArgs({ options: { prompt: { type: 'string', default: 'extract-v4' } } });
 if (!Object.hasOwn(PROMPTS, options.prompt)) {
   console.error(`unknown prompt ${options.prompt}; choose one of ${Object.keys(PROMPTS).join(', ')}`);
   process.exit(2);

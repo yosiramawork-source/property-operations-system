@@ -319,6 +319,58 @@ test('S2: a correction that still fails opens a new task; a rejection needs a re
   assert.equal(run[0]!.status, 'REJECTED');
 });
 
+test('S2: a review task stays open as long as the tenant\'s configuration says: seven days, not the platform\'s 24 hours', async () => {
+  const hoursOpen = async (): Promise<number> => {
+    const [row] = await db.query<{ hours: number }>(
+      `SELECT round(extract(epoch FROM expires_at - created_at) / 3600)::int AS hours FROM hitl_tasks WHERE tenant_id = $1 AND decided_at IS NULL`,
+      [TENANT],
+    );
+    return row!.hours;
+  };
+  await addWorkOrder(db, TENANT, { reference: 'MR-2026-0001', status: 'assigned' });
+  const h = harness([invoiceJson()]);
+  await h.send(invoiceEmail());
+  await h.drain();
+  assert.equal(await hoursOpen(), 168);
+
+  // The second question of the same run follows the configuration of that moment.
+  await db.query(`UPDATE tenant_systems SET config = config || '{"review_expiry_hours": 72}' WHERE tenant_id = $1 AND system_key = 's2-invoices'`, [TENANT]);
+  await decideTask(db, { tenantId: TENANT, taskId: (await openTask()).id, decision: 'edit', payload: { invoice_number: 'INV-1001A' }, decidedBy: 'ap@example.com' });
+  await h.drain();
+  assert.equal(await hoursOpen(), 72);
+});
+
+test('S2: the timeline names S2\'s own reason for a review; the platform\'s category stays in the payload', async () => {
+  await addWorkOrder(db, TENANT, { reference: 'MR-2026-0001', status: 'assigned' });
+  const h = harness([invoiceJson()]);
+  await h.send(invoiceEmail());
+  await h.drain();
+  const [opened] = await db.query<{ reason: string; payload: { reasons: string[]; platform_reason: string } }>(
+    `SELECT reason, payload FROM s2_invoice_events WHERE tenant_id = $1 AND event_type = 'review_opened'`,
+    [TENANT],
+  );
+  assert.equal(opened!.reason, 'work_not_completed');
+  assert.deepEqual(opened!.payload.reasons, ['work_not_completed']);
+  assert.equal(opened!.payload.platform_reason, (await openTask()).reason);
+});
+
+test('S2: a missing S1 view is a broken contract, never "no such work order"', async () => {
+  await addWorkOrder(db, TENANT, { reference: 'MR-2026-0001' });
+  const h = harness([invoiceJson()]);
+  await h.send(invoiceEmail());
+  await db.query('ALTER VIEW s1_work_order_lookup_v1 RENAME TO s1_work_order_lookup_v1_hidden');
+  try {
+    await h.drain();
+  } finally {
+    await db.query('ALTER VIEW s1_work_order_lookup_v1_hidden RENAME TO s1_work_order_lookup_v1');
+  }
+  const dlq = await db.query<{ failure_class: string; reason: string }>('SELECT failure_class, reason FROM dlq_items WHERE tenant_id = $1', [TENANT]);
+  assert.equal(dlq.length, 1);
+  assert.equal(dlq[0]!.failure_class, 'permanent');
+  assert.match(dlq[0]!.reason, /contract s1_work_order_lookup_v1 is broken/);
+  assert.equal((await invoiceStatus(db, TENANT))[0]!.status, 'received', 'nothing was decided on a broken view');
+});
+
 test('S2: two invoices for one work order processed together: exactly one is matched', async () => {
   await addWorkOrder(db, TENANT, { reference: 'MR-2026-0001' });
   const second = { number: 'INV-1002', subtotal: '300.00', tax: '30.00', total: '330.00', lineAmount: '300.00' };

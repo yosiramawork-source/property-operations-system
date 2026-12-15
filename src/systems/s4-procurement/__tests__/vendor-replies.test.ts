@@ -252,6 +252,16 @@ test('decisions: approve records with the failed checks named, edit with a typed
   await h.send(vendorEmail({ from: SPARK, inReplyTo: invites[SPARK]!.messageId, text: 'Price is in the attached flyer, no total written here.' }));
   await h.drain();
   const [approveTask, editTask] = await openTasks();
+  // The timeline row carries S4's own reason; the platform's category is only in the payload.
+  const opened = await db.query<{ reason: string; payload: { reasons: string[]; platform_reason: string } }>(
+    `SELECT reason, payload FROM s4_events WHERE tenant_id = $1 AND event_type = 'review_opened' ORDER BY created_at`,
+    [TENANT],
+  );
+  assert.equal(opened.length, 2);
+  for (const event of opened) {
+    assert.equal(event.reason, event.payload.reasons.join(', '));
+    assert.notEqual(event.reason, event.payload.platform_reason);
+  }
   await decideTask(db, { tenantId: TENANT, taskId: approveTask!.id, decision: 'approve', decidedBy: 'Sari (tok_sari)' });
   await decideTask(db, { tenantId: TENANT, taskId: editTask!.id, decision: 'edit', payload: { total_minor: 61_000, tax_status: 'excluded' }, decidedBy: 'Sari (tok_sari)' });
   await h.drain();

@@ -67,8 +67,8 @@ async function askHuman(
     invoiceId,
     eventType: 'review_opened',
     actorType: 'system',
-    reason: decision.platformReason,
-    payload: { reasons: decision.reasons, candidates: candidates.map((c) => c.reference_code), ...(note ? { note } : {}) },
+    reason: decision.reasons.join(', '),
+    payload: { reasons: decision.reasons, platform_reason: decision.platformReason, candidates: candidates.map((c) => c.reference_code), ...(note ? { note } : {}) },
   });
   return {
     kind: 'wait_human',

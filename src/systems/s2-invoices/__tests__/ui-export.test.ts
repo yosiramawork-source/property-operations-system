@@ -134,6 +134,29 @@ test('S2 pages: a person picks the work order in the review form; a property man
   assert.equal((await invoiceStatus(db, TENANT))[0]!.status, 'rejected');
 });
 
+test('S2 pages: a missing S1 view answers 503 and leaves the task open; the timeline shows S2\'s reason, also on old rows', async () => {
+  const { workOrderId } = await addWorkOrder(db, TENANT, { reference: 'MR-2026-0001' });
+  await h.send(invoiceEmail({ pdf: linesToPdf(invoiceLines({ number: 'INV-3003', mr: null })) }));
+  await h.drain();
+  const [invoice] = await invoiceStatus(db, TENANT);
+  const cookie = await login();
+  // A row as it was written before 15 December 2026: the platform's category in `reason`.
+  await db.query(`UPDATE s2_invoice_events SET reason = 'rule_conflict' WHERE tenant_id = $1 AND event_type = 'review_opened'`, [TENANT]);
+  const detail = await (await fetch(`${baseUrl}/ui/invoices/${invoice!.id}`, { headers: { cookie } })).text();
+  assert.match(detail, /<td>review_opened<\/td><td>system<\/td><td>no_reference<\/td>/);
+
+  const decision = { decision: 'approve', work_order_id: workOrderId };
+  await db.query('ALTER VIEW s1_work_order_lookup_v1 RENAME TO s1_work_order_lookup_v1_hidden');
+  try {
+    const answer = await post(`/ui/invoices/${invoice!.id}/decision`, cookie, decision);
+    assert.equal(answer.status, 503);
+    assert.match(await answer.text(), /Temporarily unavailable/);
+  } finally {
+    await db.query('ALTER VIEW s1_work_order_lookup_v1_hidden RENAME TO s1_work_order_lookup_v1');
+  }
+  assert.equal((await post(`/ui/invoices/${invoice!.id}/decision`, cookie, decision)).status, 303, 'the same decision works once the view is back');
+});
+
 test('S2 pages: a typed amount is checked by code before it reaches the worker', async () => {
   await addWorkOrder(db, TENANT, { reference: 'MR-2026-0001', status: 'assigned' });
   await h.send(invoiceEmail());

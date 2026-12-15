@@ -46,6 +46,11 @@ export type Pipeline = {
   systemKey: string;
   eventType: string;
   steps: Step[];
+  /**
+   * How long a task for a person stays open, from the tenant's configuration.
+   * Without it a task expires after 24 hours (`openTask`).
+   */
+  reviewExpiryHours?(db: Db, tenantId: string): Promise<number>;
 };
 
 export type RunOutcome = {

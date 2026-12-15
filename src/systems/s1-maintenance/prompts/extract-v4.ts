@@ -1,7 +1,6 @@
 /**
- * Prompt for extraction, version 4. NOT in use yet: the pipeline stays on
- * extract-v3 until this version passes the evaluation twice in a row
- * (ADR-0007), with `node --env-file=.env scripts/eval.ts --prompt extract-v4`.
+ * Prompt for extraction, version 4, in use since 15 December 2026. It passed
+ * the evaluation twice in a row (ADR-0007; docs/reports/eval-extract-v4.md).
  *
  * Change from extract-v3, decided on 15 December 2026
  * (docs/plans/platform-gaps-before-vps.md §3, decision D):

@@ -1,6 +1,7 @@
 import { newId } from '../../../shared/ids.ts';
 import type { Db } from '../../../platform/state/db.ts';
 import type { CheckResult, InvoiceFields, VendorRef, WorkOrderRow } from '../domain/checks.ts';
+import { ContractBrokenError, isBrokenContract } from '../../../shared/errors.ts';
 import { normalizeVendorName } from '../../../shared/vendor-name.ts';
 
 export type InvoiceStatus = 'received' | 'needs_review' | 'matched' | 'exported' | 'duplicate' | 'rejected';
@@ -305,20 +306,28 @@ export async function sameFileAs(db: Db, tenantId: string, invoiceId: string, ch
 const WORK_ORDER_COLUMNS = `request_id, reference_code, request_status, request_opened_at, property_id, property_label,
   unit_reference, work_order_id, work_order_status, assignee_type, assignee_ref, work_order_completed_at`;
 
-/** S1 data, only through its published contract (ADR-0011, schema §10). */
+export const WORK_ORDER_VIEW = 's1_work_order_lookup_v1';
+
+/**
+ * S1 data, only through its published contract (ADR-0011, schema §10). A view
+ * that is missing or has changed is a broken contract, never "no such work
+ * order": the run fails permanently and the pages answer 503.
+ */
+async function readWorkOrders(db: Db, where: string, params: unknown[]): Promise<WorkOrderRow[]> {
+  try {
+    return await db.query<WorkOrderRow>(`SELECT ${WORK_ORDER_COLUMNS} FROM ${WORK_ORDER_VIEW} l WHERE ${where}`, params);
+  } catch (error) {
+    throw isBrokenContract(error) ? new ContractBrokenError(WORK_ORDER_VIEW, error) : error;
+  }
+}
+
 export async function workOrderByReference(db: Db, tenantId: string, reference: string): Promise<WorkOrderRow | null> {
-  const rows = await db.query<WorkOrderRow>(
-    `SELECT ${WORK_ORDER_COLUMNS} FROM s1_work_order_lookup_v1 WHERE tenant_id = $1 AND reference_code = $2`,
-    [tenantId, reference],
-  );
+  const rows = await readWorkOrders(db, 'l.tenant_id = $1 AND l.reference_code = $2', [tenantId, reference]);
   return rows[0] ?? null;
 }
 
 export async function workOrderById(db: Db, tenantId: string, workOrderId: string): Promise<WorkOrderRow | null> {
-  const rows = await db.query<WorkOrderRow>(
-    `SELECT ${WORK_ORDER_COLUMNS} FROM s1_work_order_lookup_v1 WHERE tenant_id = $1 AND work_order_id = $2`,
-    [tenantId, workOrderId],
-  );
+  const rows = await readWorkOrders(db, 'l.tenant_id = $1 AND l.work_order_id = $2', [tenantId, workOrderId]);
   return rows[0] ?? null;
 }
 
@@ -343,9 +352,9 @@ export async function candidateWorkOrders(
   db: Db,
   input: { tenantId: string; vendorNames: string[]; windowDays: number; limit?: number },
 ): Promise<Candidate[]> {
-  const rows = await db.query<WorkOrderRow>(
-    `SELECT ${WORK_ORDER_COLUMNS} FROM s1_work_order_lookup_v1 l
-      WHERE l.tenant_id = $1 AND l.work_order_status = 'completed'
+  const rows = await readWorkOrders(
+    db,
+    `l.tenant_id = $1 AND l.work_order_status = 'completed'
         AND l.work_order_completed_at >= now() - ($2::int * interval '1 day')
         AND NOT EXISTS (SELECT 1 FROM s2_invoice_matches m
                          WHERE m.tenant_id = l.tenant_id AND m.work_order_id = l.work_order_id AND m.status = 'active')
