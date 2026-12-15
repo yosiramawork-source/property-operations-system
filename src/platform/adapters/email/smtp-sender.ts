@@ -81,7 +81,7 @@ export function createSmtpSender(config: SmtpConfig): MailSender {
         return { providerMessageId: info.messageId ?? mail.messageId };
       } catch (error) {
         const candidate = error as { code?: string; responseCode?: number; message?: string };
-        if (candidate.code === 'EAUTH') {
+        if (candidate.code === 'EAUTH' || candidate.code === 'ENOAUTH') {
           throw new AuthError(`smtp authentication failed: ${candidate.message ?? 'unknown'}`);
         }
         if (candidate.responseCode && PERMANENT_RECIPIENT_CODES.has(candidate.responseCode)) {

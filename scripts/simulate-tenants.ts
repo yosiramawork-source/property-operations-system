@@ -19,7 +19,7 @@
  */
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import nodemailer from 'nodemailer';
+import nodemailer, { type Transporter } from 'nodemailer';
 import { ImapFlow } from 'imapflow';
 import { simpleParser } from 'mailparser';
 import { loadConfig } from '../src/platform/config.ts';
@@ -73,7 +73,7 @@ async function loadBuildings(db: Db, tenantId: string): Promise<Building[]> {
   return [...byLabel].map(([label, units]) => ({ label, units }));
 }
 
-function smtp(account: { email: string; password: string }): nodemailer.Transporter {
+function smtp(account: { email: string; password: string }): Transporter {
   return nodemailer.createTransport({
     host: process.env.SIM_SMTP_HOST ?? 'smtp.gmail.com',
     port: Number(process.env.SIM_SMTP_PORT ?? 587),
