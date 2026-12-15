@@ -34,6 +34,24 @@ export type InboundEmail = {
   listId: string | null;
   contentType: string | null;
   attachments: InboundAttachment[];
+  /**
+   * What a mail server reports about an email we sent (RFC 3464), when this
+   * message is such a report. Absent or null for every other message.
+   */
+  deliveryReport?: DeliveryReport | null;
+};
+
+export type DeliveryReport = {
+  /** The Message-ID of the email the report is about, in canonical form; null when the report does not say. */
+  originalMessageId: string | null;
+  recipients: {
+    /** Final and original recipient, lower case: they differ when the mail was forwarded. */
+    addresses: string[];
+    /** `failed` is final; `delayed` is not. */
+    action: string;
+    status: string | null;
+    diagnostic: string | null;
+  }[];
 };
 
 export interface MailSource {
@@ -60,7 +78,58 @@ function headerValue(mail: ParsedMail, name: string): string | null {
   if (raw === undefined) return null;
   if (typeof raw === 'string') return raw;
   if (Array.isArray(raw)) return raw.join(', ');
+  // Content-Type arrives parsed. As plain String() it was "[object Object]", so
+  // the filter's check for a delivery report never matched (15 December 2026).
+  const structured = raw as { value?: unknown; params?: Record<string, string> };
+  if (typeof structured.value === 'string') {
+    return [structured.value, ...Object.entries(structured.params ?? {}).map(([key, value]) => `${key}=${value}`)].join('; ');
+  }
   return String(raw);
+}
+
+/** A header of a block of header lines, folded lines joined; null when absent. */
+function fieldOf(block: string, name: string): string | null {
+  const unfolded = block.replace(/\r?\n[ \t]+/g, ' ');
+  const match = new RegExp(`^${name}:[ \\t]*(.*)$`, 'im').exec(unfolded);
+  return match ? match[1]!.trim() || null : null;
+}
+
+/**
+ * Reads a delivery status notification. The mail parser gives the machine part
+ * (`message/delivery-status`) as text and the returned email as an attachment.
+ *
+ * One Message-ID only, from the most exact source there is: the returned email
+ * itself, then the report's own field, then the header the report answers.
+ * `References` comes last and only its last entry counts, because the earlier
+ * ones are other emails of the same thread that did arrive.
+ */
+function readDeliveryReport(mail: ParsedMail, contentType: string | null, references: readonly string[]): DeliveryReport | null {
+  if (!/^multipart\/report\b/i.test(contentType ?? '') || !/report-type="?delivery-status/i.test(contentType ?? '')) return null;
+  const text = mail.text ?? '';
+  const recipients: DeliveryReport['recipients'] = [];
+  for (const block of text.split(/\r?\n[ \t]*\r?\n/)) {
+    const final = fieldOf(block, 'Final-Recipient');
+    const action = fieldOf(block, 'Action');
+    if (!final || !action) continue;
+    const addresses = [final, fieldOf(block, 'Original-Recipient')]
+      .filter((value): value is string => value !== null)
+      .map((value) => value.slice(value.indexOf(';') + 1).trim().replace(/^<|>$/g, '').toLowerCase());
+    recipients.push({
+      addresses: [...new Set(addresses)],
+      action: action.toLowerCase(),
+      status: fieldOf(block, 'Status'),
+      diagnostic: fieldOf(block, 'Diagnostic-Code'),
+    });
+  }
+  const returned = (mail.attachments ?? []).find((a) => /^(message\/|text\/rfc822-headers)/i.test(a.contentType));
+  const returnedHeaders = returned ? returned.content.toString('utf8').split(/\r?\n\r?\n/)[0]! : '';
+  const originalMessageId =
+    normalizeMessageId(fieldOf(returnedHeaders, 'Message-ID')) ||
+    normalizeMessageId(fieldOf(text, 'X-Original-Message-ID')) ||
+    normalizeMessageId(mail.inReplyTo ?? null) ||
+    references.at(-1) ||
+    null;
+  return { originalMessageId, recipients };
 }
 
 function addressList(value: AddressObject | AddressObject[] | undefined): EmailAddress[] {
@@ -113,6 +182,8 @@ export async function parseEml(raw: Buffer): Promise<InboundEmail> {
         .filter((value) => value.length > 0)
     : [];
 
+  const contentType = headerValue(mail, 'content-type');
+
   return {
     messageId: normalizeMessageId(mail.messageId),
     from: addressList(mail.from)[0] ?? { address: '', name: null },
@@ -127,7 +198,8 @@ export async function parseEml(raw: Buffer): Promise<InboundEmail> {
     autoSubmitted: headerValue(mail, 'auto-submitted'),
     precedence: headerValue(mail, 'precedence'),
     listId: headerValue(mail, 'list-id'),
-    contentType: headerValue(mail, 'content-type'),
+    contentType,
+    deliveryReport: readDeliveryReport(mail, contentType, references),
     attachments: (mail.attachments ?? []).map((attachment) => ({
       filename: attachment.filename ?? null,
       mimeType: attachment.contentType,

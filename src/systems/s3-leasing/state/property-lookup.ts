@@ -8,7 +8,7 @@
  * is never told a unit is not listed because S1 changed shape.
  */
 import type { Queryable } from '../../../platform/state/db.ts';
-import { PermanentError } from '../../../shared/errors.ts';
+import { ContractBrokenError, isBrokenContract } from '../../../shared/errors.ts';
 
 export const PROPERTY_VIEW = 's1_property_lookup_v1';
 
@@ -46,7 +46,7 @@ export async function contractProblems(db: Queryable): Promise<string[]> {
     .map(([column, type]) => (actual.has(column) ? `${column} is ${actual.get(column)}, expected ${type}` : `${column} is missing`));
 }
 
-/** Every unit of the tenant as the view shows it. A broken view throws PermanentError. */
+/** Every unit of the tenant as the view shows it. A broken view throws ContractBrokenError. */
 export async function readProperties(db: Queryable, tenantId: string, options: { activeOnly?: boolean } = {}): Promise<PropertyRow[]> {
   try {
     return await db.query<PropertyRow>(
@@ -57,11 +57,6 @@ export async function readProperties(db: Queryable, tenantId: string, options: {
       [tenantId],
     );
   } catch (error) {
-    const code = (error as { code?: string }).code;
-    // 42P01 undefined_table, 42703 undefined_column: the contract changed under us.
-    if (code === '42P01' || code === '42703') {
-      throw new PermanentError(`S1 property contract ${PROPERTY_VIEW} is broken: ${(error as Error).message}`, { contract: PROPERTY_VIEW });
-    }
-    throw error;
+    throw isBrokenContract(error) ? new ContractBrokenError(PROPERTY_VIEW, error) : error;
   }
 }

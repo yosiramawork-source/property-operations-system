@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import express from 'express';
 import type { Db } from '../state/db.ts';
 import type { Config } from '../config.ts';
+import { ContractBrokenError } from '../../shared/errors.ts';
 import { authenticate, createRateLimiter, type AuthContext } from './auth.ts';
 import { html, page, sendHtml } from './html.ts';
 import { clearSessionCookie, isSameOrigin, readSessionCookie, setSessionCookie } from './session.ts';
@@ -154,11 +155,13 @@ export function createServer(
 
   app.use((error: unknown, request: Request, response: Response, _next: NextFunction) => {
     const message = error instanceof Error ? error.message : String(error);
+    // The request was fine; another system's view is not (laptop phase S4, finding 10).
+    const [status, code, title] = error instanceof ContractBrokenError ? ([503, 'contract_broken', 'Temporarily unavailable'] as const) : ([500, 'internal_error', 'Something went wrong'] as const);
     if (isUiPath(request)) {
-      sendHtml(response, 500, page({ title: 'Something went wrong', error: message, body: html`<p><a href="/ui">Back to the queue</a></p>` }));
+      sendHtml(response, status, page({ title, error: message, body: html`<p><a href="/ui">Back to the queue</a></p>` }));
       return;
     }
-    fail(response, 500, 'internal_error', message);
+    fail(response, status, code, message);
   });
 
   return app;

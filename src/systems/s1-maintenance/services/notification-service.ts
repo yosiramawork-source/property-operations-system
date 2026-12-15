@@ -1,6 +1,7 @@
 import type { Config } from '../../../platform/config.ts';
 import type { MailSender } from '../../../platform/adapters/email/smtp-sender.ts';
 import { defineNotificationTable, sendOnce, type NotificationStatus } from '../../../platform/notifications/send-once.ts';
+import type { BounceHook } from '../../../platform/notifications/bounces.ts';
 import type { Db } from '../../../platform/state/db.ts';
 import type { TenantContext } from '../../../platform/tenancy/tenant-context.ts';
 import { newId } from '../../../shared/ids.ts';
@@ -73,3 +74,16 @@ export async function sendNotification(
 
   return result;
 }
+
+/**
+ * One of S1's emails bounced (ADR-0019): the timeline says so. The request
+ * itself does not change: `first_response_at` stays, because it measures when
+ * we answered, and the alert `s1_reporter_unreachable` asks a person to act.
+ */
+export const recordS1Bounce: BounceHook = async (tx, bounced) => {
+  await tx.query(
+    `INSERT INTO s1_request_events (id, tenant_id, request_id, event_type, actor_type, actor_id, reason, payload)
+     VALUES ($1,$2,$3,'note_added','system','notifier','email_bounced',$4)`,
+    [newId('s1evt'), bounced.tenantId, bounced.ownerId, JSON.stringify({ notification_id: bounced.id, template: bounced.templateKey, status: bounced.status })],
+  );
+};

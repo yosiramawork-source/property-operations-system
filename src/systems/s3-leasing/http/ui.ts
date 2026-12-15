@@ -124,8 +124,11 @@ async function renderLead(deps: ServerDeps, response: Response, leadId: string, 
       'SELECT template_key, to_ref, status, sent_at, created_at FROM s3_notifications WHERE tenant_id = $1 AND lead_id = $2 ORDER BY created_at',
       [tenantId, leadId],
     ),
-    deps.db.query<{ event_type: string; actor_type: string; actor_id: string | null; reason: string | null; payload: { note?: string } | null; created_at: Date }>(
-      'SELECT event_type, actor_type, actor_id, reason, payload, created_at FROM s3_lead_events WHERE tenant_id = $1 AND lead_id = $2 ORDER BY created_at',
+    deps.db.query<{ event_type: string; actor_type: string; actor_id: string | null; reason: string | null; payload: { note?: string; reasons?: string[] } | null; created_at: Date }>(
+      // An event from before the lead existed (received, checked, review_opened) names only the email.
+      `SELECT event_type, actor_type, actor_id, reason, payload, created_at FROM s3_lead_events
+        WHERE tenant_id = $1 AND (lead_id = $2 OR inquiry_id IN (SELECT id FROM s3_inquiries WHERE tenant_id = $1 AND lead_id = $2))
+        ORDER BY created_at, id`,
       [tenantId, leadId],
     ),
   ]);
@@ -173,9 +176,15 @@ ${notifications.length === 0 ? html`<p class="muted">No reply was sent.</p>` : h
 </section>
 <section><h2>Timeline</h2>
 <table><tr><th>When</th><th>What</th><th>Who</th><th>Reason</th></tr>
-${timeline.map((t) => html`<tr><td>${formatTime(t.created_at)}</td><td>${t.event_type}</td><td>${t.actor_type}${t.actor_id ? ` (${t.actor_id})` : ''}</td><td>${t.reason ?? ''}${t.payload?.note ? html`<br>${t.payload.note}` : ''}</td></tr>`)}</table>
+${timeline.map((t) => html`<tr><td>${formatTime(t.created_at)}</td><td>${t.event_type}</td><td>${t.actor_type}${t.actor_id ? ` (${t.actor_id})` : ''}</td><td>${timelineReason(t)}${t.payload?.note ? html`<br>${t.payload.note}` : ''}</td></tr>`)}</table>
 </section>`;
   sendHtml(response, outcome.status ?? 200, page({ title: `Lead ${lead.reference_code}`, body, operator: auth, notice: outcome.notice ?? null, error: outcome.error ?? null }));
+}
+
+/** S3's own reasons for a review: rows from before 15 December 2026 hold the platform's reason in `reason`. */
+function timelineReason(event: { event_type: string; reason: string | null; payload: { reasons?: string[] } | null }): string {
+  const own = event.event_type === 'review_opened' ? event.payload?.reasons : undefined;
+  return own && own.length > 0 ? own.join(', ') : (event.reason ?? '');
 }
 
 const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;

@@ -216,7 +216,7 @@ async function applyReject(ctx: StepContext, message: MessageRow, payload: Messa
   await ctx.db.tx(async (tx) => {
     if (reason === 'vendor_declined') {
       const invitation = await tx.query<{ rfq_id: string }>('SELECT rfq_id FROM s4_rfq_vendors WHERE tenant_id = $1 AND id = $2 FOR UPDATE', [tenantId, invitationId]);
-      await tx.query(`UPDATE s4_rfq_vendors SET status = 'declined', updated_at = now() WHERE tenant_id = $1 AND id = $2 AND status IN ('sent','quoted')`, [tenantId, invitationId]);
+      await tx.query(`UPDATE s4_rfq_vendors SET status = 'declined', updated_at = now() WHERE tenant_id = $1 AND id = $2 AND status IN ('sent','quoted','undeliverable')`, [tenantId, invitationId]);
       const withdrawn = await tx.query<{ id: string }>(
         `UPDATE s4_quotes SET status = 'withdrawn', updated_at = now() WHERE tenant_id = $1 AND rfq_vendor_id = $2 AND status = 'active' RETURNING id`,
         [tenantId, invitationId],

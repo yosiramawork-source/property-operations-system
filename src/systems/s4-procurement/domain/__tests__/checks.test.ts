@@ -228,3 +228,21 @@ test('extraction schema: unknown keys are dropped and named; a bad shape is refu
   const blank = validateVendorExtraction({ ...extraction(), total_as_written: '' });
   assert.equal(blank.ok && blank.value.total_as_written, null);
 });
+
+test('finding 9: "we accept the PO" shows only the purchase-order reason; any amount in the text brings the price checks back', () => {
+  const answer = { message_kind: 'po_answer', total_as_written: null, currency_as_written: null, tax_statement_as_written: null } as const;
+  const afterSelection = { hasActivePo: true, invitationHasActiveQuote: true };
+
+  const plain = run('We accept PO-2026-0003 and will start on Monday.', answer, afterSelection);
+  assert.deepEqual(failed(plain.results), ['po_exists', 'po_answer']);
+  assert.equal(gate(plain.results).decision, 'review', 'an answer to a purchase order always goes to a person');
+  assert.deepEqual(plain.results.filter((r) => r.key === 'total_in_text' || r.key === 'first_quote').map((r) => r.result), ['skip', 'skip']);
+
+  // The model copied a price: everything as before.
+  assert.ok(failed(run('We accept PO-2026-0003 for USD 480.00.', { ...answer, total_as_written: '480.00' }, afterSelection).results).includes('revised_quote'));
+  // The model missed a price that code can see: both reasons stay.
+  const missed = failed(run('We accept PO-2026-0003, but the price is now USD 480.00.', answer, afterSelection).results);
+  assert.ok(missed.includes('missing_total') && missed.includes('revised_quote'));
+  // Only for an answer: a quote without a total is still a problem.
+  assert.ok(failed(run('Our price follows.', { total_as_written: null }).results).includes('missing_total'));
+});

@@ -5,7 +5,7 @@ import { contractProblems } from './state/property-lookup.ts';
 import { S3_SYSTEM_KEY } from './system-key.ts';
 
 /**
- * S3's five alerts (design §13), added to the platform's by scripts/alerts.ts
+ * S3's six alerts (design §13), added to the platform's by scripts/alerts.ts
  * (npm run alerts). Only tenants with S3 switched on are looked at.
  */
 export async function checkS3Alerts(db: Db, now: Date): Promise<Alert[]> {
@@ -40,6 +40,24 @@ export async function checkS3Alerts(db: Db, now: Date): Promise<Alert[]> {
         code: 's3_lead_uncontacted',
         severity: 'warn',
         detail: `${tenant.tenant_id}: ${uncontacted[0]!.count} new lead(s) not contacted for more than ${config.contactAlertHours}h, oldest ${Number(uncontacted[0]!.oldest_hours).toFixed(1)}h`,
+      });
+    }
+
+    // Refused or bounced (ADR-0019): the prospect heard nothing, and only a call reaches them.
+    const unheard = await db.query<{ reference_code: string }>(
+      `SELECT l.reference_code FROM s3_leads l
+        WHERE l.tenant_id = $1 AND l.status = 'new'
+          AND EXISTS (SELECT 1 FROM s3_notifications n WHERE n.tenant_id = l.tenant_id AND n.lead_id = l.id AND n.status = 'undeliverable')
+          AND NOT EXISTS (SELECT 1 FROM s3_notifications n WHERE n.tenant_id = l.tenant_id AND n.lead_id = l.id AND n.status IN ('sent','delivered'))
+        ORDER BY l.reference_code`,
+      [tenant.tenant_id],
+    );
+    if (unheard.length > 0) {
+      const names = unheard.slice(0, 5).map((lead) => lead.reference_code).join(', ');
+      alerts.push({
+        code: 's3_reply_undelivered',
+        severity: 'warn',
+        detail: `${tenant.tenant_id}: our reply did not reach ${unheard.length} new lead(s): ${names}${unheard.length > 5 ? ` and ${unheard.length - 5} more` : ''}; call them`,
       });
     }
 

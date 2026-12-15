@@ -1,13 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { loadConfig } from '../src/platform/config.ts';
 import { createProvider } from '../src/platform/llm/index.ts';
-import {
-  EXTRACT_SYSTEM_PROMPT,
-  EXTRACT_PROMPT_VERSION,
-  buildExtractUserPrompt,
-} from '../src/systems/s1-maintenance/prompts/extract-v3.ts';
+import * as extractV3 from '../src/systems/s1-maintenance/prompts/extract-v3.ts';
+import * as extractV4 from '../src/systems/s1-maintenance/prompts/extract-v4.ts';
 import { validateExtraction } from '../src/systems/s1-maintenance/domain/extraction-schema.ts';
 import { decideUrgency } from '../src/systems/s1-maintenance/domain/urgency.ts';
 
@@ -16,6 +14,15 @@ try {
 } catch {
   // No .env file: rely on the real environment.
 }
+
+/** `--prompt extract-v4` evaluates a candidate; without it, the prompt the pipeline uses. */
+const PROMPTS = { 'extract-v3': extractV3, 'extract-v4': extractV4 } as const;
+const { values: options } = parseArgs({ options: { prompt: { type: 'string', default: 'extract-v3' } } });
+if (!Object.hasOwn(PROMPTS, options.prompt)) {
+  console.error(`unknown prompt ${options.prompt}; choose one of ${Object.keys(PROMPTS).join(', ')}`);
+  process.exit(2);
+}
+const { EXTRACT_SYSTEM_PROMPT, EXTRACT_PROMPT_VERSION, buildExtractUserPrompt } = PROMPTS[options.prompt as keyof typeof PROMPTS];
 
 const CASE_FILE = path.resolve(import.meta.dirname, '../fixtures/golden/cases.json');
 

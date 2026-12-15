@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "description": "Synthetic extraction cases. No client data. Used by scripts/eval.ts before a prompt or model change ships.",
   "cases": [
     {
@@ -124,6 +124,27 @@
       "subject": "Exposed wire",
       "text": "There is an exposed wire near the light switch in unit 11C Riverside Flats.",
       "expected": { "issue_category": "electrical", "urgency": "emergency", "property_reference": "Riverside Flats", "unit_reference": "11C" }
+    },
+    {
+      "id": "lost-key",
+      "subject": "Lost key",
+      "text": "I lost the only key to unit 7 Riverside Flats and I am standing outside, I cannot get in.",
+      "expected": { "issue_category": "other", "urgency": "urgent", "property_reference": "Riverside Flats", "unit_reference": "7" },
+      "label_note": "v3: locks and keys are other (decision D, docs/plans/platform-gaps-before-vps.md section 3, 2026-12-15)."
+    },
+    {
+      "id": "stiff-lock",
+      "subject": "Front door lock",
+      "text": "The front door lock of unit 9A Harbour View Apartments is stiff and the key only turns sometimes. We can still get in.",
+      "expected": { "issue_category": "other", "urgency": "urgent", "property_reference": "Harbour View Apartments", "unit_reference": "9A" },
+      "label_note": "v3: the keyword rule 'lock' makes this at least urgent (design.md section 3)."
+    },
+    {
+      "id": "broken-key-id",
+      "subject": "Kunci patah",
+      "text": "Kunci pintu depan unit 12A Harbour View Apartments patah di dalam lubangnya, pintunya tidak bisa dikunci.",
+      "expected": { "issue_category": "other", "urgency": "urgent", "property_reference": "Harbour View Apartments", "unit_reference": "12A" },
+      "label_note": "v3: Indonesian text; the keyword rule 'kunci' makes this at least urgent."
     }
   ]
 }

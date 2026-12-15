@@ -31,12 +31,20 @@ const BOUNCE_SENDERS = ['mailer-daemon@', 'postmaster@'];
  * stops an auto-reply loop from opening a second request (Review Focus #1).
  */
 export function classifyInbound(email: InboundEmail, options: FilterOptions): FilterDecision {
-  if (!email.messageId) return { accept: false, reason: 'no_message_id' };
-
   const selfAddresses = new Set(options.addresses.map((value) => value.trim().toLowerCase()));
   if (email.from.address && selfAddresses.has(email.from.address)) {
     return { accept: false, reason: 'self', detail: email.from.address };
   }
+
+  // Before the allowlist and the auto-reply check: a bounce comes from a mail
+  // server that is on no allowlist and calls itself an auto-reply, and the
+  // router needs to see it as a bounce to find the email it is about.
+  const sender = email.from.address.toLowerCase();
+  if (email.deliveryReport || BOUNCE_SENDERS.some((prefix) => sender.startsWith(prefix))) {
+    return { accept: false, reason: 'bounce', detail: sender };
+  }
+
+  if (!email.messageId) return { accept: false, reason: 'no_message_id' };
 
   const allowed = new Set((options.allowedSenders ?? []).map((value) => value.trim().toLowerCase()).filter(Boolean));
   if (allowed.size > 0 && !allowed.has(email.from.address.toLowerCase())) {
@@ -55,13 +63,6 @@ export function classifyInbound(email: InboundEmail, options: FilterOptions): Fi
 
   if (email.listId) return { accept: false, reason: 'list' };
 
-  const from = email.from.address.toLowerCase();
-  if (BOUNCE_SENDERS.some((prefix) => from.startsWith(prefix))) {
-    return { accept: false, reason: 'bounce', detail: from };
-  }
-  if ((email.contentType ?? '').toLowerCase().includes('report-type=delivery-status')) {
-    return { accept: false, reason: 'bounce' };
-  }
   if ((email.subject ?? '').toLowerCase().includes('undeliverable')) {
     return { accept: false, reason: 'bounce' };
   }

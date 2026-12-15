@@ -224,6 +224,9 @@ test('status: only the moves of design §1 are allowed', () => {
   assert.ok(!canMoveRfq('cancelled', 'open') && !canMoveRfq('draft', 'completed'));
   assert.ok(canMoveInvitation('draft', 'undeliverable') && canMoveInvitation('quoted', 'declined') && canMoveInvitation('declined', 'quoted'));
   assert.ok(!canMoveInvitation('undeliverable', 'sent') && !canMoveInvitation('draft', 'quoted'));
+  // A bounce comes after `sent`, and a vendor may still answer (ADR-0019).
+  assert.ok(canMoveInvitation('sent', 'undeliverable') && canMoveInvitation('undeliverable', 'quoted') && canMoveInvitation('undeliverable', 'declined'));
+  assert.ok(!canMoveInvitation('quoted', 'undeliverable'), 'a vendor who answered is reachable');
   assert.ok(canMoveMessage('needs_review', 'recorded') && !canMoveMessage('recorded', 'needs_review') && !canMoveMessage('dismissed', 'recorded'));
   assert.ok(canMovePo('pending_approval', 'approved') && canMovePo('accepted', 'cancelled') && canMovePo('sent', 'refused'));
   assert.ok(!canMovePo('refused', 'accepted') && !canMovePo('pending_approval', 'sent') && !canMovePo('cancelled', 'approved'));

@@ -123,8 +123,20 @@ export async function checkS4Alerts(db: Db, now: Date): Promise<Alert[]> {
       `SELECT v.code FROM s4_rfq_vendors v JOIN s4_rfqs r ON r.id = v.rfq_id WHERE v.tenant_id = $1 AND v.status = 'undeliverable' AND r.status = 'open' ORDER BY v.code`,
       [id],
     );
-    if (unreachable.count > 0) {
-      alerts.push({ code: 's4_vendor_unreachable', severity: 'warn', detail: `${id}: the mail server refused ${unreachable.count} invitation(s): ${named(unreachable.codes, unreachable.count)}; check the address in the S2 vendor list` });
+    // A refused or bounced purchase order is worse: the office believes the vendor is coming (laptop phase, finding 11).
+    const ordersLost = await count(
+      `SELECT p.reference_code AS code FROM s4_purchase_orders p
+        WHERE p.tenant_id = $1 AND p.status IN ('approved','sent')
+          AND EXISTS (SELECT 1 FROM s4_notifications n WHERE n.tenant_id = p.tenant_id AND n.purchase_order_id = p.id AND n.template_key = 'po_issue' AND n.status = 'undeliverable')
+        ORDER BY p.reference_code`,
+      [id],
+    );
+    if (unreachable.count + ordersLost.count > 0) {
+      const lost = [
+        ...(ordersLost.count > 0 ? [`${ordersLost.count} PO(s): ${named(ordersLost.codes, ordersLost.count)}; call the vendor`] : []),
+        ...(unreachable.count > 0 ? [`${unreachable.count} invitation(s): ${named(unreachable.codes, unreachable.count)}`] : []),
+      ];
+      alerts.push({ code: 's4_vendor_unreachable', severity: 'warn', detail: `${id}: email did not reach the vendor for ${lost.join('; and for ')}; check the address in the S2 vendor list` });
     }
 
     const backlog = await db.query<{ open: string; oldest_hours: string | null }>(

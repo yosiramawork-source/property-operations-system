@@ -46,6 +46,23 @@ export class PermanentError extends AppError {
   }
 }
 
+/**
+ * A versioned view another system publishes is missing or has changed
+ * (ADR-0011). Permanent for the worker: the run goes to the DLQ. The server
+ * answers 503 `contract_broken`, because the request itself was fine.
+ */
+export class ContractBrokenError extends PermanentError {
+  constructor(view: string, cause: unknown) {
+    super(`contract ${view} is broken: ${errorMessage(cause)}`, { contract: view });
+  }
+}
+
+/** 42P01 undefined_table, 42703 undefined_column: what a query on a broken contract fails with. */
+export function isBrokenContract(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  return code === '42P01' || code === '42703';
+}
+
 /** PostgreSQL states that mean "try again", not "this can never work". */
 const TRANSIENT_SQLSTATES = new Set([
   '40001', // serialization_failure
@@ -59,6 +76,7 @@ const TRANSIENT_SQLSTATES = new Set([
 ]);
 
 const TRANSIENT_NETWORK_CODES = new Set([
+  'ENOTFOUND', // no DNS while the network is down (chaos test S1-C5), or a stopped container
   'ECONNRESET',
   'ECONNREFUSED',
   'ETIMEDOUT',

@@ -7,6 +7,7 @@ import type { SystemModule } from '../../platform/system-module.ts';
 import { checkS3Alerts } from './alerts.ts';
 import { registerS3Http } from './http/ui.ts';
 import { applyS3Retention, renderS3Weekly, s3WeeklyNumbers } from './report.ts';
+import { recordS3Bounce } from './state/bounces.ts';
 import { S3_NOTIFICATIONS } from './state/notifications-table.ts';
 import { ingestS3Email } from './steps/ingest-email.ts';
 import { PIPELINES } from './steps/pipeline.ts';
@@ -17,6 +18,7 @@ export const s3System: SystemModule = {
   pipelines: PIPELINES,
   emailHandler: ingestS3Email,
   notificationTables: [S3_NOTIFICATIONS],
+  onEmailBounced: recordS3Bounce,
   registerHttp: registerS3Http,
   uiNav: { href: '/ui/leads', label: 'Leasing' },
   checkAlerts: checkS3Alerts,

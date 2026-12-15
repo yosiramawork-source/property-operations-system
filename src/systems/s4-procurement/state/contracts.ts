@@ -9,7 +9,7 @@
  * so no purchase order is ever sent on the strength of a view that changed.
  */
 import type { Queryable } from '../../../platform/state/db.ts';
-import { PermanentError } from '../../../shared/errors.ts';
+import { ContractBrokenError, isBrokenContract } from '../../../shared/errors.ts';
 
 export const WORK_ORDER_VIEW = 's1_work_order_lookup_v2';
 export const PROPERTY_VIEW = 's1_property_lookup_v1';
@@ -79,12 +79,7 @@ async function readContract<T>(db: Queryable, view: string, sql: string, params:
   try {
     return await db.query<T & Record<string, unknown>>(sql, params);
   } catch (error) {
-    const code = (error as { code?: string }).code;
-    // 42P01 undefined_table, 42703 undefined_column: the contract changed under us.
-    if (code === '42P01' || code === '42703') {
-      throw new PermanentError(`contract ${view} is broken: ${(error as Error).message}`, { contract: view });
-    }
-    throw error;
+    throw isBrokenContract(error) ? new ContractBrokenError(view, error) : error;
   }
 }
 

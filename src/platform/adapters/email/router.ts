@@ -6,6 +6,7 @@
  * the handlers in (src/systems/registry.ts).
  */
 import type { Config } from '../../config.ts';
+import { recordBounce, type BounceOutcome, type BounceTarget } from '../../notifications/bounces.ts';
 import type { Db } from '../../state/db.ts';
 import { resolveInboundAddress, type InboundRoute } from '../../tenancy/tenant-context.ts';
 import { classifyInbound, type SkipReason } from './filter.ts';
@@ -30,7 +31,8 @@ export type EmailHandler<TResult extends HandlerResult = HandlerResult> = (
 export type RoutedResult<TResult extends HandlerResult> = { systemKey: string; tenantId: string; result: TResult };
 
 export type RouteOutcome<TResult extends HandlerResult = HandlerResult> =
-  | { kind: 'skipped'; reason: SkipReason }
+  /** `bounce` is there when the reason is `bounce`: which of our emails it was about, if any (ADR-0019). */
+  | { kind: 'skipped'; reason: SkipReason; bounce?: BounceOutcome }
   | { kind: 'unknown_recipient'; address: string }
   | {
       kind: 'routed';
@@ -62,17 +64,24 @@ export async function findRoutes(db: Db, email: InboundEmail): Promise<InboundRo
  * recipient addresses. A handler that throws stops the routing of this message;
  * the poller leaves it unread and the next poll offers it again, where the
  * systems that had already taken it see a duplicate.
+ *
+ * A bounce is matched to the email it is about and goes no further.
  */
 export async function routeEmail<TResult extends HandlerResult>(
   deps: EmailIngestDeps,
   email: InboundEmail,
   handlers: Readonly<Record<string, EmailHandler<TResult>>>,
+  bounceTargets: readonly BounceTarget[] = [],
 ): Promise<RouteOutcome<TResult>> {
   const decision = classifyInbound(email, {
     addresses: deps.config.mail.selfAddresses,
     allowedSenders: deps.config.mail.senderAllowlist,
   });
-  if (!decision.accept) return { kind: 'skipped', reason: decision.reason };
+  if (!decision.accept) {
+    return decision.reason === 'bounce'
+      ? { kind: 'skipped', reason: 'bounce', bounce: await recordBounce(deps.db, bounceTargets, email.deliveryReport) }
+      : { kind: 'skipped', reason: decision.reason };
+  }
 
   const routes = await findRoutes(deps.db, email);
   const handled = routes.filter((route) => Object.hasOwn(handlers, route.systemKey));
@@ -102,11 +111,12 @@ export async function routeBatch<TResult extends HandlerResult>(
   deps: EmailIngestDeps,
   emails: readonly InboundEmail[],
   handlers: Readonly<Record<string, EmailHandler<TResult>>>,
+  bounceTargets: readonly BounceTarget[] = [],
 ): Promise<BatchOutcome<TResult>[]> {
   const outcomes: BatchOutcome<TResult>[] = [];
   for (const email of emails) {
     try {
-      outcomes.push({ email, ok: true, outcome: await routeEmail(deps, email, handlers) });
+      outcomes.push({ email, ok: true, outcome: await routeEmail(deps, email, handlers, bounceTargets) });
     } catch (error) {
       outcomes.push({ email, ok: false, error });
     }

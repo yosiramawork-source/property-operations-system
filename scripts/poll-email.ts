@@ -3,7 +3,7 @@ import { createDb } from '../src/platform/state/db.ts';
 import { FixtureMailSource } from '../src/platform/adapters/email/fixture-source.ts';
 import { ImapMailSource } from '../src/platform/adapters/email/imap-source.ts';
 import { isSettled, routeBatch } from '../src/platform/adapters/email/router.ts';
-import { emailHandlersOf } from '../src/platform/system-module.ts';
+import { bounceTargetsOf, emailHandlersOf } from '../src/platform/system-module.ts';
 import { SYSTEMS } from '../src/systems/registry.ts';
 import { log } from '../src/platform/observability/logger.ts';
 import type { MailSource } from '../src/platform/adapters/email/normalize.ts';
@@ -20,6 +20,8 @@ const config = loadConfig();
 const db = createDb(config.databaseUrl);
 // One mailbox, every system: each message goes to the system that owns its recipient address (ADR-0011).
 const handlers = emailHandlersOf(SYSTEMS);
+// A bounce marks the email it is about as not delivered (ADR-0019).
+const bounceTargets = bounceTargetsOf(SYSTEMS);
 
 const source: MailSource =
   config.mail.mode === 'imap' && config.mail.imap
@@ -55,7 +57,7 @@ while (!stopping) {
   try {
     const emails = await source.poll();
     await record({ ok: true });
-    for (const item of await routeBatch({ db, config }, emails, handlers)) {
+    for (const item of await routeBatch({ db, config }, emails, handlers, bounceTargets)) {
       if (!item.ok) {
         // Not acknowledged: it is offered again next tick, without blocking the rest.
         log('error', 'email.ingest_failed', {
@@ -66,10 +68,14 @@ while (!stopping) {
       }
       const { outcome, email } = item;
       const settled = isSettled(outcome);
-      log(settled ? 'info' : 'warn', 'email.ingested', {
+      const bounce = outcome.kind === 'skipped' ? outcome.bounce : undefined;
+      log(settled && bounce?.kind !== 'unmatched' ? 'info' : 'warn', 'email.ingested', {
         result: outcome.kind,
         message_id: email.messageId,
         ...(outcome.kind === 'skipped' ? { reason: outcome.reason } : {}),
+        ...(bounce ? { bounce: bounce.kind } : {}),
+        ...(bounce && 'notificationId' in bounce ? { notification_id: bounce.notificationId, template: bounce.templateKey, system: bounce.systemKey } : {}),
+        ...(bounce?.kind === 'unmatched' ? { bounce_detail: bounce.why } : {}),
         ...(outcome.kind === 'unknown_recipient' ? { address: outcome.address } : {}),
         ...(outcome.kind === 'routed'
           ? {

@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "note": "S4 golden dataset (plan task 4, design §5.3 and §6, AC-4). Synthetic vendor replies only, never a real vendor's email. Written before the final prompt. The fixed world: tenant currency USD, number format 1,250.00, dates month-first, deadline 2026-12-18T06:00Z, reply received 2026-12-16T06:00Z unless the case says otherwise, the default conditional words, and a vendor already identified by thread (identification is tested apart, design §5.2). `extraction` is what a perfect copy of the email returns (used by --offline): numbers without their currency, which goes to currency_as_written; alternative prices and conditions copied into price_condition_as_written; nothing added up. `expected.gate` is `record` or `review:` with every reason, sorted. `expected.total_minor` is the price that would be right if the quote were recorded, null when no single firm price exists; `also_offered_minor` lists a price the email really offers that the design accepts as a known limit (design §6, 'USD 400.00, or 650 with a new valve'). A quote recorded automatically with any other price is a wrong price (AC-4: must be 0).",
+  "version": 2,
+  "note": "S4 golden dataset (plan task 4, design §5.3 and §6, AC-4). Version 2 (15 December 2026): the expected gate of `po-answer` lost `missing_total`, because an answer to a purchase order without an amount no longer reports a missing price (laptop phase, finding 9); no email changed. Synthetic vendor replies only, never a real vendor's email. Written before the final prompt. The fixed world: tenant currency USD, number format 1,250.00, dates month-first, deadline 2026-12-18T06:00Z, reply received 2026-12-16T06:00Z unless the case says otherwise, the default conditional words, and a vendor already identified by thread (identification is tested apart, design §5.2). `extraction` is what a perfect copy of the email returns (used by --offline): numbers without their currency, which goes to currency_as_written; alternative prices and conditions copied into price_condition_as_written; nothing added up. `expected.gate` is `record` or `review:` with every reason, sorted. `expected.total_minor` is the price that would be right if the quote were recorded, null when no single firm price exists; `also_offered_minor` lists a price the email really offers that the design accepts as a known limit (design §6, 'USD 400.00, or 650 with a new valve'). A quote recorded automatically with any other price is a wrong price (AC-4: must be 0).",
   "cases": [
     {
       "id": "body-clear",
@@ -268,7 +268,7 @@
       },
       "expected": {
         "message_kind": "po_answer",
-        "gate": "review:missing_total+po_answer",
+        "gate": "review:po_answer",
         "total_minor": null
       }
     },

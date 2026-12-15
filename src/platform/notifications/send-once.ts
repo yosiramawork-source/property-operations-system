@@ -57,7 +57,7 @@ export function defineNotificationTable(spec: {
   return table;
 }
 
-function assertDeclared(table: NotificationTable): void {
+export function assertDeclared(table: NotificationTable): void {
   if (!DECLARED.has(table)) throw new Error('notification table was not declared with defineNotificationTable');
 }
 

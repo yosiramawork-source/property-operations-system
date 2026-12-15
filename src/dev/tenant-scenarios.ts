@@ -195,15 +195,15 @@ export function generateScenarios(input: { seed: number; count: number; building
       const [subject, body] = issue[language];
       let text = fill(body, { u: unit, b: building.label });
       let note: string | undefined;
-      // Known open issue (design.md §3): "asap" is Indonesian for smoke.
+      // "asap" is also Indonesian for smoke; in an English email it raises nothing (S1 design.md §3).
       if (kind === 'routine' && language === 'en' && random() < 0.12) {
         text += ' Please fix it asap.';
-        note = 'contains "asap": the keyword rule raises it to emergency (design.md §3 open issue)';
+        note = 'contains the English "asap": the keyword rule must not raise it (design.md §3)';
       }
       out.push({
         kind, language, reporter, subject: fill(subject, { u: unit }), text: text + signOff,
         building: building.label, unit,
-        expect: { path: locatedPath(unit), category: issue.category, urgency: note ? 'emergency' : issue.urgency, ...(note ? { note } : {}) },
+        expect: { path: locatedPath(unit), category: issue.category, urgency: issue.urgency, ...(note ? { note } : {}) },
       });
     } else if (kind === 'typo_building' || kind === 'wrong_unit') {
       const issue = pickOf(ISSUES.routine);

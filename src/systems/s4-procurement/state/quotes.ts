@@ -82,7 +82,7 @@ export async function recordQuote(db: Db, input: RecordQuoteInput): Promise<Reco
       await tx.query(
         `UPDATE s4_rfq_vendors SET status = 'quoted', updated_at = now(),
                 first_reply_at = COALESCE(first_reply_at, (SELECT received_at FROM s4_messages WHERE id = $3))
-          WHERE tenant_id = $1 AND id = $2 AND status IN ('sent','declined')`,
+          WHERE tenant_id = $1 AND id = $2 AND status IN ('sent','declined','undeliverable')`,
         [input.tenantId, input.rfqVendorId, input.messageId],
       );
       if (active[0]) {

@@ -9,6 +9,7 @@ import type { LlmProvider } from '../llm/types.ts';
 import type { MailSender } from '../adapters/email/smtp-sender.ts';
 import type { Pipeline, RunOutcome, RunRow } from './types.ts';
 import {
+  backoffMs,
   claimRun,
   failStep,
   finishStep,
@@ -89,19 +90,13 @@ async function scheduleRetry(
   message: string,
   attempt: number,
 ): Promise<void> {
-  const nextRetryAt = new Date(Date.now() + backoffMsFor(attempt));
+  const nextRetryAt = new Date(Date.now() + backoffMs(attempt));
   await transitionRun(deps.db, run.id, 'EXECUTING', 'RETRY_SCHEDULED', {
     failureClass: errorClass,
     failureReason: message.slice(0, 500),
     nextRetryAt,
   });
   await auditTransition(deps.db, run, 'EXECUTING', 'RETRY_SCHEDULED', { next_retry_at: nextRetryAt.toISOString() });
-}
-
-function backoffMsFor(attempt: number): number {
-  const exponential = 30_000 * 2 ** Math.max(0, attempt - 1);
-  const jitter = exponential * 0.2 * (Math.random() * 2 - 1);
-  return Math.max(1_000, Math.round(exponential + jitter));
 }
 
 async function processRun(deps: WorkerDeps, run: RunRow, pipelines: Pipeline[]): Promise<RunOutcome> {

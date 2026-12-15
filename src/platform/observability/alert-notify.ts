@@ -20,6 +20,15 @@ type StateRow = { code: string; severity: Alert['severity']; detail: string; las
 
 export const REMIND_AFTER_HOURS = 6;
 
+/**
+ * One Message-ID per recipient, by position in the list. It used to carry the
+ * recipient's address, and a Message-ID is logged: the address slipped past
+ * the log redaction (S3 laptop report, finding 7).
+ */
+function alertMessageId(prefix: string, now: Date, index: number, deployment: string): string {
+  return `<${prefix}-${now.getTime()}-${index + 1}@${deployment}>`;
+}
+
 export async function notifyAlerts(
   db: Db,
   mail: MailSender,
@@ -86,12 +95,12 @@ export async function notifyAlerts(
   lines.push('What to do: docs/runbooks/s1-email-operations.md, section 4 (incident playbook).');
 
   const text = lines.join('\n');
-  for (const to of input.recipients) {
+  for (const [index, to] of input.recipients.entries()) {
     await mail.send({
       to,
       subject,
       text,
-      messageId: `<ops-alert-${now.getTime()}-${encodeURIComponent(to)}@${input.deployment}>`,
+      messageId: alertMessageId('ops-alert', now, index, input.deployment),
     });
   }
   result.emailed = true;
@@ -146,12 +155,12 @@ export async function notifyAlertCheckFailed(
     '',
     'What to do: docs/runbooks/s1-email-operations.md, section 4 (incident playbook).',
   ].join('\n');
-  for (const to of input.recipients) {
+  for (const [index, to] of input.recipients.entries()) {
     await mail.send({
       to,
       subject: `[${input.deployment}] CRITICAL: database_unreachable`,
       text,
-      messageId: `<ops-alert-db-${now.getTime()}-${encodeURIComponent(to)}@${input.deployment}>`,
+      messageId: alertMessageId('ops-alert-db', now, index, input.deployment),
     });
   }
   return { code: 'database_unreachable', emailed: true };

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
+import { FakeMailSender } from '../../../platform/adapters/email/smtp-sender.ts';
 import { resetDb, testDb } from '../../../platform/state/__tests__/test-db.ts';
 import type { Db } from '../../../platform/state/db.ts';
 import { checkS4Alerts } from '../alerts.ts';
@@ -138,4 +139,26 @@ test('critical: a broken S4 config, and a missing S1 or S2 view', async () => {
     await db.query('ALTER VIEW s2_vendor_lookup_v1_hidden RENAME TO s2_vendor_lookup_v1');
   }
   assert.ok(!(await codes(new Date())).includes('s4_contract_broken'));
+});
+
+test('finding 11: a purchase order the mail server refused is in s4_vendor_unreachable at once, not only after 30 minutes', async () => {
+  const opened = await openRfq(db, TENANT);
+  const h = flow(db, TENANT, copyingModel());
+  await h.send(vendorEmail({ from: BUDI, inReplyTo: opened.invites[BUDI]!.messageId, text: quoteText('450.00') }));
+  await h.drain();
+  const [quote] = await db.query<{ id: string }>(`SELECT id FROM s4_quotes WHERE status = 'active'`);
+  const chosen = await selectQuote(db, {
+    tenantId: TENANT, rfqId: opened.rfqId, quoteId: quote!.id, amountMinor: 45_000, taxBasis: 'included', reason: 'only one quote came in',
+    listVersion: await currentListVersion(db, TENANT, opened.rfqId), actor: SARI, config: await loadS4Config(db, TENANT), timeZone: 'UTC',
+  });
+  assert.equal(chosen.ok, true, JSON.stringify(chosen));
+  const { poId } = chosen as { poId: string };
+  assert.equal((await approvePo(db, { tenantId: TENANT, poId, actor: ANA })).ok, true);
+  assert.ok(!(await codes(new Date())).includes('s4_vendor_unreachable'));
+  await h.drain(new FakeMailSender('undeliverable'));
+  const alert = (await checkS4Alerts(db, new Date())).find((a) => a.code === 's4_vendor_unreachable');
+  const [po] = await db.query<{ reference_code: string; status: string }>('SELECT reference_code, status FROM s4_purchase_orders WHERE id = $1', [poId]);
+  assert.equal(po!.status, 'approved');
+  assert.match(alert!.detail, new RegExp(`1 PO\\(s\\): ${po!.reference_code}`));
+  assert.doesNotMatch(alert!.detail, /invitation/);
 });

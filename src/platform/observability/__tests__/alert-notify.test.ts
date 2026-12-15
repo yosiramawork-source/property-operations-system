@@ -91,3 +91,14 @@ test('alert email: a check that cannot read the database still reaches the opera
   assert.equal(mail.sent[0]!.subject, '[tnt_x] CRITICAL: database_unreachable');
   assert.match(mail.sent[0]!.text, /CRITICAL {2}database_unreachable: .*ECONNREFUSED/);
 });
+
+test('alert email: the Message-ID names no recipient, and no two emails share one', async () => {
+  const mail = new FakeMailSender();
+  await notifyAlerts(db, mail, { alerts: [dlq], recipients, deployment: 'tnt_x', now: t0 });
+  await notifyAlerts(db, mail, { alerts: [dlq], recipients, deployment: 'tnt_x', now: at(6 * 60) });
+  await notifyAlertCheckFailed(mail, { error: new Error('down'), recipients, deployment: 'tnt_x', now: t0 });
+  const ids = mail.sent.map((m) => m.messageId);
+  assert.equal(ids.length, 6);
+  assert.equal(new Set(ids).size, 6);
+  for (const id of ids) assert.match(id, /^<ops-alert(-db)?-\d+-\d+@tnt_x>$/);
+});

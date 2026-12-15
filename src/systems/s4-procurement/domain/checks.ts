@@ -469,16 +469,21 @@ export function quoteChecks(
   const { tokens } = scanMoney(source, context.numberFormat, exponent);
   const currency = checkCurrency(value.currency_as_written, context.tenantCurrency);
   const priceFirm = checkPriceFirm(source, context.conditionalTerms, value.price_condition_as_written);
+  // "We accept PO-2026-0003" has no price, and a missing or revised price is then not a
+  // problem to show staff (laptop phase, finding 9). The message still goes to a person
+  // (`po_answer`). Any amount in the text, seen by the model or only by code, brings both checks back.
+  const answerOnly = value.message_kind === 'po_answer' && amounts.total.written === null && tokens.length === 0;
+  const notAQuote = { why: 'answers a purchase order, no amount written' };
   const results: CheckResult[] = [
     { key: 'extraction_valid', result: 'pass', ...(kept.ignored.length > 0 ? { detail: { model_value_ignored: kept.ignored } } : {}) },
     checkRfqAccepting(context),
     checkIsQuote(value, context.kindConfidenceMin),
-    checkTotalInText(amounts, source, tokens, context.numberFormat),
+    answerOnly ? { key: 'total_in_text', result: 'skip', detail: notAQuote } : checkTotalInText(amounts, source, tokens, context.numberFormat),
     checkAmountsExplained(amounts, tokens),
     checkQuoteArithmetic({ subtotalMinor: amounts.subtotalMinor, taxMinor: amounts.taxMinor, totalMinor: amounts.total.minor, lines: amounts.lines }),
     currency.check,
     priceFirm,
-    checkFirstQuote(context.invitationHasActiveQuote),
+    answerOnly ? { key: 'first_quote', result: 'skip', detail: notAQuote } : checkFirstQuote(context.invitationHasActiveQuote),
   ];
   const conditionTerms = (priceFirm.detail?.terms as string[] | undefined) ?? [];
   const values: QuoteValues = {

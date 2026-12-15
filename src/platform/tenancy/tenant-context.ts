@@ -4,6 +4,7 @@
  * code — the platform never imports a system (context/architecture.md §2).
  * The one key the platform reads there is `inbound_addresses` (ADR-0011).
  */
+import { RETRY_DELAYS_MS } from '../orchestration/run-state.ts';
 import type { Db } from '../state/db.ts';
 import { newId } from '../../shared/ids.ts';
 
@@ -23,7 +24,8 @@ type TenantRow = {
   monthly_llm_cost_limit_usd: string | null;
 };
 
-const DEFAULT_MAX_RETRIES = 3;
+/** One retry per step of the schedule (orchestration/run-state.ts), then the DLQ. */
+const DEFAULT_MAX_RETRIES = RETRY_DELAYS_MS.length;
 const DEFAULT_LLM_LIMIT_USD = 50;
 
 function toContext(row: TenantRow, systemKey: string): TenantContext {

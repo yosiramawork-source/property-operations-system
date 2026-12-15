@@ -8,6 +8,7 @@ import type express from 'express';
 import type { EmailHandler } from './adapters/email/router.ts';
 import { setNavLinks, type NavLink } from './http/html.ts';
 import type { ServerDeps } from './http/server.ts';
+import type { BounceHook, BounceTarget } from './notifications/bounces.ts';
 import type { NotificationTable } from './notifications/send-once.ts';
 import type { Alert } from './observability/metrics.ts';
 import type { Pipeline } from './orchestration/types.ts';
@@ -19,6 +20,8 @@ export type SystemModule = {
   emailHandler?: EmailHandler;
   /** The system's notification tables for the platform's send-once (ADR-0014 item 1). */
   notificationTables?: readonly NotificationTable[];
+  /** What the system writes when one of those emails bounces, e.g. its timeline (ADR-0019). */
+  onEmailBounced?: BounceHook;
   registerHttp?: (app: express.Express, deps: ServerDeps) => void;
   /** The system's entry in the page header. */
   uiNav?: NavLink;
@@ -65,6 +68,13 @@ export type SystemNotificationTable = { systemKey: string; table: NotificationTa
 /** Every notification table the systems declare: what `notification_failure_rate` reads (ADR-0017 item 1). */
 export function notificationTablesOf(systems: readonly SystemModule[]): SystemNotificationTable[] {
   return systems.flatMap((system) => (system.notificationTables ?? []).map((table) => ({ systemKey: system.key, table })));
+}
+
+/** Every notification table with its system's bounce hook: what the poller matches a bounce against (ADR-0019). */
+export function bounceTargetsOf(systems: readonly SystemModule[]): BounceTarget[] {
+  return systems.flatMap((system) =>
+    (system.notificationTables ?? []).map((table) => ({ systemKey: system.key, table, ...(system.onEmailBounced ? { onBounced: system.onEmailBounced } : {}) })),
+  );
 }
 
 export function pipelinesOf(systems: readonly SystemModule[]): Pipeline[] {

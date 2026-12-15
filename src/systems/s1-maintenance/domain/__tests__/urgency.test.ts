@@ -54,3 +54,71 @@ test('urgency: tenant keywords can be added without removing defaults', () => {
   assert.equal(decision.urgency, 'emergency');
   assert.equal(decideUrgency({ text: 'flood', ...base, rules }).urgency, 'emergency');
 });
+
+test('urgency: "ASAP" in a clearly English request is not smoke (decision B, 15 December 2026)', () => {
+  for (const text of [
+    'Please fix ASAP',
+    'The tap in unit 4B is dripping. Please fix it asap. Thanks',
+    'Hi, my dishwasher does not drain, can you send someone ASAP?',
+    'Need a technician asap, the door handle is loose',
+  ]) {
+    const decision = decideUrgency({ text, ...base });
+    assert.equal(decision.urgency, 'routine', text);
+    assert.deepEqual(decision.raisedBy, [], text);
+  }
+});
+
+test('urgency: every "asap" that is, or may be, smoke stays an emergency', () => {
+  for (const text of [
+    'Asap!',
+    'ASAP UNIT 4B',
+    'asap dari panel listrik',
+    'Ada asap di dapur, please help',
+    'Tolong cepat, asap hitam keluar dari AC',
+    'Asap unit 4B please help me',
+    'Asap please help us, unit 4B',
+    'Please help asap. Asap tebal 12A',
+    'There is asap in my unit, please send someone asap',
+    'Kompor berasap, fix it asap',
+    'Please fix the tap asap, I also smell smoke',
+    'Please come asap, fire in the kitchen',
+  ]) {
+    assert.equal(decideUrgency({ text, ...base }).urgency, 'emergency', text);
+  }
+});
+
+test('urgency: only an AC that leaks is at least urgent, not an emergency (decision C, 15 December 2026)', () => {
+  for (const text of ['AC bocor', 'AC di unit 4B mati. AC saya bocor sejak kemarin', 'AC-nya sudah bocor lagi', 'Aircon kamar tidur bocor']) {
+    const decision = decideUrgency({ text, ...base });
+    assert.equal(decision.urgency, 'urgent', text);
+    assert.deepEqual(decision.raisedBy, ['rule:keyword:ac bocor'], text);
+  }
+  // The model may still see more in it.
+  assert.equal(decideUrgency({ text: 'AC bocor', modelUrgency: 'emergency', category: 'hvac' }).urgency, 'emergency');
+});
+
+test('urgency: every other leak stays an emergency, also next to an AC', () => {
+  for (const text of [
+    'Bocor!',
+    'pipa bocor',
+    'Atap bocor di kamar tidur',
+    'Bocor di kamar mandi unit 4B, airnya sampai ke lantai',
+    'AC mati dan pipa bocor',
+    'AC bocor, kamar mandi juga bocor',
+    'Ada AC, kamar bocor',
+    'AC dan kulkas bocor',
+    'AC bocor kena stop kontak',
+    'AC bocor, airnya deras',
+    'AC bocor sampai banjir',
+    'AC bocor gas',
+    'bocor gas',
+    'water leak under the sink',
+  ]) {
+    assert.equal(decideUrgency({ text, ...base }).urgency, 'emergency', text);
+  }
+});
+
+test('urgency: a tenant that adds one of these words itself gets it without the exception', () => {
+  const rules = [...DEFAULT_URGENCY_RULES, { ruleId: 'water', keywords: ['bocor'], minUrgency: 'emergency' as const }];
+  assert.equal(decideUrgency({ text: 'AC bocor', ...base, rules }).urgency, 'emergency');
+});

@@ -158,3 +158,25 @@ test('review queue: the decision forms and the JSON API use the same action; a r
   assert.deepEqual(statuses.map((s) => s.status), ['attached', 'not_a_lead']);
   assert.deepEqual(h.mail.sent.map((m) => m.to), ['partner@example.com']);
 });
+
+test('lead page: the timeline starts with the email and gives S3\'s own reason for the review, also for older rows', async () => {
+  await h.send(leasingEmail({ from: 'unsure@example.com', text: 'I am not sure what I want. Jordan' }));
+  await h.drain();
+  const [opened] = await db.query<{ reason: string; payload: { reasons: string[]; platform_reason: string } }>(`SELECT reason, payload FROM s3_lead_events WHERE event_type = 'review_opened'`);
+  assert.deepEqual(opened!.payload.reasons, ['low_kind_confidence']);
+  assert.equal(opened!.reason, 'low_kind_confidence', 'not the platform reason');
+  assert.equal(opened!.payload.platform_reason, 'low_confidence');
+
+  const [inquiry] = await db.query<{ id: string }>('SELECT id FROM s3_inquiries WHERE tenant_id = $1', [TENANT]);
+  const cookie = await login();
+  assert.equal((await post(`/ui/leads/inquiries/${inquiry!.id}/decision`, cookie, { decision: 'approve' })).status, 303);
+  await h.drain();
+  const [lead] = await db.query<{ id: string }>('SELECT id FROM s3_leads WHERE tenant_id = $1', [TENANT]);
+  // How a row from before 15 December 2026 looks.
+  await db.query(`UPDATE s3_lead_events SET reason = 'low_confidence' WHERE event_type = 'review_opened'`);
+  const page = await (await fetch(`${baseUrl}/ui/leads/${lead!.id}`, { headers: { cookie } })).text();
+  const timeline = page.slice(page.indexOf('<h2>Timeline</h2>'));
+  assert.match(timeline, /<td>review_opened<\/td><td>system<\/td><td>low_kind_confidence<\/td>/);
+  assert.ok(timeline.indexOf('<td>received</td>') !== -1 && timeline.indexOf('<td>received</td>') < timeline.indexOf('<td>review_opened</td>'));
+  assert.ok(timeline.indexOf('<td>review_opened</td>') < timeline.indexOf('<td>lead_created</td>'));
+});

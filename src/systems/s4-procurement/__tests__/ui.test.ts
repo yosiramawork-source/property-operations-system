@@ -161,3 +161,22 @@ test('the form and the API run the same action: the same refusal, then the same 
   assert.match(poPage, /Approve and send/);
   assert.match(poPage, /USD 450\.00/);
 });
+
+test('finding 10: a missing S1 view answers 503 contract_broken, on the page and on the API, and recovers by itself', async () => {
+  const cookie = await login();
+  const { workOrderId } = await addOpenWorkOrder(db, TENANT, { propertyId });
+  await db.query('ALTER VIEW s1_work_order_lookup_v2 RENAME TO s1_work_order_lookup_v2_hidden');
+  try {
+    const answer = await api('/internal/procurement/rfqs', { work_order_id: workOrderId, scope: 'Replace the kitchen mixer tap cartridge.', vendors: [{ vendor_id: 'x', email: BUDI }] });
+    const body = (await answer.json()) as { code: string; error: string };
+    assert.equal(answer.status, 503, JSON.stringify(body));
+    assert.equal(body.code, 'contract_broken');
+    assert.match(body.error, /contract s1_work_order_lookup_v2 is broken/);
+    const page = await fetch(`${baseUrl}/ui/procurement/new`, { headers: { cookie } });
+    assert.equal(page.status, 503);
+    assert.match(await page.text(), /Temporarily unavailable/);
+  } finally {
+    await db.query('ALTER VIEW s1_work_order_lookup_v2_hidden RENAME TO s1_work_order_lookup_v2');
+  }
+  assert.equal((await fetch(`${baseUrl}/ui/procurement/new`, { headers: { cookie } })).status, 200);
+});

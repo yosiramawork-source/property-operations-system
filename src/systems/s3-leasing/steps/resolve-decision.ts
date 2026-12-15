@@ -31,7 +31,7 @@ async function askHuman(ctx: StepContext, inquiry: InquiryRow, decision: Exclude
   const proposed = { inquiry_id: inquiry.id, reasons: decision.reasons, redirect: redirect?.status ?? null, reply_target: inquiry.reply_target };
   // Opened here with S3's expiry; the worker's own call for the same step is then a no-op.
   await openTask(ctx.db, { tenantId: ctx.tenant.tenantId, runId: ctx.runId, stepName: STEP, reason: decision.platformReason, summary, proposed, expiresInHours: config.reviewExpiryHours });
-  await addLeadEvent(ctx.db, { tenantId: ctx.tenant.tenantId, inquiryId: inquiry.id, eventType: 'review_opened', actorType: 'system', reason: decision.platformReason, payload: { reasons: decision.reasons } });
+  await addLeadEvent(ctx.db, { tenantId: ctx.tenant.tenantId, inquiryId: inquiry.id, eventType: 'review_opened', actorType: 'system', reason: decision.reasons.join(', '), payload: { reasons: decision.reasons, platform_reason: decision.platformReason } });
   return { kind: 'wait_human', reason: decision.platformReason, summary, proposed, output: { waiting: true } };
 }
 

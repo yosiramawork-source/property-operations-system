@@ -19,8 +19,10 @@ const RFQ: Record<RfqStatus, readonly RfqStatus[]> = {
 
 const INVITATION: Record<InvitationStatus, readonly InvitationStatus[]> = {
   draft: ['sent', 'undeliverable'],
-  sent: ['quoted', 'declined'],
-  undeliverable: [],
+  // `undeliverable` also after a bounce (ADR-0019). A vendor who answers anyway, for
+  // example from another address, is then reachable after all.
+  sent: ['quoted', 'declined', 'undeliverable'],
+  undeliverable: ['quoted', 'declined'],
   quoted: ['declined'],
   declined: ['quoted'],
 };

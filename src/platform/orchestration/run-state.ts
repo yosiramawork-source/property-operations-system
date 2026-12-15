@@ -176,9 +176,18 @@ export async function failStep(
   );
 }
 
-/** Exponential backoff with jitter: 30s, 60s, 120s (+/- 20%). */
-export function backoffMs(attempt: number, baseMs = 30_000): number {
-  const exponential = baseMs * 2 ** Math.max(0, attempt - 1);
-  const jitter = exponential * 0.2 * (Math.random() * 2 - 1);
-  return Math.max(1_000, Math.round(exponential + jitter));
+/**
+ * How long a run waits before each retry of a transient failure: 30 s, 1, 2,
+ * 5 and 10 minutes, about 18 minutes in all. Until 15 December 2026 it was
+ * 30/60/120 s, so a network outage of four minutes already sent the email in
+ * hand to the DLQ, where a person had to replay it (chaos test S1-C5).
+ */
+export const RETRY_DELAYS_MS: readonly number[] = [30_000, 60_000, 120_000, 300_000, 600_000];
+
+/** The wait before retry number `attempt` (1 is the first), +/- 20% so runs do not retry in step. */
+export function backoffMs(attempt: number): number {
+  const index = Math.min(Math.max(1, attempt), RETRY_DELAYS_MS.length) - 1;
+  const base = RETRY_DELAYS_MS[index]!;
+  const jitter = base * 0.2 * (Math.random() * 2 - 1);
+  return Math.round(base + jitter);
 }

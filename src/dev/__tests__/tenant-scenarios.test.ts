@@ -60,12 +60,12 @@ test('scenarios: emergencies trip the keyword rules even if the model says routi
   }
 });
 
-test('scenarios: non-emergency emails avoid emergency keywords, except the deliberate "asap" ones', () => {
+test('scenarios: non-emergency emails avoid emergency keywords; an English "asap" raises nothing', () => {
   for (const s of [...of('routine'), ...of('urgent'), ...of('typo_building'), ...of('wrong_unit'), ...of('vague'), ...of('common_area')]) {
     const decision = decideUrgency({ text: source(s), modelUrgency: 'routine', category: 'other' });
-    if (s.expect.note?.includes('asap')) assert.equal(decision.urgency, 'emergency', s.text);
-    else assert.notEqual(decision.urgency, 'emergency', s.text);
+    assert.notEqual(decision.urgency, 'emergency', s.text);
   }
+  assert.ok(of('routine').some((s) => s.text.includes('asap')), 'some of them do say "asap"');
 });
 
 test('scenarios: a misspelt building is never the exact label; a wrong unit never exists', () => {
