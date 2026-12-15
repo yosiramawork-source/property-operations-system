@@ -42,7 +42,7 @@ Tanda: ✅ terbukti di laptop atau oleh tes · ⚠️ sebagian · ❌ butuh serv
 | # | Hal | Cara memeriksa | Di laptop | Di server (bukti) |
 |---|---|---|---|---|
 | D1 | Poller, worker, dan server hidup 24 jam tanpa henti | `worker_heartbeats` dan log tanpa jeda | ❌ dipersingkat di laptop | |
-| D2 | **Kedaluwarsa tugas 7 hari** terjadi sungguhan: `hitl_expired` menyala, tugas dibuka lagi dengan `npm run hitl -- reopen` | Email alert dan `audit_log` | ❌ hanya tes | |
+| D2 | **Kedaluwarsa tugas 7 hari** terjadi sungguhan: `hitl_expired` menyala, tugas dibuka lagi dengan `npm run hitl -- reopen` | Email alert dan `audit_log`; `expires_at - created_at` di `hitl_tasks` adalah 7 hari | ⚠️ tes; sebelum 15 Des 2026 tugas S2 hangus setelah 24 jam | |
 | D3 | Alert malam hari sampai ke orang yang bertugas | Alert sengaja setelah pukul 22.00; waktu terima dicatat | ❌ | |
 
 ## E. Orang

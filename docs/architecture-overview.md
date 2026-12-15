@@ -89,7 +89,7 @@ Deliberately not used yet: Trigger.dev, Inngest, Temporal (see [ADR-0004](adr/00
 Stated plainly, because the report does too:
 
 - No real mailbox has been connected; IMAP latency is untested
-- The extraction gate passes on a real model, but only just: `extract-v3` on DeepSeek-V4.1-Flash scores urgency 1.00 and category 0.85 (the gate) in two runs (`reports/eval-extract-v3.md`). Categories have no written definitions yet. An email naming two locations now goes to a human instead of losing one (deterministic check, 11 tests)
+- The extraction gate passes on a real model: `extract-v4` on DeepSeek-V4.1-Flash scores urgency 1.00 and category 0.957 (gate 0.85) in two runs (`reports/eval-extract-v4.md`), on 23 synthetic cases. Apart from locks and keys, categories have no written definitions yet. An email naming two locations now goes to a human instead of losing one (deterministic check, 11 tests)
 - Operator pages exist (ADR-0008), but no client coordinator has used them yet
 - Token creation and revocation are not written to `audit_log` yet
 - One tenant per deployment: the API takes the tenant from configuration, not from the token

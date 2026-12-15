@@ -345,6 +345,7 @@ Contoh yang diharapkan untuk S1 (belum final, menunggu spesifikasi): `s1_mainten
 | Data | Retensi awal | Catatan |
 |---|---|---|
 | `events.raw_payload` | 90 hari (usulan) | Ditinjau per klien; PII diredaksi lebih dulu |
+| Berkas lampiran | Menurut konfigurasi tiap sistem | Satu berkas bisa ditunjuk beberapa sistem; dihapus oleh yang terakhir melepasnya (`src/platform/storage/remove.ts`) |
 | `workflow_runs`, `workflow_steps` | 24 bulan | Untuk audit dan analisis |
 | `audit_log` | Tidak dihapus selama kontrak | Kewajiban audit |
 | `llm_calls` | 12 bulan | Cukup untuk analisis biaya |

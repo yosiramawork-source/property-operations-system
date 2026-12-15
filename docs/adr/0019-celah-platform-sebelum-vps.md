@@ -37,11 +37,11 @@ Laporan ketahanan S1 sampai S4 mencatat celah yang harus ditutup sebelum fase VP
    - **"bocor"** menjadi minimal `urgent`, bukan `emergency`, hanya bila yang bocor cuma AC dan teksnya tidak memuat tanda bahaya (listrik, kabel, percikan, air menggenang, plafon, pipa, atap).
    - Model tetap boleh menaikkan keduanya ke `emergency`. Pengecualian hanya berlaku untuk daftar bawaan: klien yang menambahkan kata itu sendiri mendapatkannya tanpa pengecualian.
 
-6. **Masalah kunci dan pintu memakai kategori `other`**, lewat satu kalimat di prompt `extract-v4`. Tidak ada kategori baru. **Prompt itu belum dipakai:** pipeline tetap `extract-v3` sampai eval lulus dua kali berturut-turut (ADR-0007). Sampai saat itu kasus kunci tetap bisa masuk antrean manusia.
+6. **Masalah kunci dan pintu memakai kategori `other`**, lewat satu kalimat di prompt `extract-v4`. Tidak ada kategori baru. Prompt itu baru boleh dipakai setelah eval lulus dua kali berturut-turut (ADR-0007). *(Terpenuhi 15 Desember 2026 malam; pipeline memakai `extract-v4`. Bukti: [`../reports/eval-extract-v4.md`](../reports/eval-extract-v4.md).)*
 
 7. **S4 temuan 6 diterima untuk fase 1:** satu pesan vendor yang belum diputuskan menahan persetujuan semua PO ke vendor itu. Gagal ke arah aman, karena pesan itu bisa berisi koreksi harga. Ditinjau dengan data pilot.
 
-8. **Kontrak baca yang rusak dijawab 503 `contract_broken`** di API dan halaman "Temporarily unavailable" di `/ui`. Kesalahannya kelas sendiri, `ContractBrokenError`, tetap `permanent` untuk worker: run masuk DLQ dan alert `*_contract_broken` menyala. Berlaku untuk S3 dan S4; pembacaan S2 belum dipindah.
+8. **Kontrak baca yang rusak dijawab 503 `contract_broken`** di API dan halaman "Temporarily unavailable" di `/ui`. Kesalahannya kelas sendiri, `ContractBrokenError`, tetap `permanent` untuk worker: run masuk DLQ dan alert `*_contract_broken` menyala. Berlaku untuk S2, S3, dan S4 (S2 sejak 15 Desember 2026 malam).
 
 Tidak ada migrasi. Semua status dan jenis peristiwa yang dipakai sudah ada di skema.
 
@@ -65,7 +65,7 @@ Tidak ada migrasi. Semua status dan jenis peristiwa yang dipakai sudah ada di sk
 **Negatif dan yang harus diperhatikan:**
 
 - LLM atau SMTP yang benar-benar mati baru masuk DLQ, dan alert `dlq_unresolved` baru menyala, ±15 menit lebih lambat. `emergency_unanswered` tetap lima menit.
-- Percobaan dihitung dari `run.attempt`, yang juga bertambah saat run dilanjutkan setelah keputusan manusia. Run seperti itu punya satu atau dua percobaan lebih sedikit.
+- Percobaan dihitung dari `run.attempt`. Keputusan manusia dan replay DLQ mengembalikannya ke nol, jadi run itu mendapat jadwal penuh lagi *(diubah 15 Desember 2026 malam; sebelumnya run seperti itu punya percobaan lebih sedikit, dan replay saat gangguan masih berlangsung langsung jatuh lagi ke DLQ)*.
 - Server yang memantulkan tanpa laporan baku, atau tanpa menyertakan Message-ID, tetap tidak dikenali. Log poller menulis `bounce: unmatched`.
 - Pantulan diuji dengan contoh gaya Gmail, Postfix, dan Exchange, dan **belum** dengan pantulan sungguhan. Itu ada di checklist go-live S3 dan S4.
 - Kata Inggris "leak" dan "smoke" tidak berubah: "AC leak" tetap darurat.

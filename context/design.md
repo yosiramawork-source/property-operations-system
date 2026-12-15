@@ -151,7 +151,7 @@ Aturan:
 
 | Kelas | Contoh | Perlakuan | Retry |
 |---|---|---|---|
-| `TRANSIENT` | timeout, 429, 5xx, koneksi putus | Retry setelah 30 detik, 1, 2, 5, lalu 10 menit, masing-masing ±20% (`RETRY_DELAYS_MS`, ADR-0019) | Ya, maksimum sesuai `limits.maxRetries` (bawaan 5) |
+| `TRANSIENT` | timeout, 429, 5xx, koneksi putus | Retry setelah 30 detik, 1, 2, 5, lalu 10 menit, masing-masing ±20% (`RETRY_DELAYS_MS`, ADR-0019) | Ya, maksimum sesuai `limits.maxRetries` (bawaan 5); keputusan manusia dan replay memulai hitungan dari nol |
 | `AUTH` | token kedaluwarsa, scope kurang | Refresh token sekali; jika gagal → alert | Terbatas |
 | `VALIDATION` | skema tidak cocok, field wajib kosong | Kembalikan ke `NEEDS_HUMAN` | Tidak otomatis |
 | `BUSINESS_RULE` | melewati ambang nilai, duplikat terdeteksi | `NEEDS_HUMAN` atau `REJECTED` | Tidak |

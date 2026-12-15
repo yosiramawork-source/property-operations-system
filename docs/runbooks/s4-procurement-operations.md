@@ -206,5 +206,5 @@ Perintah ini menulis CSV master vendor dengan alamat alias ke `logs/` (tidak di-
 
 - `npm run retention -- --attachments` (uji kering), lalu `--apply`. Setelah `document_retention_days` (awal 180), subject dan isi email vendor, teks PDF, berkas PDF, dan keluaran model dikosongkan, termasuk teks di payload event S4.
 - **Tidak** dikosongkan: pesan yang belum selesai (`received`, `needs_review`) dan pesan milik RFQ yang masih `open`.
-- Berkas PDF disimpan menurut checksum, jadi satu PDF bisa dipakai bersama S1, S2, dan S4. S4 menghapus berkas hanya bila tidak ada baris lain, di sistem mana pun, yang masih menunjuknya (`filesKeptShared` di hasil).
+- Berkas PDF disimpan menurut checksum, jadi satu PDF bisa dipakai bersama S1, S2, dan S4. Setiap sistem menghapus berkas hanya bila tidak ada baris lain, di sistem mana pun, yang masih menunjuknya (`filesKeptShared` di hasil).
 - RFQ, undangan, penawaran, PO, hasil cek, notifikasi, dan timeline tetap ada sampai tenant dihapus (`npm run erase`).

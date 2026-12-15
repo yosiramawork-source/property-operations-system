@@ -98,6 +98,13 @@ Pemilik mengirim satu invoice yang ditulis di badan email dari Gmail pribadinya 
 | 6 | Invoice dari pengirim baru masuk folder Spam Gmail; poller hanya membaca Inbox, sehingga invoice itu tidak terlihat oleh siapa pun | Invoice manual pemilik | Belum diubah di kode. Untuk klien nyata: filter mailbox "jangan pernah ke Spam" untuk alamat invoice, masuk checklist go-live S2. Membaca folder Spam secara otomatis ditolak: membuka jalan bagi email sampah yang sengaja disaring |
 | 7 | Skrip chaos memakai work order yang sudah disisihkan untuk invoice manual pemilik | Invoice manual pemilik | Kesalahan proses uji, bukan sistem. Untuk fase berikutnya: work order untuk uji manual dicadangkan di log simulator sebelum chaos dijalankan |
 
+**Tambahan 15 Desember 2026** (ditemukan saat menyiapkan VPS, bukan di fase ini):
+
+| # | Temuan | Ditemukan oleh | Tindakan |
+|---|---|---|---|
+| 8 | **Tugas S2 kedaluwarsa setelah 24 jam, bukan 168 jam** seperti di `design.md` §11. Setelan `review_expiry_hours` dibaca dan diuji, tetapi tidak pernah diteruskan ke tugasnya. 51 dari 53 tugas S2 di database uji hangus karena itu. Alert `s2_review_backlog` (48 jam) juga tidak pernah bisa menyala, karena tugasnya sudah hangus lebih dulu | Data `hitl_tasks` di database dev | Diperbaiki, dengan tes yang mengukur umur tugas sungguhan |
+| 9 | Retensi S2 menghapus PDF walaupun S1 atau S4 masih menunjuk berkas yang sama | Tinjauan kode | Diperbaiki: `src/platform/storage/remove.ts`, tes `retention-shared-files.test.ts` |
+
 ## 8. Ekspor dan gladi produksi
 
 **Ekspor:** satu batch berisi 48 invoice siap bayar (total USD 12.551,00); unduhan ulang identik byte demi byte; batch kedua ditolak `nothing_to_export`.

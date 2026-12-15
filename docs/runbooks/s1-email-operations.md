@@ -210,11 +210,12 @@ npm run dlq -- replay <run_id|all> --actor you@example.com    # run it again aft
 npm run dlq -- close <run_id> --actor you@example.com --reason "why"   # never run it again
 ```
 
-Each replay and close is written to `audit_log` with the actor, and `npm run dlq` closes
+A replayed run gets all five retries again, so replaying while the provider is still
+down is safe. Each replay and close is written to `audit_log` with the actor, and `npm run dlq` closes
 the items of replayed runs that have finished. The same by hand, if the script cannot run:
 
 ```sql
-UPDATE workflow_runs SET status = 'READY', failure_class = NULL, failure_reason = NULL,
+UPDATE workflow_runs SET status = 'READY', attempt = 0, failure_class = NULL, failure_reason = NULL,
        next_retry_at = NULL WHERE id = 'run_...';
 UPDATE dlq_items SET replayed_at = now(), replay_count = replay_count + 1 WHERE run_id = 'run_...';
 ```
@@ -274,7 +275,8 @@ npm run retention -- --apply --attachments  # also removes old attachment files 
 
 Run it daily from cron. A dry run is the default because deleting data should
 never be the accidental result of a typo. Event rows survive; only their payload
-is nulled, so the audit trail keeps its shape.
+is nulled, so the audit trail keeps its shape. A stored file that another request,
+S2 or S4 still points to is kept (`filesKeptShared`); the last one to let go deletes it.
 
 ### 5.2 Erasing a tenant on request
 

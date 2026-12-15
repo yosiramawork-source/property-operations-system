@@ -97,5 +97,5 @@ Invoice yang sudah "Ready to pay" masih bisa ditarik kembali sebelum diekspor ("
 
 ## 6. Retensi dan penghapusan
 
-- `npm run retention -- --attachments` (dry run) lalu `--apply`: setelah `document_retention_days` (awal 90), PDF invoice dihapus dari disk dan teksnya dikosongkan; invoice, cek, pasangan, dan timeline tetap ada.
+- `npm run retention -- --attachments` (dry run) lalu `--apply`: setelah `document_retention_days` (awal 90), PDF invoice dihapus dari disk dan teksnya dikosongkan; invoice, cek, pasangan, dan timeline tetap ada. Berkas yang masih ditunjuk S1 atau S4 dibiarkan (`filesKeptShared`) dan dihapus oleh sistem terakhir yang melepasnya.
 - `npm run erase` menghapus semua data S2 tenant bersama data S1 dan platform, dan mencatat jumlah baris per tabel di `erasure_log`.

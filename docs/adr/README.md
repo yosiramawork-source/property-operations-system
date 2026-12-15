@@ -22,7 +22,7 @@ Catatan keputusan arsitektur untuk Operator Platform. Satu keputusan material, s
 | [0016](0016-s4-permintaan-harga-dan-po-fase-1.md) | S4 = Vendor Quotes & Purchase Orders, batasnya dengan S1 dan S2, dan ruang lingkup fase 1 | Diterima (13 Des 2026); belum dibangun |
 | [0017](0017-platform-sistem-keempat.md) | Platform untuk sistem keempat: tabel notifikasi tetap terpisah, kontrak master vendor, pembaca dokumen bersama | Diterima (13 Des 2026); belum diimplementasi; diperluas oleh 0018 |
 | [0018](0018-kode-s4-sebelum-milestone-s3.md) | Kode S4 dimulai sebelum milestone S3, dengan aturan keamanan run; email S4 dikirim dari alias `+procurement` (hasil tinjauan terhadap S3) | Diterima (13 Des 2026); rencana S4 disetujui hari yang sama; bagian pantulan di butir 4 diubah oleh 0019 |
-| [0019](0019-celah-platform-sebelum-vps.md) | Celah platform sebelum VPS: jadwal coba-ulang ±18 menit, pantulan dikaitkan dengan kiriman, kontrak rusak 503, dan empat kebijakan | Diterima (15 Des 2026) lewat pendelegasian; diimplementasi hari yang sama, kecuali prompt `extract-v4` (menunggu eval) |
+| [0019](0019-celah-platform-sebelum-vps.md) | Celah platform sebelum VPS: jadwal coba-ulang ±18 menit, pantulan dikaitkan dengan kiriman, kontrak rusak 503, dan empat kebijakan | Diterima (15 Des 2026) lewat pendelegasian; diimplementasi hari yang sama, termasuk prompt `extract-v4` (eval lulus dua kali) |
 
 ADR tidak diubah setelah diterima. Jika keputusan berubah, buat ADR baru yang menggantikan yang lama, dan tandai yang lama sebagai `Digantikan oleh NNNN`.
 

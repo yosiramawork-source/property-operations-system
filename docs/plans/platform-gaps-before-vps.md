@@ -76,6 +76,8 @@ Selesai 15 Desember 2026. `npm run verify`: typecheck bersih, **506 dari 506 tes
 | 7 | Kata kunci **selesai**. Kategori kunci **ditunda**: prompt `extract-v4`, tiga kasus golden baru, dan pilihan `--prompt` di alat eval sudah siap, tetapi gateway LLM mati saat pengerjaan, jadi eval belum dijalankan | `urgency.test.ts`, `extract-prompt.test.ts`; ADR-0019 butir 5 dan 6 |
 | 8 | **Selesai** ditulis; pengisiannya di server | `docs/runbooks/s2-`, `s3-`, `s4-go-live-checklist.md` |
 
+**Selesai 15 Desember 2026 malam** (persetujuan pemilik di chat: "Ya, kerjakan"): prompt `extract-v4` lulus eval dua kali dan dipakai ([`../reports/eval-extract-v4.md`](../reports/eval-extract-v4.md)), dan tindak lanjut di akhir bagian ini dikerjakan. `npm run verify`: **515 dari 515 tes lulus**. Petunjuk berikut disimpan sebagai riwayat.
+
 **Mengaktifkan `extract-v4`** (setelah gateway menyala), dari folder utama proyek:
 
 ```bash
@@ -86,10 +88,13 @@ Jalankan dua kali. Bila keduanya exit 0: ganti `extract-v3.ts` menjadi `extract-
 
 **Setelah branch ini digabung:** folder utama butuh `npm install` sekali, karena versi `nodemailer` berubah. Sebaiknya sesudah pemeriksaan RFQ 72 jam pada Kamis 17 Desember.
 
-**Tindak lanjut di luar ruang lingkup, belum dikerjakan:**
+**Tindak lanjut di luar ruang lingkup rencana ini:**
 
-- S4 (`steps/decide.ts`) dan S2 (`steps/resolve-decision.ts`) juga menulis kategori platform ke linimasa, seperti S3 sebelum butir 5.
-- Pembacaan view S1 oleh S2 belum memakai `ContractBrokenError`, jadi halaman S2 masih menjawab 500.
-- Retensi S2 bisa menghapus berkas PDF yang masih dirujuk S4. Perlu diperiksa.
-- "AC leak" (bahasa Inggris) tetap darurat; hanya "bocor" yang diputuskan.
-- Run yang pernah menunggu manusia punya percobaan ulang lebih sedikit, karena `run.attempt` menghitung setiap klaim.
+| Hal | Status |
+|---|---|
+| S4 (`steps/decide.ts`) dan S2 (`steps/resolve-decision.ts`) menulis kategori platform ke linimasa | **Selesai 15 Des malam.** Linimasa memuat alasan sistemnya sendiri; baris lama di halaman S2 ikut terbaca benar |
+| Pembacaan view S1 oleh S2 belum memakai `ContractBrokenError` | **Selesai 15 Des malam.** 503 `contract_broken`; worker tetap memasukkannya ke DLQ |
+| Retensi S2 bisa menghapus PDF yang masih dirujuk S4 | **Terbukti benar dan diperbaiki 15 Des malam, juga untuk S1.** Satu fungsi untuk semua sistem, `src/platform/storage/remove.ts`: berkas dihapus hanya bila tidak ada baris lain yang menunjuknya |
+| Run yang pernah menunggu manusia punya percobaan ulang lebih sedikit | **Selesai 15 Des malam.** Keputusan manusia dan replay DLQ mengembalikan jatah percobaan penuh |
+| **Baru ditemukan 15 Des malam:** tugas S2 kedaluwarsa setelah 24 jam, bukan 7 hari (`review_expiry_hours`). Setelan itu dibaca dan diuji, tetapi tidak pernah sampai ke tugasnya. 51 tugas uji S2 hangus karena ini, dan alert `s2_review_backlog` (48 jam) tidak pernah bisa menyala | **Selesai.** Pipeline tiap sistem menyatakan masa tunggunya sendiri (`reviewExpiryHours`), juga untuk tugas yang dibuka worker setelah galat |
+| "AC leak" (bahasa Inggris) tetap darurat; hanya "bocor" yang diputuskan | Tidak diubah: kebijakan, arahnya aman |
