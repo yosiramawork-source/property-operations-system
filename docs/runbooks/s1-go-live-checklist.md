@@ -34,7 +34,7 @@ the client, or you.
 | B3 | A real test email gets its acknowledgement within 120 s | send from a phone; compare timestamps | ✅ real Gmail: reply 5 s after ingest, 15 Nov | |
 | B4 | A reply to the acknowledgement attaches to the same request | reply from the phone; one request, two messages | ✅ real Gmail reply threaded to MR-2026-0006, 15 Nov | |
 | B5 | Auto-replies open no request | send an out-of-office | ✅ fixture `05-auto-reply` skipped | |
-| B6 | A bounce marks the email it is about (ADR-0019) | send a request whose Reply-To does not exist; poller log `bounce: recorded`, alert `s1_reporter_unreachable` | ⚠️ tests with Gmail, Postfix and Exchange samples, no real bounce yet | |
+| B6 | A bounce marks the email it is about (ADR-0019) | a request whose **From** address does not exist (S1 answers the sender and ignores Reply-To; that address must also be in `INBOUND_SENDER_ALLOWLIST` when the list is used); poller log `bounce: recorded`, alert `s1_reporter_unreachable` | ⚠️ tests with Gmail, Postfix and Exchange samples; a real Gmail bounce is read correctly (15 Dec), not yet recorded live | |
 
 ## C. LLM (ADR-0007)
 

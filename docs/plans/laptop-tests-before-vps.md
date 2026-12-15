@@ -19,8 +19,8 @@ Selama menyala: aplikasi Claude dan jendela terminalnya terbuka, charger terpasa
 
 | # | Uji | Cara | Lulus bila | Hasil |
 |---|---|---|---|---|
-| U1 | Pantulan email sungguhan, S1, S3, dan S4 | Satu email uji per sistem dengan alamat balasan yang tidak ada | Log poller `bounce: recorded`; baris kiriman `undeliverable`; terlihat di linimasa; alert yang sesuai menyala | belum |
-| U2 | Alert malam hari | Salah satu pantulan U1 dikirim setelah pukul 22.00 | Email alert diterima sebelum pagi; jam terima dicatat | belum |
+| U1 | Pantulan email sungguhan, S1, S3, dan S4 | Alamat di `operator-platform.test` (tidak pernah ada, jadi tidak sampai ke siapa pun). S3: email portal dengan Reply-To itu. S4: permintaan harga ke satu vendor uji beralamat itu. S1: pengirimnya sendiri harus beralamat itu dan masuk `INBOUND_SENDER_ALLOWLIST`, jadi dijalankan setelah sistem dinyalakan ulang Rabu | Log poller `bounce: recorded`; baris kiriman `undeliverable`; terlihat di linimasa; alert yang sesuai menyala | belum |
+| U2 | Alert malam hari | Pantulan S4 dikirim setelah pukul 22.00. Bukan S3: `s3_reply_undelivered` sudah menyala sejak sebelumnya, jadi tidak mengirim email baru | Email alert diterima sebelum pagi; jam terima dicatat | belum |
 | U3a | Kedaluwarsa tugas S1, 24 jam | Empat tugas S1 terbuka, jatuh tempo Rabu 04.26–04.38. Tidak disentuh | Run menjadi `EXPIRED` dalam beberapa menit; satu dibuka lagi dengan `npm run hitl -- reopen` lalu diputuskan | belum |
 | U3b | Kedaluwarsa tugas S3, 24 jam | Satu email yang pasti masuk antrean, dikirim Rabu sekitar 16.15 | Sama seperti U3a, Kamis sekitar 16.15 | belum |
 | U3c | Kedaluwarsa tugas S4, 72 jam | Lima tugas S4 terbuka, jatuh tempo Jumat 04.50. Paling sedikit satu dibiarkan | Sama seperti U3a | belum |
@@ -30,6 +30,8 @@ Selama menyala: aplikasi Claude dan jendela terminalnya terbuka, charger terpasa
 | U7 | Internet benar-benar putus ±10 menit | Wi-Fi dimatikan saat ada email yang sedang dikirim | Pulih sendiri; **tidak ada** yang masuk DLQ (dulu masuk, S1-C5) | belum |
 | U8 | Gladi VPS terakhir, keempat sistem, kode final | `docker-compose.prod.yml` + `docker-compose.local.yml`, proyek Docker terpisah, model sungguhan dari dalam container, termasuk satu invoice S2 | Semua sistem memproses satu item; backup dan restore cocok | belum |
 | U9 | Prompt `extract-v4` di pipeline | Satu email uji tentang kunci, setelah versi baru dipasang | Kategori `other`, tanpa antrean karena kategori | belum |
+
+**Bukti awal U1, 15 Desember 19.28 WIB (hanya membaca):** pantulan Gmail sungguhan dari uji S3-C3d (13 Desember) dibaca oleh kode baru sebagai gagal permanen (`5.1.2`). Message-ID dan penerimanya sama persis dengan baris `s3_notifications` yang masih `sent`. Pantulan itu sudah diproses versi lama, jadi barisnya tidak berubah.
 
 **Tidak muat sebelum Jumat:** kedaluwarsa tugas S2 (7 hari). Dibuktikan tes otomatis, dan sekali secara langsung di VPS (checklist S2 D2).
 
