@@ -10,9 +10,9 @@
 | Waktu (WIB) | Sistem | Isi |
 |---|---|---|
 | Rabu 16 Des 07.46 – 14.00 | Menyala | U1, U7, U8, U9, gelombang keempat sistem, eval lewat River |
-| Rabu 16 Des sekitar 13.50 | Menyala | Satu email S1 dan satu email S3 yang masuk antrean, jatuh tempo Kamis sekitar 13.50 |
-| **Rabu 14.00 – Kamis 13.45** | **Mati** | U4: melewati jam pengingat 15.59 |
-| Kamis 17 Des 13.45 – 16.15 | Menyala | U4 (segera setelah menyala), U3a dan U3b (sekitar 13.50), U6 (15.59) |
+| Rabu 16 Des 13.47 | Menyala | Satu email S1 dan satu email S3 masuk antrean, jatuh tempo Kamis 13.47.21 dan 13.47.55 |
+| **Rabu 13.48 – Kamis 13.35** | **Mati** | U4: melewati jam pengingat 15.59 |
+| Kamis 17 Des **13.35** – 16.15 | Menyala | U4 (segera setelah menyala), U3a dan U3b (13.47), U6 (15.59). Menyala 13.35 dan bukan 13.45, supaya kedua tugas jatuh tempo saat sistem sudah berjalan |
 
 Selama menyala: aplikasi Claude dan jendela terminalnya terbuka, charger terpasang. Sejak 16 Desember 08.17 aplikasi memanggil penyedia LLM (River) langsung, jadi gateway di laptop tidak dipakai lagi (ADR-0007, riwayat).
 
@@ -22,10 +22,10 @@ Selama menyala: aplikasi Claude dan jendela terminalnya terbuka, charger terpasa
 |---|---|---|---|---|
 | U1 | Pantulan email sungguhan, S1, S3, dan S4 | Alamat di `operator-platform.test` (tidak pernah ada, jadi tidak sampai ke siapa pun). S3: email portal dengan Reply-To itu. S4: permintaan harga ke satu vendor uji beralamat itu. S1: pengirimnya sendiri harus beralamat itu dan masuk `INBOUND_SENDER_ALLOWLIST`, jadi dijalankan setelah sistem dinyalakan ulang Rabu | Log poller `bounce: recorded`; baris kiriman `undeliverable`; terlihat di linimasa; alert yang sesuai menyala | **lulus** 16 Des: S3 07.48, S1 08.22, S4 08.23. Dicatat 16–20 detik setelah email dikirim; ketiga alert terkirim lewat email |
 | U2 | Alert malam hari | Pantulan S4 dikirim setelah pukul 22.00. Bukan S3: `s3_reply_undelivered` sudah menyala sejak sebelumnya, jadi tidak mengirim email baru | Email alert diterima sebelum pagi; jam terima dicatat | **pindah ke VPS** (S2 D3, S3 D3). Pengiriman email alert siang hari terbukti di U1 |
-| U3a | Kedaluwarsa tugas S1, 24 jam | Empat tugas S1 terbuka, jatuh tempo Rabu 04.26–04.38. Tidak disentuh | Run menjadi `EXPIRED` dalam beberapa menit; satu dibuka lagi dengan `npm run hitl -- reopen` lalu diputuskan | diulang, Kamis sekitar 13.50 |
-| U3b | Kedaluwarsa tugas S3, 24 jam | Satu email yang pasti masuk antrean, dikirim Rabu sekitar 13.50 | Sama seperti U3a, Kamis sekitar 13.50 | belum |
+| U3a | Kedaluwarsa tugas S1, 24 jam | Empat tugas S1 terbuka, jatuh tempo Rabu 04.26–04.38. Tidak disentuh | Run menjadi `EXPIRED` dalam beberapa menit; satu dibuka lagi dengan `npm run hitl -- reopen` lalu diputuskan | **berjalan**: MR-2026-0205, `hitl_01M9YSP1H5KW0G91XW1TN1102D`, jatuh tempo Kamis 13.47.21 |
+| U3b | Kedaluwarsa tugas S3, 24 jam | Satu email yang pasti masuk antrean, dikirim Rabu 13.47 | Sama seperti U3a, Kamis 13.47 | **berjalan**: `hitl_01M9YSQ2CR10BZYGEXHNR4PWD7` (`not_rental`), jatuh tempo Kamis 13.47.55 |
 | U3c | Kedaluwarsa tugas S4, 72 jam | Lima tugas S4 terbuka, jatuh tempo Jumat 04.50. Paling sedikit satu dibiarkan | Sama seperti U3a | **pindah ke VPS** (S4 E3): sistem mati pada jam itu |
-| U4 | RFQ 72 jam (S4 AC-6): pengingat terlambat | Sistem mati melewati Rabu 15.59, hidup lagi Kamis 13.45 | Tepat satu pengingat per vendor untuk RFQ-2026-0004 | Kamis |
+| U4 | RFQ 72 jam (S4 AC-6): pengingat terlambat | Sistem mati melewati Rabu 15.59, hidup lagi Kamis 13.35 | Tepat satu pengingat per vendor untuk RFQ-2026-0004 | Kamis |
 | U5 | Run 24 jam, keempat sistem | Sekitar satu email per jam, bergantian S1–S4 | 0 pesan tertinggal, 0 DLQ, 0 email ganda, heartbeat tanpa jeda | **pindah ke VPS**. Gantinya gelombang singkat keempat sistem bersamaan (§2a): 15 email, 0 tertinggal, 0 DLQ |
 | U6 | RFQ 72 jam: batas waktu | Sesudah Kamis 15.59 | Batas terlihat di halaman; alert batas lewat; dicatat di `docs/reports/s4-laptop-resilience.md` §6 | Kamis |
 | U7 | Internet benar-benar putus ±10 menit | Wi-Fi dimatikan saat ada email yang sedang dikirim | Pulih sendiri; **tidak ada** yang masuk DLQ (dulu masuk, S1-C5) | **lulus** 16 Des 10.40–11.01: putus 10,6 menit, 0 DLQ (§2a) |
@@ -52,6 +52,9 @@ Selama menyala: aplikasi Claude dan jendela terminalnya terbuka, charger terpasa
 - U1 dan U2 bergeser ke Rabu. Pengirim `.test` untuk S1 diizinkan hanya untuk proses hari itu; `.env` tidak diubah.
 - **U1 bagian S3 lulus, 16 Desember 07.48 WIB.** Balasan `lead_ack_listing` untuk LD-2026-0068 terkirim 07.48.06; pantulan Gmail (`5.1.2`) dicatat 07.48.26: log poller `bounce: recorded`, baris `s3ntf_01M9Y5457FQBA8Z7GK620GA685` menjadi `undeliverable`, linimasa lead `notification_skipped: bounced`.
 - **Pengamatan, bukan galat:** email uji S1 (MR-2026-0198) berbunyi "No sparks, no smell". Model menjawab `routine`, tetapi kata kunci `sparks` menaikkannya menjadi `emergency`. Aturan kata kunci memang tidak membaca "no"; arahnya aman, dan mengubahnya adalah keputusan pemilik. Akibatnya MR itu tidak bisa dipakai untuk permintaan harga S4, jadi perlu satu laporan lain yang tidak darurat.
+
+- **Sistem dihentikan 16 Desember 13.48 WIB**, atas permintaan pemilik. Tidak ada yang sedang dikerjakan atau dicoba ulang saat berhenti; hanya empat pengingat S4 yang menunggu jamnya, yang pertama Rabu 15.59 (RFQ-2026-0004).
+- **Kamis sistem memakai kode baru** (`dc872d8`: baris pengantar kutipan Gmail). Kode pengingat dan kedaluwarsa tidak berubah.
 
 **Batas email** (ADR-0009 butir 4): paling banyak 30 email per gelombang, berjarak minimal 10 detik.
 
