@@ -89,13 +89,40 @@ const QUOTE_MARKERS: readonly RegExp[] = [
   /^\s*_{5,}\s*$/,
 ];
 
+/** A mail client breaks a long quote header over at most this many lines. */
+const QUOTE_HEADER_MAX_LINES = 3;
+const QUOTE_HEADER = /^(?:on|pada) .{0,300}\b(?:wrote|menulis):$/i;
+const EMAIL_ADDRESS = /[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+/;
+const YEAR = /\b20\d{2}\b/;
+const TIME_OF_DAY = /\b\d{1,2}[.:]\d{2}\b/;
+
+/**
+ * The line a mail client puts above the quoted message, in English or
+ * Indonesian, also when it is folded over several lines. It must carry an
+ * address, or a year and a time, so a sentence that merely starts with "On" or
+ * "Pada" is never mistaken for one.
+ */
+function startsQuoteHeader(lines: readonly string[], start: number): boolean {
+  let header = '';
+  for (let i = start; i < Math.min(lines.length, start + QUOTE_HEADER_MAX_LINES); i += 1) {
+    const trimmed = lines[i]!.trim();
+    if (trimmed.length === 0 || trimmed.startsWith('>')) return false;
+    header = header.length === 0 ? trimmed : `${header} ${trimmed}`;
+    if (QUOTE_HEADER.test(header)) {
+      return EMAIL_ADDRESS.test(header) || (YEAR.test(header) && TIME_OF_DAY.test(header));
+    }
+  }
+  return false;
+}
+
 /** Removes the quoted tail of an email reply, keeping the reporter's own words. */
 export function stripQuotedReply(input: string): string {
   const lines = input.split(/\r?\n/);
   const kept: string[] = [];
-  for (const line of lines) {
+  for (const [index, line] of lines.entries()) {
     const trimmed = line.trim();
     if (QUOTE_MARKERS.some((marker) => marker.test(trimmed))) break;
+    if (startsQuoteHeader(lines, index)) break;
     if (trimmed.startsWith('>')) continue;
     kept.push(line);
   }
