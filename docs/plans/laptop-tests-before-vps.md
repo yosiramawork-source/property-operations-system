@@ -35,6 +35,12 @@ Selama menyala: aplikasi Claude dan jendela terminalnya terbuka, charger terpasa
 
 **Tidak muat sebelum Jumat:** kedaluwarsa tugas S2 (7 hari). Dibuktikan tes otomatis, dan sekali secara langsung di VPS (checklist S2 D2).
 
+**Catatan jalannya uji:**
+
+- **15 Desember 20.23 WIB:** laptop dimatikan, dan dinyalakan lagi 16 Desember 07.41. Sistem menyala lagi 07.46, langsung dengan versi baru (`50c9819`), jadi pemasangan Rabu sore tidak perlu lagi. Jeda 15.50–16.10 tetap dilakukan untuk U4.
+- **U3a belum terbukti:** keempat tugas S1 jatuh tempo 04.26–04.38 saat laptop mati. Keempatnya menjadi `EXPIRED` segera setelah sistem menyala, jadi sekali lagi terlambat dan bukan langsung. Diulang dengan tugas S1 baru yang dibuat Rabu, jatuh tempo Kamis.
+- U1 dan U2 bergeser ke Rabu: S1 dan S3 setelah gateway LLM hidup, S4 setelah pukul 22.00.
+
 **Batas email** (ADR-0009 butir 4): paling banyak 30 email per gelombang, berjarak minimal 10 detik.
 
 ## 3. Yang dikerjakan pemilik
