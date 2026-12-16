@@ -39,7 +39,9 @@ Selama menyala: aplikasi Claude dan jendela terminalnya terbuka, charger terpasa
 
 - **15 Desember 20.23 WIB:** laptop dimatikan, dan dinyalakan lagi 16 Desember 07.41. Sistem menyala lagi 07.46, langsung dengan versi baru (`50c9819`), jadi pemasangan Rabu sore tidak perlu lagi. Jeda 15.50–16.10 tetap dilakukan untuk U4.
 - **U3a belum terbukti:** keempat tugas S1 jatuh tempo 04.26–04.38 saat laptop mati. Keempatnya menjadi `EXPIRED` segera setelah sistem menyala, jadi sekali lagi terlambat dan bukan langsung. Diulang dengan tugas S1 baru yang dibuat Rabu, jatuh tempo Kamis.
-- U1 dan U2 bergeser ke Rabu: S1 dan S3 setelah gateway LLM hidup, S4 setelah pukul 22.00.
+- U1 dan U2 bergeser ke Rabu: S3 setelah gateway LLM hidup, S4 setelah pukul 22.00, S1 setelah daftar pengirim diubah.
+- **U1 bagian S3 lulus, 16 Desember 07.48 WIB.** Balasan `lead_ack_listing` untuk LD-2026-0068 terkirim 07.48.06; pantulan Gmail (`5.1.2`) dicatat 07.48.26: log poller `bounce: recorded`, baris `s3ntf_01M9Y5457FQBA8Z7GK620GA685` menjadi `undeliverable`, linimasa lead `notification_skipped: bounced`.
+- **Pengamatan, bukan galat:** email uji S1 (MR-2026-0198) berbunyi "No sparks, no smell". Model menjawab `routine`, tetapi kata kunci `sparks` menaikkannya menjadi `emergency`. Aturan kata kunci memang tidak membaca "no"; arahnya aman, dan mengubahnya adalah keputusan pemilik. Akibatnya MR itu tidak bisa dipakai untuk permintaan harga S4, jadi perlu satu laporan lain yang tidak darurat.
 
 **Batas email** (ADR-0009 butir 4): paling banyak 30 email per gelombang, berjarak minimal 10 detik.
 
