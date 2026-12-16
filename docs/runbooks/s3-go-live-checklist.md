@@ -33,7 +33,7 @@ Tanda: ✅ terbukti di laptop atau oleh tes · ⚠️ sebagian · ❌ butuh serv
 |---|---|---|---|---|
 | C1 | Daftar unit tersedia diimpor, dan ada orang yang bertugas mengimpornya lagi minimal seminggu sekali | Keluaran `npm run listings`; nama dan hari; `s3_listings_stale` tidak menyala | ✅ data contoh | |
 | C2 | Nomor telepon darurat dan alamat maintenance di config adalah milik klien | `config->>'emergency_phone'` dan `maintenance_redirect_address`; telepon nomornya | ❌ | |
-| C3 | Eval S3 lulus dengan pengaturan produksi, dua kali | Perintah di [`../reports/eval-s3-extract-v1.md`](../reports/eval-s3-extract-v1.md), exit 0 dua kali | ✅ gateway laptop | |
+| C3 | Eval S3 lulus dengan pengaturan produksi, dua kali | Perintah di [`../reports/eval-s3-extract-v1.md`](../reports/eval-s3-extract-v1.md), exit 0 dua kali | ✅ dua kali lewat River, 16 Des | |
 | C4 | **Ambang keyakinan ditinjau dengan email nyata.** Pertanyaan pendek seperti parkir masuk antrean (keyakinan 0,7 di bawah ambang 0,8) | Sebaran alasan antrean setelah 25 email nyata; keputusan tertulis | ⚠️ dua dari dua masuk antrean, ke arah aman | |
 
 ## D. Waktu yang belum terbukti

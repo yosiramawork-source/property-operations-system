@@ -49,4 +49,4 @@ Model yang menjawab: `deepseek-ai/DeepSeek-V4.1-Flash`, `temperature 0`, timeout
 ## 4. Batasan
 
 - Empat kasus kunci ditulis pembuat prompt yang sama. Tinjauan wajib setelah 100 permintaan nyata tetap berlaku (S1 `design.md` §6, D1).
-- Gateway laptop, bukan penyedia yang akan dipakai server. Eval diulang dua kali di VPS (`docs/runbooks/s1-go-live-checklist.md` C5).
+- Angka di atas lewat gateway laptop. Diulang dua kali lewat River, penyedia yang akan dipakai server, pada 16 Desember dengan hasil yang sama: [`eval-river-2026-12-16.md`](eval-river-2026-12-16.md).

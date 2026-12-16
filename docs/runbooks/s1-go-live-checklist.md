@@ -34,17 +34,17 @@ the client, or you.
 | B3 | A real test email gets its acknowledgement within 120 s | send from a phone; compare timestamps | ✅ real Gmail: reply 5 s after ingest, 15 Nov | |
 | B4 | A reply to the acknowledgement attaches to the same request | reply from the phone; one request, two messages | ✅ real Gmail reply threaded to MR-2026-0006, 15 Nov | |
 | B5 | Auto-replies open no request | send an out-of-office | ✅ fixture `05-auto-reply` skipped | |
-| B6 | A bounce marks the email it is about (ADR-0019) | a request whose **From** address does not exist (S1 answers the sender and ignores Reply-To; that address must also be in `INBOUND_SENDER_ALLOWLIST` when the list is used); poller log `bounce: recorded`, alert `s1_reporter_unreachable` | ⚠️ tests with Gmail, Postfix and Exchange samples; a real Gmail bounce is read correctly (15 Dec), not yet recorded live | |
+| B6 | A bounce marks the email it is about (ADR-0019) | a request whose **From** address does not exist (S1 answers the sender and ignores Reply-To; that address must also be in `INBOUND_SENDER_ALLOWLIST` when the list is used); poller log `bounce: recorded`, alert `s1_reporter_unreachable` | ✅ live with Gmail, 16 Dec: MR-2026-0200, recorded 16 s after the reply, alert emailed | |
 
 ## C. LLM (ADR-0007)
 
 | # | Item | How to verify | Rehearsed locally | On the server (evidence) |
 |---|---|---|---|---|
 | C1 | The provider's terms allow business use, no training on client data, and the data location is known | written link or contract clause | ❌ | |
-| C2 | The server reaches the LLM endpoint | `llm_calls` rows with `status = ok` after B3 | ✅ via `host.docker.internal` | |
+| C2 | The server reaches the LLM endpoint | `llm_calls` rows with `status = ok` after B3 | ✅ straight to River from inside the container (rehearsal 16 Dec) | |
 | C3 | Real token prices set (`LLM_INPUT_USD_PER_MTOK`, `LLM_OUTPUT_USD_PER_MTOK`) | provider price page vs `.env.production` | ❌ defaults still in place | |
-| C4 | The account's rate limit is known and above expected volume | provider dashboard | ❌ (eval hit a 429 once) | |
-| C5 | Extraction gate passes on the production configuration | `node scripts/eval.ts` exit 0, twice | ✅ on the laptop gateway | |
+| C4 | The account's rate limit is known and above expected volume | provider dashboard | ❌ limit unknown; with River 4 of 21 calls got a 429 during a 15-email wave (16 Dec), all passed within two retries | |
+| C5 | Extraction gate passes on the production configuration | `node scripts/eval.ts` exit 0, twice | ✅ twice with River, 16 Dec; repeat only if the model or provider changes | |
 | C6 | The LLM API key pasted into chat on 13 November has been rotated | gateway dashboard | ❌ unconfirmed | |
 
 ## D. Data

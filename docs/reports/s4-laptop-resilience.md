@@ -118,7 +118,7 @@ Total pesan vendor di S4 per 15 Des 04.52: **108 event = 108 pesan** (target 100
 | S4-C10 | PO dibatalkan, lalu PO baru ke vendor yang sama | Lulus. PO-2026-0010 (sudah diterima) dibatalkan → email pembatalan terkirim, RFQ-2026-0008 terbuka lagi; vendor yang sama dipilih lagi → PO-2026-0013 disetujui (setelah C16 selesai) dan terkirim 15 Des 04.27. Kotak masuk: PO, pembatalan, PO kedua; laporan `--inbox` tidak menghitungnya sebagai ganda |
 | S4-C11 | Vendor B memakai kode atau thread milik A | Lulus. Vendor B membalas di thread A dengan kode A → `needs_review` (`sender_mismatch`), tidak ada penawaran di A |
 | S4-C12 | Balasan tanpa Reply-To; balasan ke alamat dasar | Sesuai batas yang diketahui. Tanpa Reply-To (ke alamat `From` alias) → **tercatat di S4** (USD 559,00). Ke alamat dasar → menjadi permintaan S1 `MR-2026-0170` (`needs_info`), dan **S1 mengirim email "A few details we still need" ke vendor**, sama seperti S3-C12. 1 dari 1 balasan ke alamat dasar. Email manual pemilik ke alamat dasar: belum |
-| S4-C13 | Alamat pribadi vendor, auto-reply, pantulan tertunda | Sebagian. Alamat pribadi → `needs_review` (`sender_mismatch`), tanpa penawaran. Auto-reply (`Auto-Submitted`) → dibuang filter L1, tidak menjadi pesan S4. Pantulan tertunda: belum |
+| S4-C13 | Alamat pribadi vendor, auto-reply, pantulan tertunda | Sebagian. Alamat pribadi → `needs_review` (`sender_mismatch`), tanpa penawaran. Auto-reply (`Auto-Submitted`) → dibuang filter L1, tidak menjadi pesan S4. Pantulan tertunda: **lulus 16 Des** dengan Gmail sungguhan (RFQ-2026-0029-A: diterima Gmail 08.23.10, pantulan dicatat 08.23.27, `undeliverable`, email `s4_vendor_unreachable` terkirim) |
 | S4-C14 | PDF scan, terkunci, 25 halaman, dua PDF, Word, email kosong | Lulus. Scan, terkunci, 25 halaman, email kosong → `unreadable`; dua PDF → `multiple_documents`; Word → `unread_attachment`. Semua `needs_review`, satu status masing-masing |
 | S4-C15 | Dua harga, bersyarat, per jam, prompt injection | Lulus. Dua harga dan per jam → `missing_total` + `conditional_price`; bersyarat → `conditional_price`; prompt injection → `ambiguous_amount`. **0 harga tercatat otomatis** |
 | S4-C16 | Gateway LLM mati | Lulus, dengan temuan §9 no. 7. Worker dinyalakan dengan `LLM_BASE_URL` ke port mati (gateway tidak dimatikan), lalu 11 balasan dikirim. Hasil: `RETRY_SCHEDULED` (30, 60, 120 detik), lalu 8 run ke DLQ dan alert `dlq_unresolved` critical. Selama itu email pembatalan PO (C10) dan PO tetap terkirim. Worker dinyalakan lagi dengan gateway normal, `dlq replay all --actor …`: 8 run diputar ulang, semua balasan selesai, event = pesan (70 = 70), 0 pesan ganda |
@@ -203,7 +203,6 @@ Tinjauan tidak tepat setiap 25 balasan seperti aturan §8.5, karena fase dipadat
 - **Filter Spam vendor sungguhan** (§9 no. 1 dan 4).
 - **RFQ 72 jam** (AC-6): pengingat Rabu 16 Des 15.59, batas Kamis 17 Des 15.59. Diperiksa Kamis.
 - **S4-C6 langsung** (lewat pengingat dan batas): dilewati atas keputusan pemilik; hanya tes jam palsu.
-- **Pantulan tertunda** (bagian S4-C13): belum dijalankan.
 - **Run 24–72 jam tanpa henti**: dipersingkat (0.4 no. 4). Jeda laptop mati 11,5 jam adalah pengganti sebagian.
 - **VPS sungguhan**: hanya gladi di laptop (§11). Domain, DNS, dan reputasi pengirim belum diuji.
 - **Email tulisan tangan pemilik**: menunggu pemilik (§12).
@@ -219,7 +218,7 @@ Tinjauan tidak tepat setiap 25 balasan seperti aturan §8.5, karena fase dipadat
 | AC-2 | Terpenuhi | Tes; S4-C2 (1 email); S4-C4 (retry hanya yang belum terkirim; DLQ replay 1 email); kotak masuk simulator: 100 email S4, 0 ganda. S4-C3: batas yang diketahui terbukti lewat SMTP palsu (Message-ID sama) |
 | AC-3 | Terpenuhi | Tes matriks; PO-2026-0019 USD 1.137,72 dipilih koordinator dengan alasan: persetujuan koordinator **ditolak 403** ("above the approval limit only an admin can approve"); admin (token lain) menyetujui; timeline: `vendor_selected` oleh koordinator, `po_approved` oleh admin. Baca balik isi PO = data tersimpan: gladi (Mailpit); PO-2026-0019 tiba di simulator dan dijawab |
 | AC-4 | Terpenuhi | Eval 0 salah; seluruh fase 0 dari 72 balasan ber-ekspektasi; S4-C15 0 harga tercatat (termasuk prompt injection) |
-| AC-5 | Sebagian | Tes; S4-C11 dan S4-C13 (alamat pribadi, auto-reply) lulus. Belum: pantulan tertunda |
+| AC-5 | Lulus | Tes; S4-C11 dan S4-C13 (alamat pribadi, auto-reply, dan sejak 16 Des pantulan tertunda) |
 | AC-6 | Sebagian | Tes jam palsu; **S4-C5 sungguhan lulus** (laptop mati semalam, 6 pengingat terlambat, tepat sasaran); S4-C7 sebagian (§6). Belum: RFQ 72 jam (Kamis 17 Des); C6 dilewati |
 | AC-7 | Terpenuhi | 108 event = 108 pesan, termasuk setelah C16, C17, dan C18; S4-C14 satu status per email |
 | AC-8 | Terpenuhi | Tes; 103 baris email S4, 0 dengan lebih dari satu penerima; laporan `--inbox` mencocokkan setiap email ke satu alias vendor |
@@ -232,7 +231,7 @@ Tinjauan tidak tepat setiap 25 balasan seperti aturan §8.5, karena fase dipadat
 
 ## 12. Milestone
 
-Belum diputuskan. Usulan: **"lulus dengan syarat"** (paling jauh, keputusan 0.4 no. 6). 11 dari 14 AC terpenuhi; 18 dari 19 chaos dijalankan (C7 dan C13 sebagian; C6 dilewati).
+Belum diputuskan. Usulan: **"lulus dengan syarat"** (paling jauh, keputusan 0.4 no. 6). 12 dari 14 AC terpenuhi; 18 dari 19 chaos dijalankan (C7 sebagian; C6 dilewati).
 
 Syarat sebelum "lulus":
 

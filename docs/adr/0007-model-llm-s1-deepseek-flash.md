@@ -39,3 +39,7 @@ DeepSeek-V4.1-Flash: 0 timeout dalam tiga putaran, rata-rata ±1,1–1,2 detik, 
 - **Gateway ini hanya ada di laptop.** VPS (ADR-0006) tidak bisa memanggil `localhost:20128` milik laptop. Sebelum deploy, pilih salah satu: gateway ikut dipasang di VPS, atau aplikasi memanggil API provider langsung.
 - **Syarat layanan provider belum diperiksa.** Untuk evaluasi tidak masalah karena datanya sintetis. Sebelum email klien sungguhan masuk, provider di balik model ini harus memenuhi: penggunaan bisnis/API diizinkan, data tidak dipakai untuk melatih model, dan lokasi/retensi data bisa dijelaskan ke klien. Model yang lewat akun langganan konsumen atau tier gratis/"contributor" tidak memenuhi syarat ini.
 - **Pemicu peninjauan:** sebelum T-F1 (checklist go-live); model tidak lagi tersedia; atau eval turun di bawah hasil di laporan v2.
+
+## Riwayat
+
+- **16 Desember 2026:** aplikasi memanggil API penyedia (River AI, `https://api.river.ai/v1`) langsung, tidak lagi lewat gateway lokal. Modelnya tetap `deepseek-ai/DeepSeek-V4.1-Flash`. Keempat eval lulus dua kali lewat jalur ini, dan model yang sama dipanggil dari dalam container produksi di gladi laptop (`docs/reports/eval-river-2026-12-16.md`). Pilihan "gateway atau API langsung" untuk VPS dengan ini terjawab. Yang tetap terbuka: harga token sungguhan di ledger, batas laju akun (429 sudah muncul di gelombang 15 email), dan syarat layanan penyedia untuk data klien.

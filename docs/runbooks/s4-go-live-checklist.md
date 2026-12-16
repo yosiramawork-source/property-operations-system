@@ -25,7 +25,7 @@ Tanda: ✅ terbukti di laptop atau oleh tes · ⚠️ sebagian · ❌ butuh serv
 | B2 | SPF, DKIM, dan DMARC lulus untuk alamat itu | Header email yang diterima | ❌ | |
 | B3 | **Undangan pertama tidak masuk Spam.** Enam undangan pertama ke alamat baru semuanya masuk Spam di laptop | Kirim RFQ uji ke tiga penyedia email berbeda yang belum pernah menerima email dari sistem | ❌ temuan no. 1 | |
 | B4 | Setiap vendor diberi tahu lewat telepon bahwa email akan datang dari alamat itu, dan diminta menyimpannya | Daftar vendor dengan tanggal | ❌ | |
-| B5 | **Pantulan tercatat.** Undangan ke alamat yang tidak ada menjadi `undeliverable`, dan alert `s4_vendor_unreachable` menyala. Hal yang sama berlaku untuk PO | RFQ uji ke alamat yang tidak ada; log poller `bounce: recorded` | ⚠️ tes dengan contoh pantulan Gmail, Postfix, dan Exchange; belum dengan pantulan sungguhan | |
+| B5 | **Pantulan tercatat.** Undangan ke alamat yang tidak ada menjadi `undeliverable`, dan alert `s4_vendor_unreachable` menyala. Hal yang sama berlaku untuk PO | RFQ uji ke alamat yang tidak ada; log poller `bounce: recorded` | ✅ undangan: pantulan Gmail sungguhan 16 Des (RFQ-2026-0029-A), dicatat 17 detik setelah kirim, email alert terkirim. PO: tes | |
 
 ## C. Uang dan wewenang
 
@@ -35,7 +35,7 @@ Tanda: ✅ terbukti di laptop atau oleh tes · ⚠️ sebagian · ❌ butuh serv
 | C2 | Batas persetujuan (`approval_limit_minor`) disetujui klien secara tertulis | Surat; `config->>'approval_limit_minor'` | ❌ bawaan USD 1.000,00 adalah usulan | |
 | C3 | Minimal dua orang dengan token sendiri, satu di antaranya admin. Di atas batas, pemilih dan penyetuju harus berbeda | `api_tokens`; PO uji di atas batas ditolak untuk koordinator (403) | ✅ | |
 | C4 | Isi PO (nama kantor, telepon, alamat, ketentuan) disetujui klien | Email PO uji dengan persetujuan tertulis | ❌ | |
-| C5 | Eval S4 lulus dengan pengaturan produksi, dua kali, dengan 0 harga salah yang tercatat | Perintah di [`../reports/eval-s4-extract-v1.md`](../reports/eval-s4-extract-v1.md), exit 0 dua kali | ✅ gateway laptop | |
+| C5 | Eval S4 lulus dengan pengaturan produksi, dua kali, dengan 0 harga salah yang tercatat | Perintah di [`../reports/eval-s4-extract-v1.md`](../reports/eval-s4-extract-v1.md), exit 0 dua kali | ✅ dua kali lewat River, 16 Des, 0 harga salah | |
 | C6 | Sepuluh penawaran nyata (sudah lewat) dicoba, dan harganya dibandingkan dengan yang sebenarnya | Tabel sepuluh baris | ❌ semua data laptop buatan | |
 
 ## D. Antrean

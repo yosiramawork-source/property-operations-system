@@ -32,9 +32,9 @@ Tanda: ✅ terbukti di laptop atau oleh tes · ⚠️ sebagian · ❌ butuh serv
 
 | # | Hal | Cara memeriksa | Di laptop | Di server (bukti) |
 |---|---|---|---|---|
-| C1 | Eval S2 lulus dengan pengaturan produksi, dua kali | Perintah di [`../reports/eval-s2-extract-v1.md`](../reports/eval-s2-extract-v1.md), exit 0 dua kali | ✅ gateway laptop | |
-| C2 | **Batas laju penyedia LLM** diketahui dan di atas volume terpadat (awal bulan) | Halaman penyedia; hitung 429 di `llm_calls` setelah gelombang 25 invoice | ⚠️ lima kali 429 di laptop, tertangani retry | |
-| C3 | Panggilan LLM berhasil dari dalam container | `llm_calls` berstatus `ok` setelah A1 | ⚠️ terbukti di gladi S4, belum untuk invoice | |
+| C1 | Eval S2 lulus dengan pengaturan produksi, dua kali | Perintah di [`../reports/eval-s2-extract-v1.md`](../reports/eval-s2-extract-v1.md), exit 0 dua kali | ✅ dua kali lewat River, 16 Des | |
+| C2 | **Batas laju penyedia LLM** diketahui dan di atas volume terpadat (awal bulan) | Halaman penyedia; hitung 429 di `llm_calls` setelah gelombang 25 invoice | ⚠️ batas River belum diketahui; 4 dari 21 panggilan mendapat 429 di gelombang 15 email (16 Des), tertangani retry | |
+| C3 | Panggilan LLM berhasil dari dalam container | `llm_calls` berstatus `ok` setelah A1 | ✅ gladi 16 Des: satu invoice PDF dibaca benar lewat River | |
 | C4 | Sepuluh invoice nyata (sudah lewat) dicoba, dan hasilnya dibandingkan dengan pembukuan klien | Tabel sepuluh baris: nomor, total, cocok atau tidak | ❌ semua data laptop buatan | |
 
 ## D. Waktu yang belum terbukti
@@ -42,7 +42,7 @@ Tanda: ✅ terbukti di laptop atau oleh tes · ⚠️ sebagian · ❌ butuh serv
 | # | Hal | Cara memeriksa | Di laptop | Di server (bukti) |
 |---|---|---|---|---|
 | D1 | Poller, worker, dan server hidup 24 jam tanpa henti | `worker_heartbeats` dan log tanpa jeda | ❌ dipersingkat di laptop | |
-| D2 | **Kedaluwarsa tugas 7 hari** terjadi sungguhan: `hitl_expired` menyala, tugas dibuka lagi dengan `npm run hitl -- reopen` | Email alert dan `audit_log`; `expires_at - created_at` di `hitl_tasks` adalah 7 hari | ⚠️ tes; sebelum 15 Des 2026 tugas S2 hangus setelah 24 jam | |
+| D2 | **Kedaluwarsa tugas 7 hari** terjadi sungguhan: `hitl_expired` menyala, tugas dibuka lagi dengan `npm run hitl -- reopen` | Email alert dan `audit_log`; `expires_at - created_at` di `hitl_tasks` adalah 7 hari | ⚠️ tes; sebelum 15 Des 2026 tugas S2 hangus setelah 24 jam. Umur 7 hari terlihat di gladi dan di database laptop (16 Des); kedaluwarsanya sendiri belum terjadi | |
 | D3 | Alert malam hari sampai ke orang yang bertugas | Alert sengaja setelah pukul 22.00; waktu terima dicatat | ❌ | |
 
 ## E. Orang
