@@ -57,7 +57,7 @@ Selama menyala: aplikasi Claude dan jendela terminalnya terbuka, charger terpasa
 
 ## 3. Yang dikerjakan pemilik
 
-1. Satu balasan vendor tulisan tangan untuk RFQ-2026-0028, **sebelum Rabu 16 Desember 14.00** (batas RFQ itu Kamis 04.54, tetapi sistem mati sejak pukul 14.00).
+1. ~~Satu balasan vendor tulisan tangan untuk RFQ-2026-0028.~~ **Selesai 16 Desember 11.20**, dan menemukan satu kekurangan: laporan ketahanan S4 §3 dan §9 no. 14.
 2. Lembar 20 kasus S4 ([`../reports/s4-laptop-20-kasus.md`](../reports/s4-laptop-20-kasus.md)) dan 17 kasus S3 (checklist S3 E1).
 3. Keputusan milestone S4, setelah U6.
 

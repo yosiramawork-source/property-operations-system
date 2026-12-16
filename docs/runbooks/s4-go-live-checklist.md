@@ -14,7 +14,7 @@ Tanda: ✅ terbukti di laptop atau oleh tes · ⚠️ sebagian · ❌ butuh serv
 |---|---|---|---|---|
 | A1 | **RFQ 72 jam (AC-6):** satu pengingat per vendor, dan batas waktunya terlihat | RFQ-2026-0004, diperiksa Kamis 17 Desember 2026 | ❌ sedang berjalan | |
 | A2 | **AC-13:** pemilik menjelaskan 20 kasus dari halaman | [`../reports/s4-laptop-20-kasus.md`](../reports/s4-laptop-20-kasus.md) terisi | ❌ | |
-| A3 | Satu balasan vendor ditulis tangan oleh pemilik | Dicatat di laporan ketahanan §3 | ❌ | |
+| A3 | Satu balasan vendor ditulis tangan oleh pemilik | Dicatat di laporan ketahanan §3 | ✅ 16 Des, RFQ-2026-0028; menemukan temuan no. 14 | |
 | A4 | Milestone S4 diputuskan | Laporan ketahanan §12 | ❌ | |
 
 ## B. Email ke vendor

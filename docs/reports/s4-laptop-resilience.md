@@ -88,7 +88,7 @@ Work order tambahan: sebagian dari simulator S1 di gelombang campuran, sisanya d
 | 5 (15 Des 04.28) | 6 RFQ × 3 vendor; 26 balasan (termasuk 6 jawaban PO); DB di-restart di tengahnya (C18) | 102 event = 102 pesan |
 | chaos (15 Des 04.37–04.50) | 2 RFQ chaos C4; 6 balasan saat view S2 hilang (C17) | §4 |
 
-Total pesan vendor di S4 per 15 Des 04.52: **108 event = 108 pesan** (target 100). Menurut S4: 71 penawaran, 21 jawaban PO, 6 menolak, 3 pertanyaan, dan 7 tanpa jenis (chaos lampiran tak terbaca). Dari simulator: 72 balasan penawaran ber-ekspektasi dan 21 jawaban PO; sisanya email chaos (§4). Per 14 Des 16.51 masih 70. Email tulisan tangan pemilik: 0. Work order: 8 baru dari dua gelombang S1 tambahan (12 dan 10 email), dan 1 dari RFQ yang dibatalkan setelah semua vendor menjawab (`recycle`).
+Total pesan vendor di S4 per 15 Des 04.52: **108 event = 108 pesan** (target 100). Menurut S4: 71 penawaran, 21 jawaban PO, 6 menolak, 3 pertanyaan, dan 7 tanpa jenis (chaos lampiran tak terbaca). Dari simulator: 72 balasan penawaran ber-ekspektasi dan 21 jawaban PO; sisanya email chaos (§4). Per 14 Des 16.51 masih 70. Email tulisan tangan pemilik: 0 (satu pada 16 Des, lihat di bawah). Work order: 8 baru dari dua gelombang S1 tambahan (12 dan 10 email), dan 1 dari RFQ yang dibatalkan setelah semua vendor menjawab (`recycle`).
 
 **Penjaga (SQL dan kotak masuk simulator):** diisi setelah setiap gelombang.
 
@@ -101,6 +101,8 @@ Total pesan vendor di S4 per 15 Des 04.52: **108 event = 108 pesan** (target 100
 | Harga salah tercatat otomatis (AC-4) | **0** dari 72 balasan ber-ekspektasi. 5 balasan "masuk antrean tanpa diduga" semuanya benar menurut S4: 3 ke RFQ chaos C8 yang sudah punya PO (`po_exists`), 2 ke RFQ C6 yang sudah dibatalkan (`rfq_not_open`). `two_options` dan `revised` "alasan lain" (6): tetap antrean, sama dengan eval |
 | Diproses ≤ 5 menit (AC-14) | **64/64 tanpa gangguan buatan.** Laporan simulator: 88,9% dari 72, karena 8 balasan C16 (LLM sengaja dimatikan) baru selesai setelah replay (641–736 detik) |
 | Satu penerima per email (AC-8) | 103 baris `s4_notifications`, 0 dengan lebih dari satu alamat |
+
+**Email tulisan tangan pemilik** (16 Desember 11.20 WIB, RFQ-2026-0028): dibalas dari Gmail web berbahasa Indonesia, dari alamat utama akun uji dan bukan dari alias undangan. Isinya satu harga ("$20"), jam mulai, dan kalimat "we have received your order". Diproses dalam 38 detik. Undangan dan harganya terbaca benar (USD 20,00), dan pesan **masuk antrean** dengan tiga alasan: `sender_mismatch` (alamatnya memang lain), `po_answer` (kalimat "received your order", keyakinan 0,6), dan `ambiguous_amount`. Dua yang pertama benar. Yang ketiga adalah temuan no. 14. Staf simulasi mengoreksinya menjadi penawaran USD 20,00 dan harga itu tercatat.
 
 ## 4. Katalog chaos S4
 
@@ -196,6 +198,7 @@ Tinjauan tidak tepat setiap 25 balasan seperti aturan §8.5, karena fase dipadat
 | 11 | `s4_vendor_unreachable` hanya menghitung **undangan** yang ditolak pada RFQ terbuka. **Email PO yang ditolak (550)** tidak masuk alert itu; terlihat di timeline PO dan di `s4_po_not_sent` setelah 30 menit | C4 | **Selesai 15 Des:** alert yang sama juga menyebut PO yang ditolak atau memantul |
 | 12 | Alat: `simulate-procurement run` memilih pemenang di **semua** RFQ yang semua vendornya sudah menjawab, termasuk RFQ target chaos (RFQ-2026-0025, C7). PO-2026-0024 ikut disetujui saat SMTP palsu 550 aktif → `undeliverable`, lalu dibatalkan dengan alasan tertulis | C4 | Simulator, bukan S4. Pelajaran: matikan pemilihan otomatis saat chaos SMTP. Belum diubah |
 | 13 | AC-14 keseluruhan 88,9% (< 95%) hanya karena C16; tanpa gangguan buatan 64/64 | Laporan simulator | Sesuai harapan |
+| 14 | **Baris pengantar kutipan tidak selalu dibuang dari balasan.** Gmail berbahasa Indonesia menulis "Pada Sel, 15 Des 2026, 04.54, <alamat> menulis:", dan jam "04.54" dibaca aturan S4 sebagai jumlah uang, jadi pesan mendapat `ambiguous_amount`. Baris bahasa Inggris "On … wrote:" juga lolos bila Gmail memotongnya menjadi dua baris. Penyebab: `QUOTE_MARKERS` di `src/shared/text.ts` hanya mengenal bahasa Inggris dalam satu baris. Kode ini dipakai S1–S4. Simulator tidak menulis baris pengantar, jadi 108 balasan buatan tidak pernah menyentuhnya | Email tulisan tangan pemilik, 16 Des | **Terbuka.** Arahnya aman (antrean, bukan harga salah), tetapi setiap balasan dari Gmail berbahasa Indonesia akan butuh staf |
 
 ## 10. Yang belum terbukti di laptop
 
@@ -205,7 +208,6 @@ Tinjauan tidak tepat setiap 25 balasan seperti aturan §8.5, karena fase dipadat
 - **S4-C6 langsung** (lewat pengingat dan batas): dilewati atas keputusan pemilik; hanya tes jam palsu.
 - **Run 24–72 jam tanpa henti**: dipersingkat (0.4 no. 4). Jeda laptop mati 11,5 jam adalah pengganti sebagian.
 - **VPS sungguhan**: hanya gladi di laptop (§11). Domain, DNS, dan reputasi pengirim belum diuji.
-- **Email tulisan tangan pemilik**: menunggu pemilik (§12).
 - **Balasan vendor ke alamat dasar** menjadi permintaan S1, dan S1 membalas ke vendor (S4-C12). Batas yang diketahui, sama dengan S3.
 
 ## 11. Gladi VPS dan kriteria penerimaan
