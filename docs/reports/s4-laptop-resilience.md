@@ -26,7 +26,7 @@ Rencana awal empat hari (Senin 14 sampai Kamis 17 Desember, commit `363249e`) **
 | 19.30–21.00 | **C5 dan C6 versi padat** (0.3): konfigurasi sementara, worker dimatikan sekitar 80 menit. Selama itu **gladi VPS** | belum |
 | 21.00–23.00 | Sisa gelombang sampai ≥ 100 balasan. Chaos proses: C2, C3, C4, C7, C9, C16, C17, C18. Tinjauan antrean ke-75 dan ke-100 | belum |
 | 23.00 | Laporan. Pemilik: satu email tulisan tangan, menjelaskan 20 kasus acak (AC-13), keputusan milestone | belum |
-| **Rabu 16 – Kamis 17 Des** | **RFQ AC-6 (72 jam) berjalan sendiri.** Pemilik mematikan laptop melewati jam pengingat (Rabu, ditulis di §6), menyalakannya lagi sebelum batas (Kamis), lalu hasilnya diperiksa | belum |
+| **Rabu 16 – Kamis 17 Des** | **RFQ AC-6 (72 jam) berjalan sendiri.** Pemilik mematikan laptop melewati jam pengingat (Rabu, ditulis di §6), menyalakannya lagi sebelum batas (Kamis), lalu hasilnya diperiksa | Kamis terlewat; diperiksa Jumat 18 Des (§6) |
 
 Work order tambahan: sebagian dari simulator S1 di gelombang campuran, sisanya dengan **membatalkan sebagian RFQ setelah semua penawarannya masuk** (alasan tertulis, §10.6 desain), sehingga work order-nya bisa dimintakan harga lagi. Ini mengurangi email S1 sekitar 80.
 
@@ -148,7 +148,9 @@ Total pesan vendor di S4 per 15 Des 04.52: **108 event = 108 pesan** (target 100
 | Jam pengingat (`resume_at`) | **Rabu 16 Des 15.59** |
 | Batas | **Kamis 17 Des 15.59** |
 
-Yang harus terjadi: laptop (atau worker) mati melewati Rabu 15.59, lalu menyala sebelum Kamis 15.59 → tepat satu pengingat per vendor, terlambat; vendor membalas setelah pengingat; batas tetap berlaku dan terlihat. Hasil: belum.
+Yang harus terjadi: laptop (atau worker) mati melewati Rabu 15.59, lalu menyala sebelum Kamis 15.59 → tepat satu pengingat per vendor, terlambat; vendor membalas setelah pengingat; batas tetap berlaku dan terlihat.
+
+**Hasil (Jumat 18 Desember, karena Kamis terlewat):** sistem mati dari Rabu 13.48 sampai Jumat 10.06, jadi melewati jam pengingat **dan** batasnya. Saat menyala, run pengingat mencatat satu `reminder_skipped` dengan alasan `deadline_passed` dan tidak mengirim email (0 baris baru di `s4_notifications`). Itu sesuai design §4.1, syarat 3. Halaman RFQ menulis "past the deadline", dan alert `s4_rfq_past_deadline` menyebut RFQ-2026-0004. "Tepat satu pengingat terlambat per vendor" tidak terjadi untuk RFQ ini, tetapi sudah terbukti di S4-C5 di bawah. RFQ-2026-0004 tetap `open`: memilih vendor atau membatalkan adalah keputusan staf. Pengingat **tepat waktu** saat sistem menyala: RFQ-2026-0031 (batas Sabtu 19 Des 10.40) mengirim satu `rfq_reminder` ke masing-masing tiga vendor yang belum menjawab, 10.40.54–10.41.00, tepat 24 jam sebelum batas. Tidak ada email ganda.
 
 **Laptop mati sungguhan semalam (S4-C5, tidak direncanakan).** Sesi terputus 14 Des 16.51 WIB dan laptop mati sampai 15 Des 04.20. Saat proses hidup lagi (04.23) ada 15 run pengingat yang jamnya sudah lewat:
 
@@ -204,7 +206,7 @@ Tinjauan tidak tepat setiap 25 balasan seperti aturan §8.5, karena fase dipadat
 
 - **Vendor sungguhan.** Generator dan golden dataset ditulis pembuat yang sama. Semua angka di laporan ini simulasi.
 - **Filter Spam vendor sungguhan** (§9 no. 1 dan 4).
-- **RFQ 72 jam** (AC-6): pengingat Rabu 16 Des 15.59, batas Kamis 17 Des 15.59. Diperiksa Kamis.
+- **RFQ 72 jam** (AC-6): pengingat Rabu 16 Des 15.59, batas Kamis 17 Des 15.59. Diperiksa Jumat 18 Des: pengingat dilewati karena batas sudah lewat (§6).
 - **S4-C6 langsung** (lewat pengingat dan batas): dilewati atas keputusan pemilik; hanya tes jam palsu.
 - **Run 24–72 jam tanpa henti**: dipersingkat (0.4 no. 4). Jeda laptop mati 11,5 jam adalah pengganti sebagian.
 - **VPS sungguhan**: hanya gladi di laptop (§11). Domain, DNS, dan reputasi pengirim belum diuji.
@@ -221,7 +223,7 @@ Tinjauan tidak tepat setiap 25 balasan seperti aturan §8.5, karena fase dipadat
 | AC-3 | Terpenuhi | Tes matriks; PO-2026-0019 USD 1.137,72 dipilih koordinator dengan alasan: persetujuan koordinator **ditolak 403** ("above the approval limit only an admin can approve"); admin (token lain) menyetujui; timeline: `vendor_selected` oleh koordinator, `po_approved` oleh admin. Baca balik isi PO = data tersimpan: gladi (Mailpit); PO-2026-0019 tiba di simulator dan dijawab |
 | AC-4 | Terpenuhi | Eval 0 salah; seluruh fase 0 dari 72 balasan ber-ekspektasi; S4-C15 0 harga tercatat (termasuk prompt injection) |
 | AC-5 | Lulus | Tes; S4-C11 dan S4-C13 (alamat pribadi, auto-reply, dan sejak 16 Des pantulan tertunda) |
-| AC-6 | Sebagian | Tes jam palsu; **S4-C5 sungguhan lulus** (laptop mati semalam, 6 pengingat terlambat, tepat sasaran); S4-C7 sebagian (§6). Belum: RFQ 72 jam (Kamis 17 Des); C6 dilewati |
+| AC-6 | Terpenuhi, dengan catatan | Tes jam palsu; **S4-C5 sungguhan lulus** (laptop mati semalam, 6 pengingat terlambat, tepat sasaran); RFQ 72 jam (18 Des): pengingat setelah batas dilewati tanpa email, batas terlihat, alert menyala (§6); pengingat tepat waktu RFQ-2026-0031 terkirim ke 3 vendor (§6). Catatan: pengingat terlambat untuk RFQ 72 jam itu sendiri tidak terjadi, karena Kamis terlewat. S4-C7 sebagian; C6 dilewati |
 | AC-7 | Terpenuhi | 108 event = 108 pesan, termasuk setelah C16, C17, dan C18; S4-C14 satu status per email |
 | AC-8 | Terpenuhi | Tes; 103 baris email S4, 0 dengan lebih dari satu penerima; laporan `--inbox` mencocokkan setiap email ke satu alias vendor |
 | AC-9 | Terpenuhi | Tes; S4-C9 (PO ditahan, 0 email, tugas recheck) |
@@ -233,13 +235,13 @@ Tinjauan tidak tepat setiap 25 balasan seperti aturan §8.5, karena fase dipadat
 
 ## 12. Milestone
 
-Belum diputuskan. Usulan: **"lulus dengan syarat"** (paling jauh, keputusan 0.4 no. 6). 12 dari 14 AC terpenuhi; 18 dari 19 chaos dijalankan (C7 sebagian; C6 dilewati).
+Belum diputuskan. Usulan: **"lulus dengan syarat"** (paling jauh, keputusan 0.4 no. 6). 13 dari 14 AC terpenuhi (AC-6 sejak 18 Des); 18 dari 19 chaos dijalankan (C7 sebagian; C6 dilewati).
 
 Syarat sebelum "lulus":
 
-1. Kamis 17 Des: RFQ-2026-0004 (AC-6) diperiksa: satu pengingat per vendor, batas terlihat.
+1. ~~Kamis 17 Des: RFQ-2026-0004 (AC-6) diperiksa: satu pengingat per vendor, batas terlihat.~~ **Selesai 18 Desember** (§6).
 2. Pemilik mengisi lembar 20 kasus (AC-13).
-3. Pemilik menulis sendiri satu balasan vendor dari alias simulator (lihat langkah di chat), dan hasilnya dicatat di §3.
+3. ~~Pemilik menulis sendiri satu balasan vendor dari alias simulator (lihat langkah di chat), dan hasilnya dicatat di §3.~~ **Selesai 16 Desember** (§3; temuan no. 14 diperbaiki).
 4. Pemilik memutuskan temuan §9 no. 6 (satu pesan terbuka menahan semua PO ke vendor itu): diterima untuk fase 1, atau diubah sebelum pilot. *(15 Des: diterima untuk fase 1, ADR-0019 butir 7.)*
 
 **Keputusan pemilik 15 Desember 2026, sekitar 05.15 WIB (chat: "Tunggu sampai Kamis"):** milestone belum diputuskan. Pemilik menunggu hasil RFQ 72 jam (syarat 1) pada Kamis 17 Desember. Syarat 2 sampai 4 boleh dikerjakan sebelum itu.

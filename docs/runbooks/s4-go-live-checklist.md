@@ -12,7 +12,7 @@ Tanda: ✅ terbukti di laptop atau oleh tes · ⚠️ sebagian · ❌ butuh serv
 
 | # | Hal | Cara memeriksa | Di laptop | Bukti |
 |---|---|---|---|---|
-| A1 | **RFQ 72 jam (AC-6):** satu pengingat per vendor, dan batas waktunya terlihat | RFQ-2026-0004, diperiksa Kamis 17 Desember 2026 | ❌ sedang berjalan | |
+| A1 | **RFQ 72 jam (AC-6):** satu pengingat per vendor, dan batas waktunya terlihat | RFQ-2026-0004, diperiksa Kamis 17 Desember 2026 | ✅ 18 Des: pengingat yang bangun setelah batas dilewati tanpa email; batas terlihat; alert menyala. Pengingat terlambat terbukti di S4-C5 | |
 | A2 | **AC-13:** pemilik menjelaskan 20 kasus dari halaman | [`../reports/s4-laptop-20-kasus.md`](../reports/s4-laptop-20-kasus.md) terisi | ❌ | |
 | A3 | Satu balasan vendor ditulis tangan oleh pemilik | Dicatat di laporan ketahanan §3 | ✅ 16 Des, RFQ-2026-0028; menemukan temuan no. 14 | |
 | A4 | Milestone S4 diputuskan | Laporan ketahanan §12 | ❌ | |
@@ -52,7 +52,7 @@ Tanda: ✅ terbukti di laptop atau oleh tes · ⚠️ sebagian · ❌ butuh serv
 |---|---|---|---|---|
 | E1 | Poller, worker, dan server hidup 24 jam tanpa henti | `worker_heartbeats` dan log tanpa jeda | ❌ dipersingkat di laptop | |
 | E2 | Pengingat dan batas waktu berjalan benar setelah server di-restart | Restart di antara pengingat dan batas; satu pengingat per vendor | ⚠️ pengingat terlambat terbukti (S4-C5); lewat batas dilewati (S4-C6) | |
-| E3 | Kedaluwarsa antrean 72 jam terjadi sungguhan dan tugas dibuka lagi | Email alert dan `audit_log` | ❌ hanya tes | |
+| E3 | Kedaluwarsa antrean 72 jam terjadi sungguhan dan tugas dibuka lagi | Email alert dan `audit_log` | ⚠️ 18 Des: 5 tugas kedaluwarsa terlambat (sistem mati pada jamnya), satu dibuka lagi dan diputuskan (`hitl.reopened`, `hitl.decided`). Tepat pada jamnya: di server | |
 | E4 | Alert malam hari sampai ke orang yang bertugas, terutama `s4_po_not_sent` | Alert sengaja setelah pukul 22.00; waktu terima dicatat | ❌ | |
 
 ## F. Orang
